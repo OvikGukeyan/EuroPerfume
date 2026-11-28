@@ -1,5 +1,4 @@
 "use client";
-import { jewelryPreviewEnabled } from "@/src/shared/lib/jewelry-preview-enabled";
 import NativeLink from "next/link";
 import { Link } from "@/src/i18n/navigation";
 import { cn } from "@/src/shared/lib/utils";
@@ -25,7 +24,7 @@ export const Categories: FC<Props> = ({ items, className }) => {
         </div>
       </HoverCardContent>
     </HoverCard>
-    {jewelryPreviewEnabled && <Link href="/jewelry" className={itemClass}>{ru ? "Бижутерия" : "Schmuck"}</Link>}
+    <Link href="/jewelry" className={itemClass}>{ru ? "Бижутерия" : "Schmuck"}</Link>
     <Link href="/items?category=1&gender=FEMALE" className={itemClass}>{ru ? "Женские" : "Damen"}</Link>
     <Link href="/items?category=1&gender=MALE" className={itemClass}>{ru ? "Мужские" : "Herren"}</Link>
     <Link href="/items?category=1&gender=UNISEX" className={itemClass}>{ru ? "Унисекс" : "Unisex Düfte"}</Link>

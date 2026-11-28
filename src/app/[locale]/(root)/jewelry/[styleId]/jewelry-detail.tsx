@@ -2,16 +2,16 @@
 import Image from "next/image";
 import { useState } from "react";
 import { Link } from "@/src/i18n/navigation";
-import { accessoryPrice, type Style, type Locale } from "@/src/shared/lib/jewelry-preview";
+import { type PublicJewelryStyle, type Locale } from "@/src/shared/lib/jewelry-preview";
 
-export function JewelryDetail({style,locale,initialSku}:{style:Style;locale:Locale;initialSku?:string}) {
+export function JewelryDetail({style,locale,initialSku}:{style:PublicJewelryStyle;locale:Locale;initialSku?:string}) {
   const [sku,setSku]=useState(initialSku);
   const [photo,setPhoto]=useState(0);
   const variant=style.variants.find(v=>v.sku===sku) ?? style.variants[0];
   const t=locale==="ru"?{
-    back:"Бижутерия и аксессуары",preview:"Предпросмотр · не в продаже",example:"Пример цены с НДС, без закупочной доставки. Не окончательная розничная цена.",variant:"Вариант",material:"Материал",size:"Размер",sku:"Артикул",photo:"Фото",cm:"см",
+    back:"Бижутерия и аксессуары",preview:"Коллекция для просмотра · заказы пока не принимаются",variant:"Вариант",material:"Материал",size:"Размер",sku:"Артикул",photo:"Фото",cm:"см",
   }:{
-    back:"Schmuck & Accessoires",preview:"Vorschau · nicht zum Verkauf",example:"Beispielpreis inkl. MwSt., ohne Einkaufslieferkosten. Kein verbindlicher Verkaufspreis.",variant:"Variante",material:"Material",size:"Maße",sku:"Artikelnummer",photo:"Bild",cm:"cm",
+    back:"Schmuck & Accessoires",preview:"Kollektion zur Ansicht · derzeit nicht bestellbar",variant:"Variante",material:"Material",size:"Maße",sku:"Artikelnummer",photo:"Bild",cm:"cm",
   };
   return <main className="mx-auto max-w-[1200px] px-4 pb-16 pt-7 text-[#2b231f] sm:px-8">
     <Link href="/jewelry" className="inline-flex min-h-10 items-center text-sm underline underline-offset-4">‹ {t.back}</Link>
@@ -33,8 +33,6 @@ export function JewelryDetail({style,locale,initialSku}:{style:Style;locale:Loca
         <p className="mt-5 text-sm uppercase tracking-[.16em] text-[#745a4c]">{style.brand}</p>
         <h1 className="mt-2 font-serif text-4xl sm:text-5xl">{style.title[locale]}</h1>
         <p className="mt-4 leading-relaxed">{style.description[locale]}</p>
-        <p className="mt-6 text-2xl font-semibold" aria-live="polite">{accessoryPrice(variant.exampleGrossCents,locale)}</p>
-        <p className="mt-1 text-sm text-[#6b5b50]">{t.example}</p>
         <fieldset className="mt-5"><legend className="text-sm font-medium">{t.variant}</legend>
           <div className="mt-2 flex flex-wrap gap-2">{style.variants.map(v=><button type="button" key={v.sku} onClick={()=>{setPhoto(0);setSku(v.sku)}} aria-pressed={v.sku===variant.sku} className="rounded-lg border border-[#ded2c7] bg-white px-4 py-2.5 aria-pressed:border-[#704b3e] aria-pressed:bg-[#f3ebe3]">{v.option[locale]}</button>)}</div>
         </fieldset>

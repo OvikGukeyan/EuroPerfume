@@ -16,3 +16,12 @@ test("combined filters match individual SKUs, not disjoint traits in the same st
   assert.equal(matchStyleVariants(style,"ru",{...blank,category:"rings"}).length,0);
   assert.equal(matchStyleVariants(style,"ru",{...blank,q:"66838-241204"})[0].exampleGrossCents,990);
 });
+
+test("read-only public data includes all 24 variants, but no sample prices or stock",async()=>{
+  const {publicJewelryStyles}=await import("../src/shared/lib/jewelry-preview");
+  assert.equal(publicJewelryStyles.length,6);
+  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,24);
+  for (const s of publicJewelryStyles) for (const v of s.variants) {
+    assert.deepEqual(Object.keys(v).sort(),["color","option","photos","sku"]);
+  }
+});
