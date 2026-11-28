@@ -77,3 +77,19 @@ test("pre-invoice edits preserve distinct box and standalone lines for the same 
     assert.equal(boxOnly.lines[0].title,"Fixture Brand | Aroma Box · Fixture");
   }
 });
+
+test("Telegram alert sends the saved atomizer counts, mixed sizes, box and gift context", async () => {
+  const {sendOrderTelegramAlert}=await import("../src/shared/lib/order-telegram-alert");
+  const sendMessages:string[]=[];
+  const pricing=capturePricing([
+    row(3,9),row(5,25),row(5,5),row(2,2),
+    {...row(2,2),name:"Aroma Box · Fixture"},
+    {...row(2,2),packMl:null,product:{...p,name:"Bottle",productGroup:{onTap:false}}},
+  ],"DEU",0,nov);
+  await sendOrderTelegramAlert(async (message)=>{sendMessages.push(message)}, {
+    orderId:123, pricing, campaignNote:"Gift: Demo 5 ml GRATIS", boxLabel:"Aroma Box · 8 × 2 ml",
+  });
+  assert.deepEqual(sendMessages,[
+    `Gift: Demo 5 ml GRATIS\n\nAroma Box · 8 × 2 ml\n\nOrder #123 : Total amount: ${(pricing.totalGrossCents/100).toFixed(2)}, Items: Fixture · 3 × 3 ml, Fixture · 5 × 5 ml, Fixture · 1 × 5 ml, Fixture · 1 × 2 ml, Aroma Box · Fixture · 1 × 2 ml, Bottle · 2 Stk.`,
+  ]);
+});
