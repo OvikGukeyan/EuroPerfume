@@ -39,6 +39,7 @@ import {
   sendTelegramMessage,
 } from "../shared/lib";
 import { sendEmail } from "../shared/lib/send-email";
+import { sendOrderTelegramAlert } from "../shared/lib/order-telegram-alert";
 import {
   OrderSuccessTemplate,
   PasswordResetTemplate,
@@ -647,13 +648,12 @@ export async function createOrder(data: CheckoutFormValues) {
         campaignGifts: snapshots.map(s=>`${s.snapshot.giftName} ${s.snapshot.giftMl} ml · 0,00 €`),
         items: safeCartItems as CartItemDTO[],
       }),
-    ), sendTelegramMessage(
-      `${campaignNote ? campaignNote + "\n\n" : ""}${boxLabel ? boxLabel + "\n\n" : ""}Order #${
-        order.id
-      } : Total amount: ${order.totalAmount.toNumber()}, Items: ${safeCartItems
-        .map((item) => item.product.name + " * " + item.quantity)
-        .join(", ")}`,
-    )]);
+    ), sendOrderTelegramAlert(sendTelegramMessage, {
+      orderId: order.id,
+      pricing,
+      campaignNote,
+      boxLabel,
+    })]);
     notificationResults.forEach((result, index) => { if (result.status === "rejected") console.error("[order notification]", index, "delivery failed"); });
     (await cookieStore).delete("discoveryBoxIds");
   } catch (error) {
