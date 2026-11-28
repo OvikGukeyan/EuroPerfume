@@ -24,6 +24,7 @@ export const Categories: FC<Props> = ({ items, className }) => {
         </div>
       </HoverCardContent>
     </HoverCard>
+    <Link href="/jewelry" className={itemClass}>{ru ? "Бижутерия" : "Schmuck"}</Link>
     <Link href="/items?category=1&gender=FEMALE" className={itemClass}>{ru ? "Женские" : "Damen"}</Link>
     <Link href="/items?category=1&gender=MALE" className={itemClass}>{ru ? "Мужские" : "Herren"}</Link>
     <Link href="/items?category=1&gender=UNISEX" className={itemClass}>{ru ? "Унисекс" : "Unisex Düfte"}</Link>
