@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { existsSync } from "node:fs";
+import { matchStyleVariants, styles } from "../src/shared/lib/jewelry-preview";
+const blank={q:"",category:"",size:"",material:"",color:"",max:""};
+test("each listed SKU has a local supplier image and no SKU is published twice in the preview",()=>{
+  const variants=styles.flatMap(s=>s.variants);
+  assert.equal(variants.length,24);
+  assert.equal(new Set(variants.map(v=>v.sku)).size,24);
+  for(const v of variants) for(const image of v.photos) assert(existsSync("public"+image),image);
+});
+test("combined filters match individual SKUs, not disjoint traits in the same style",()=>{
+  const style=styles.find(s=>s.id==="66838")!;
+  assert.equal(matchStyleVariants(style,"de",{...blank,q:"Brille",color:"Variante 2",max:"9,89"}).length,0);
+  assert.deepEqual(matchStyleVariants(style,"de",{...blank,category:"sunglasses",material:"Metall",color:"Variante 2",max:"9,90"}).map(v=>v.sku),["66838-241204"]);
+  assert.equal(matchStyleVariants(style,"ru",{...blank,category:"rings"}).length,0);
+  assert.equal(matchStyleVariants(style,"ru",{...blank,q:"66838-241204"})[0].exampleGrossCents,990);
+});
