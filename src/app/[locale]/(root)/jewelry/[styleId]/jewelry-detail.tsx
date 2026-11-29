@@ -50,11 +50,21 @@ export function JewelryDetail({style,locale,initialSku,related}:{style:PublicJew
       <div className="lg:pt-6">
         <p className="text-xs font-medium text-neutral-500">{style.brand}</p>
         <h1 className="mt-2 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{style.title[locale]}</h1>
-        <section className="mt-5 border-t border-[#e1e1e1] pt-4"><h2 className="text-sm font-semibold">{t.description}</h2><p className="mt-2 text-sm leading-6 text-neutral-700 sm:text-base sm:leading-7">{style.description[locale]}</p></section>
-        <h2 className="mt-6 text-sm font-semibold">{t.details}</h2>
-        <dl className="mt-2 divide-y divide-[#e1e1e1] border-y border-[#e1e1e1] text-sm">
+
+        <details open className="group mt-5 border-t border-neutral-200">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            {t.description}<span aria-hidden="true"><span className="group-open:hidden">+</span><span className="hidden group-open:inline">−</span></span>
+          </summary>
+          <p className="pb-4 text-sm leading-6 text-neutral-700 sm:text-base sm:leading-7">{style.description[locale]}</p>
+        </details>
+        <details className="group border-y border-neutral-200">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            {t.details}<span aria-hidden="true"><span className="group-open:hidden">+</span><span className="hidden group-open:inline">−</span></span>
+          </summary>
+          <dl className="divide-y divide-neutral-200 pb-2 text-sm">
           {[[t.size,style.dimensions?`${style.dimensions} ${t.cm}`:""],[t.sku,variant.sku]].filter(([,value])=>value).map(([label,value])=><div key={label} className="grid grid-cols-2 gap-2 py-3"><dt className="text-neutral-600">{label}</dt><dd>{value}</dd></div>)}
-        </dl>
+          </dl>
+        </details>
       </div>
     </div>
     {related.length>0 && <section aria-labelledby="jewelry-recommend" className="mt-10 border-t border-[#e1e1e1] pt-5">
