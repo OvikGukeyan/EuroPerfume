@@ -1,0 +1,1 @@
+export const jewelrySwatches:Record<string,string>={Goldfarben:"#b99043",Silberfarben:"#c4c5c7",Grau:"#777a80",Schwarz:"#191919",Weiß:"#fff",Cremefarben:"#f6eccf",Dunkelbraun:"#553a2c",Braun:"#a0744b",Dunkelrot:"#8a2638",Weinrot:"#68192d",Violett:"#8854bd",Blau:"#447ac7",Hellblau:"#80bdde",Mehrfarbig:"linear-gradient(135deg,#ad72cb,#9bd7bd,#efc374)"};

@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { jewelrySwatches } from "@/src/shared/lib/jewelry-colors";
 import { jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
 import { useRef, useState } from "react";
 import { Link } from "@/src/i18n/navigation";
@@ -12,9 +13,9 @@ export function JewelryDetail({style,locale,initialSku,related}:{style:PublicJew
   const variant=style.variants.find(v=>v.sku===sku) ?? style.variants[0];
   const stepPhoto=(delta:number)=>setPhoto(i=>(i+variant.photos.length+delta)%variant.photos.length);
   const t=locale==="ru"?{
-    back:"Бижутерия и аксессуары",recommend:"Смотрите также",description:"Описание",details:"Характеристики",prev:"Предыдущее фото",next:"Следующее фото",variant:"Вариант",material:"Материал",size:"Размер",sku:"Артикул",photo:"Фото",cm:"см",
+    back:"Бижутерия и аксессуары",recommend:"Смотрите также",description:"Описание",details:"Характеристики",prev:"Предыдущее фото",next:"Следующее фото",color:"Цвет",lens:"Цвет линз",material:"Материал",size:"Размер",sku:"Артикул",photo:"Фото",cm:"см",
   }:{
-    back:"Schmuck & Accessoires",recommend:"Das könnte dir auch gefallen",description:"Beschreibung",details:"Produktdetails",prev:"Vorheriges Bild",next:"Nächstes Bild",variant:"Variante",material:"Material",size:"Maße",sku:"Artikelnummer",photo:"Bild",cm:"cm",
+    back:"Schmuck & Accessoires",recommend:"Das könnte dir auch gefallen",description:"Beschreibung",details:"Produktdetails",prev:"Vorheriges Bild",next:"Nächstes Bild",color:"Farbe",lens:"Glasfarbe",material:"Material",size:"Maße",sku:"Artikelnummer",photo:"Bild",cm:"cm",
   };
   return <main className="mx-auto max-w-[1200px] px-4 pb-16 pt-7 text-neutral-900 sm:px-8">
     <Link href="/jewelry" className="inline-flex min-h-10 items-center text-sm text-neutral-600 underline underline-offset-4">‹ {t.back}</Link>
@@ -34,17 +35,25 @@ export function JewelryDetail({style,locale,initialSku,related}:{style:PublicJew
         {variant.photos.length>1 && <div className="mt-3 flex flex-wrap gap-2">{variant.photos.map((url,i)=><button type="button" key={url} onClick={()=>setPhoto(i)} aria-label={`${t.photo} ${i+1}`} aria-pressed={photo===i} className="relative size-16 overflow-hidden rounded border bg-white border-[#e1e1e1] aria-pressed:border-2 aria-pressed:border-[#424242]">
           <Image fill src={url} alt="" sizes="64px" className={`object-contain${jewelryPhotoTone(url)}`}/>
         </button>)}</div>}
+        <div className="mt-4 space-y-3 border-t border-neutral-200 pt-3">
+          <fieldset>
+            <legend className="text-sm font-semibold">{style.category==="sunglasses"?t.lens:t.color}</legend>
+            {style.variants.length>1
+              ? <div className="mt-2 flex flex-wrap gap-2">{style.variants.map(v=><button type="button" key={v.sku} onClick={()=>{setPhoto(0);setSku(v.sku)}} aria-pressed={v.sku===variant.sku} aria-label={v.option[locale]} className="inline-flex min-h-10 items-center gap-1.5 rounded-sm border border-neutral-200 bg-white px-2.5 text-sm aria-pressed:border-neutral-800 aria-pressed:bg-neutral-50">
+                  <span aria-hidden="true" className="size-3 rounded-full border border-black/10" style={{background:jewelrySwatches[v.color.de]??"#eee"}}/>{v.option[locale]}
+                </button>)}</div>
+              : <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm text-neutral-700"><span aria-hidden="true" className="size-3 rounded-full border border-black/10" style={{background:jewelrySwatches[variant.color.de]??"#eee"}}/>{variant.color[locale]}</p>}
+          </fieldset>
+          <p className="text-sm text-neutral-700"><span className="font-semibold text-neutral-900">{t.material}: </span><span aria-live="polite">{style.material[locale]}</span></p>
+        </div>
       </div>
       <div className="lg:pt-6">
         <p className="text-xs font-medium text-neutral-500">{style.brand}</p>
         <h1 className="mt-2 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{style.title[locale]}</h1>
         <section className="mt-5 border-t border-[#e1e1e1] pt-4"><h2 className="text-sm font-semibold">{t.description}</h2><p className="mt-2 text-sm leading-6 text-neutral-700 sm:text-base sm:leading-7">{style.description[locale]}</p></section>
-        {style.variants.length>1 && <fieldset className="mt-5"><legend className="text-sm font-medium">{t.variant}</legend>
-          <div className="mt-2 flex flex-wrap gap-2">{style.variants.map(v=><button type="button" key={v.sku} onClick={()=>{setPhoto(0);setSku(v.sku)}} aria-pressed={v.sku===variant.sku} className="rounded-sm border border-[#e1e1e1] bg-white px-3 py-2 text-sm aria-pressed:border-[#424242] aria-pressed:bg-[#f4f4f4]">{v.option[locale]}</button>)}</div>
-        </fieldset>}
         <h2 className="mt-6 text-sm font-semibold">{t.details}</h2>
         <dl className="mt-2 divide-y divide-[#e1e1e1] border-y border-[#e1e1e1] text-sm">
-          {[[t.material,style.material[locale]],[t.size,style.dimensions?`${style.dimensions} ${t.cm}`:""],[t.sku,variant.sku]].filter(([,value])=>value).map(([label,value])=><div key={label} className="grid grid-cols-2 gap-2 py-3"><dt className="text-neutral-600">{label}</dt><dd>{value}</dd></div>)}
+          {[[t.size,style.dimensions?`${style.dimensions} ${t.cm}`:""],[t.sku,variant.sku]].filter(([,value])=>value).map(([label,value])=><div key={label} className="grid grid-cols-2 gap-2 py-3"><dt className="text-neutral-600">{label}</dt><dd>{value}</dd></div>)}
         </dl>
       </div>
     </div>
