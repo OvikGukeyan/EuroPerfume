@@ -41,7 +41,7 @@ test("facets come from matching SKUs, split real materials, and never offer numb
   assert.deepEqual(glasses.size,[]);
 });
 
-test("galeries use distinct variant photos without duplicating the hoop cover",()=>{
+test("galleries use distinct variant photos without duplicating the hoop cover",()=>{
   const single=styles.find(s=>s.id==="80909")!.variants[0];
   assert.equal(single.photos.length,2);
   assert.equal(new Set(single.photos).size,single.photos.length);
@@ -134,4 +134,34 @@ test("new categories retain their exact vendor variants and consumer prices",asy
   assert.deepEqual(anklet.variants.map(v=>[v.gtin,v.retailBaseCents]),[["8720994073775",1238]]);
   assert.match(accessoryPrice(438,"de",Date.parse("2026-12-31T23:00:00Z")),/5,21/);
   assert.match(accessoryPrice(1238,"de",Date.parse("2026-12-31T23:00:00Z")),/14,73/);
+});
+
+
+test("every published style has verified bilingual facts and descriptive highlights",async()=>{
+  const {jewelryProductFacts,jewelryHighlights}=await import("../src/shared/lib/jewelry-product-facts");
+  for(const row of styles)for(const locale of ["ru","de"] as const){
+    const facts=jewelryProductFacts(row.id,locale);
+    assert(facts.length>=2,row.id);
+    assert(jewelryHighlights(row.id,locale).length>0,row.id);
+    assert.equal(new Set(facts.map(([k])=>k)).size,facts.length);
+    for(const v of row.variants){
+      assert.equal(new Set(v.photos).size,v.photos.length);
+      assert.ok(v.gtin || row.category==="sunglasses",v.sku);
+    }
+  }
+  assert.deepEqual(jewelryProductFacts("73924","de").find(x=>x[0]==="Gewicht laut Lieferant"),["Gewicht laut Lieferant","19,7 g"]);
+});
+
+test("supplier galleries retain unique source variants without cross-color packshots",()=>{
+  const get=(id:string)=>styles.find(s=>s.id===id)!.variants;
+  assert.deepEqual(get("73924")[0].photos.map(x=>x.split("/").pop()),[
+    "brooch-animal.jpg","brooch-animal-worn.jpg","brooch-animal-worn-detail.jpg","brooch-animal-styled.jpg","brooch-animal-back.jpg",
+  ]);
+  assert.equal(get("73923")[0].photos.length,3);
+  assert(get("66633").every(x=>x.photos.length===3));
+  const [khaki,coffee]=get("59550");
+  assert(khaki.photos.some(x=>x.endsWith("clip-khaki-worn.jpg")));
+  assert(coffee.photos.some(x=>x.endsWith("clip-coffee-front.jpg")));
+  assert(!khaki.photos.some(x=>x.includes("coffee")));
+  assert(!coffee.photos.some(x=>x.includes("khaki")));
 });
