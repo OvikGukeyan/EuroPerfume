@@ -64,3 +64,15 @@ test("all five published categories only offer facets that distinguish items",as
   }
   assert.deepEqual(visibleJewelryFacets(publicJewelryStyles,"de",{...blank,category:"earrings"}),["color","material","size"]);
 });
+
+test("catalog URL round-trip preserves category, query and multiple filters without SKU or pricing",async()=>{
+  const {readJewelryFilters,jewelryFilterQuery}=await import("../src/shared/lib/jewelry-filter-url");
+  const {publicJewelryStyles}=await import("../src/shared/lib/jewelry-preview");
+  const input={category:"sunglasses",q:"очки",color:["Фиолетовый","Коричневый","Баклажан","Фиолетовый"],sku:"66838-241204",max:"99",return:"https://example.org"};
+  const parsed=readJewelryFilters(input,publicJewelryStyles,"ru");
+  const saved=jewelryFilterQuery(parsed);
+  assert.deepEqual(saved,{category:"sunglasses",q:"очки",color:["Фиолетовый","Коричневый"]});
+  assert.deepEqual(readJewelryFilters(saved,publicJewelryStyles,"ru"),parsed);
+  const style=publicJewelryStyles.find(s=>s.id==="66838")!;
+  assert.equal(matchStyleVariants(style,"ru",parsed)[0].sku,"66838-241204");
+});
