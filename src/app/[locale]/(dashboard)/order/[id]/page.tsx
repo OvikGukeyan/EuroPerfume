@@ -1,3 +1,5 @@
+import { dhlLabelHref, isDhlLabelOwner } from "@/src/shared/lib/dhl-label-access";
+import { getUserSession } from "@/src/shared/server-lib/get-user-session";
 import { formatMoney } from "@/src/shared/lib/money";
 import { readPricing } from "@/src/shared/lib/tax";
 import { OrderStatuses } from "@/prisma/constants";
@@ -20,7 +22,8 @@ export default async function Order({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
+  const [{ id }, session] = await Promise.all([params, getUserSession()]);
+  const canManageDhl = isDhlLabelOwner(session, process.env.DHL_LABEL_OWNER_USER_ID);
   const order = await prisma.order.findUnique({
     where: {
       id: Number(id),
@@ -38,7 +41,8 @@ export default async function Order({
       // },
       invoice: true,
       user: { select: { verified: true } },
-      shipments: true,
+      shipments: { where: { carrier: "DHL", status: { not: "CANCELED" } },
+        orderBy: { id: "desc" }, take: 1, select: { id: true } },
     },
   });
 
@@ -210,7 +214,7 @@ export default async function Order({
         </li>
       </ul>
       <div className={`mt-5 grid gap-3 ${clubOrder ? "max-w-3xl lg:grid-cols-2" : "max-w-sm"}`}>
-          <DhlButton
+          {canManageDhl && <DhlButton
             ru={ru}
             orderId={order?.id}
             deliveryFullNmae={order?.deliveryFullNmae || ""}
@@ -220,7 +224,7 @@ export default async function Order({
             city={order?.deliveryCity || ""}
             country={order?.deliveryCountry || ""}
             email={order?.email || ""}
-            labelUrl={order?.shipments[0]?.labelUrl || undefined}
+            labelUrl={order?.shipments[0] ? dhlLabelHref(order.shipments[0].id) : undefined}
             trackingCode={order?.trackingCode || undefined}
             shippingMethod={
               order?.shippingMethod || ShippingMethods.BILLING_ADDRESS
@@ -229,7 +233,7 @@ export default async function Order({
             packstationNumber={order?.packstationNumber || ""}
             postNumber={order?.postNumber || ""}
             totalPrice={Number(order?.totalAmount) || 0}
-          />
+          />}
         {clubOrder && (
           <section className="flex min-w-0 flex-col gap-3 rounded-lg border bg-white p-4">
             <h2 className="text-sm font-semibold">{ru ? "Оплата и отправка" : "Zahlung und Versand"}</h2>
