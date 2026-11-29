@@ -2,7 +2,7 @@ import type { Locale, PublicJewelryStyle } from "./jewelry-preview";
 import { jewelryFacetKeys, jewelryFilterOptions } from "./jewelry-lookbook-filter";
 
 export type JewelryQuery = Record<string, string | string[] | undefined>;
-const facets = {color:[] as string[], material:[] as string[], size:[] as string[]};
+const facets = {color:[] as string[], material:[] as string[], size:[] as string[], ringSize:[] as string[]};
 export const emptyJewelryFilters = {q:"",category:"",max:"",...facets};
 export const jewelryQueryKeys = ["q","category",...jewelryFacetKeys] as const;
 export type JewelryFilterState = typeof emptyJewelryFilters;

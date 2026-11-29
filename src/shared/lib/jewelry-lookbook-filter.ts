@@ -1,11 +1,11 @@
 import type { Locale, PublicJewelryStyle } from "./jewelry-preview";
 
-export const jewelryFacetKeys=["color","material","size"] as const;
+export const jewelryFacetKeys=["color","material","size","ringSize"] as const;
 export type JewelryFacetKey=typeof jewelryFacetKeys[number];
 type Values=string | readonly string[];
-type Filters={q:string;category:string;material:Values;color:Values;size:Values;max:string};
-export const facetSelection=(value:Values):readonly string[]=>typeof value==="string"?(value?[value]:[]):value;
-const includesAny=(selected:Values,values:string[])=>!facetSelection(selected).length || facetSelection(selected).some(value=>values.includes(value));
+type Filters={q:string;category:string;material:Values;color:Values;size:Values;ringSize?:Values;max:string};
+export const facetSelection=(value:Values=[]):readonly string[]=>typeof value==="string"?(value?[value]:[]):value;
+const includesAny=(selected:Values|undefined,values:string[])=>!facetSelection(selected).length || facetSelection(selected).some(value=>values.includes(value));
 const materials=(style:PublicJewelryStyle,locale:Locale)=>style.material[locale].split(",").map(x=>x.trim()).filter(Boolean);
 
 export function matchStyleVariants<T extends PublicJewelryStyle["variants"][number] & {exampleGrossCents?:number}>(style:Omit<PublicJewelryStyle,"variants"> & {variants:T[]}, locale:Locale, filters:Filters) {
@@ -14,22 +14,24 @@ export function matchStyleVariants<T extends PublicJewelryStyle["variants"][numb
   const parsedMax = Number(filters.max.replace(",","."));
   if (filters.category && style.category!==filters.category ||
       !includesAny(filters.material,materials(style,locale)) ||
-      !includesAny(filters.size,style.dimensions?[style.dimensions]:[])) return [];
+      !includesAny(filters.size,style.category!=="rings"&&style.dimensions?[style.dimensions]:[])) return [];
   return style.variants.filter(x=>
     includesAny(filters.color,[x.color[locale]]) &&
+    includesAny(filters.ringSize,style.category==="rings"&&x.ringSize?[x.ringSize]:[]) &&
     (!filters.max || !Number.isFinite(parsedMax) || (x.exampleGrossCents!=null&&x.exampleGrossCents<=Math.round(parsedMax*100))) &&
-    terms.every(t=>normal([style.title.ru,style.title.de,style.brand,style.id,x.sku,x.option.ru,x.option.de,style.material.ru,style.material.de].join(" ")).includes(t)));
+    terms.every(t=>normal([style.title.ru,style.title.de,style.brand,style.id,x.sku,x.ringSize,x.option.ru,x.option.de,style.material.ru,style.material.de].join(" ")).includes(t)));
 }
 
 const distinct=(entries:string[],locale:Locale)=>[...new Set(entries.filter(Boolean))].sort((a,b)=>a.localeCompare(b,locale));
 export function jewelryFilterOptions(styles:PublicJewelryStyle[],locale:Locale,filters:Filters) {
-  const options:{material:string[];color:string[];size:string[]}={material:[],color:[],size:[]};
+  const options:Record<JewelryFacetKey,string[]>={material:[],color:[],size:[],ringSize:[]};
   for(const key of jewelryFacetKeys) {
     const values=styles.flatMap(style=>{
       const hits=matchStyleVariants(style,locale,{...filters,[key]:""});
       if(!hits.length) return [];
       if(key==="material") return materials(style,locale);
-      if(key==="size") return style.dimensions?[style.dimensions]:[];
+      if(key==="size") return style.category!=="rings"&&style.dimensions?[style.dimensions]:[];
+      if(key==="ringSize") return style.category==="rings"?hits.flatMap(v=>v.ringSize?[v.ringSize]:[]):[];
       return hits.map(v=>v.color[locale]).filter(color=>!/^(?:вариант|variante)\s+\d+$/i.test(color));
     });
     options[key]=distinct([...values,...facetSelection(filters[key])],locale);
@@ -40,7 +42,7 @@ export function jewelryFilterOptions(styles:PublicJewelryStyle[],locale:Locale,f
 // A facet with nothing to choose does not help; keep it if selected or if another facet
 // temporarily narrowed its available choices, so a filter never gets trapped.
 export function visibleJewelryFacets(styles:PublicJewelryStyle[],locale:Locale,filters:Filters) {
-  const cleared={...filters,material:[],color:[],size:[]};
+  const cleared={...filters,material:[],color:[],size:[],ringSize:[]};
   const base=jewelryFilterOptions(styles,locale,cleared);
   const count=(selection:Filters)=>styles.reduce((sum,s)=>sum+matchStyleVariants(s,locale,selection).length,0);
   const total=count(cleared);
