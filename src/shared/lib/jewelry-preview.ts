@@ -1,4 +1,5 @@
 import { catalogGrossPrice } from "./day-offer";
+import { departmentOfJewelry } from "./jewelry-departments";
 import { jewelryCategories } from "./jewelry-catalog-draft";
 
 export type Locale = "ru" | "de";
@@ -136,7 +137,9 @@ export const styles:Style[] = [
 ];
 export type PublicJewelryStyle = Style;
 // These rows contain customer-facing information only: no wholesale prices, stock or checkout.
-export const publicJewelryStyles = styles;
+// Owner's current scope: hold other accessories in source without exposing
+// cards, search results, recommendations or direct detail routes.
+export const publicJewelryStyles = styles.filter(({category})=>category==="cosmeticBags"||departmentOfJewelry(category)==="jewelry");
 export function accessoryPrice(cents:number, locale:Locale, at:number) {
   return Intl.NumberFormat(locale === "ru" ? "ru-RU" : "de-DE",{style:"currency",currency:"EUR"}).format(catalogGrossPrice(cents / 100,at));
 }
