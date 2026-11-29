@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import Image from "next/image";
+import { jewelrySwatches } from "@/src/shared/lib/jewelry-colors";
 import { jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
 import { Link } from "@/src/i18n/navigation";
 import { jewelryCategories } from "@/src/shared/lib/jewelry-catalog-draft";
@@ -13,7 +14,6 @@ const labels = {
   de:{headline:"Schmuck & Accessoires",home:"Startseite",crumb:"Schmuck",models:"Modelle",preview:"Kollektion zur Ansicht · derzeit nicht bestellbar",all:"Alle Kategorien",tool:"Filter",material:"Material",color:"Farbe",size:"Größe",price:"Preis",max:"Preis bis, €",search:"Name oder Artikelnummer suchen",any:"Alle",reset:"Zurücksetzen",apply:"Anwenden",close:"Schließen",list:"Liste",grid:"Kacheln",from:"ab",none:"Keine Artikel für diese Filter gefunden.",sort:"Sortierung",default:"Standard",asc:"Preis aufsteigend",desc:"Preis absteigend"},
 };
 const initial={q:"",category:"",color:"",size:"",material:"",max:""};
-const swatches:Record<string,string>={Goldfarben:"#b99043",Silberfarben:"#c4c5c7",Grau:"#777a80",Schwarz:"#191919",Weiß:"#fff",Cremefarben:"#f6eccf",Dunkelbraun:"#553a2c",Braun:"#a0744b",Dunkelrot:"#8a2638",Weinrot:"#68192d",Violett:"#8854bd",Blau:"#447ac7",Hellblau:"#80bdde",Mehrfarbig:"linear-gradient(135deg,#ad72cb,#9bd7bd,#efc374)"};
 const control="w-full rounded border border-[#dededc] bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353b38]";
 export function JewelryCatalog({locale,styles}:{locale:Locale;styles:PublicJewelryStyle[]}) {
   const t=labels[locale];
@@ -29,7 +29,7 @@ export function JewelryCatalog({locale,styles}:{locale:Locale;styles:PublicJewel
   const dimensions = ["material","color","size"] as const;
   const options=jewelryFilterOptions(styles,locale,draft);
   const shown=dimensions.filter(k=>options[k].length>0);
-  const displayColors=new Map(styles.flatMap(s=>s.variants.map(v=>[v.color[locale],swatches[v.color.de]] as const)));
+  const displayColors=new Map(styles.flatMap(s=>s.variants.map(v=>[v.color[locale],jewelrySwatches[v.color.de]] as const)));
   const matches=styles.flatMap(s=>{
     const variants=matchStyleVariants(s,locale,f);
     return variants.length ? [{s,hero:variants[0]}] : [];
