@@ -1,6 +1,7 @@
 "use client";
 import Image from "next/image";
 import { jewelrySwatches } from "@/src/shared/lib/jewelry-colors";
+import { jewelryHighlights, jewelryProductFacts } from "@/src/shared/lib/jewelry-product-facts";
 import { jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
 import { useRef, useState } from "react";
 import { FragranceAccordion } from "@/src/shared/components/shared/fragrance-accordion";
@@ -17,9 +18,9 @@ export function JewelryDetail({style,locale,initialSku,related,catalogQuery}:{st
   const variant=style.variants.find(v=>v.sku===sku) ?? style.variants[0];
   const stepPhoto=(delta:number)=>setPhoto(i=>(i+variant.photos.length+delta)%variant.photos.length);
   const t=locale==="ru"?{
-    back:"Бижутерия и аксессуары",recommend:"Смотрите также",description:"Описание",details:"Характеристики",prev:"Предыдущее фото",next:"Следующее фото",color:"Цвет",lens:"Цвет линз",material:"Материал",size:"Размеры",ringSize:"Размер кольца",gtin:"GTIN",sku:"Артикул",photo:"Фото",cm:"см",
+    back:"Бижутерия и аксессуары",recommend:"Смотрите также",description:"Описание",details:"Характеристики",prev:"Предыдущее фото",next:"Следующее фото",color:"Цвет",lens:"Цвет линз",material:"Материал",size:"Размеры",ringSize:"Размер кольца",gtin:"GTIN",brand:"Бренд",model:"Модель",sku:"Артикул",photo:"Фото",cm:"см",
   }:{
-    back:"Schmuck & Accessoires",recommend:"Das könnte dir auch gefallen",description:"Beschreibung",details:"Produktdetails",prev:"Vorheriges Bild",next:"Nächstes Bild",color:"Farbe",lens:"Glasfarbe",material:"Material",size:"Maße",ringSize:"Ringgröße",gtin:"GTIN",sku:"Artikelnummer",photo:"Bild",cm:"cm",
+    back:"Schmuck & Accessoires",recommend:"Das könnte dir auch gefallen",description:"Beschreibung",details:"Produktdetails",prev:"Vorheriges Bild",next:"Nächstes Bild",color:"Farbe",lens:"Glasfarbe",material:"Material",size:"Maße",ringSize:"Ringgröße",gtin:"GTIN",brand:"Marke",model:"Modell",sku:"Artikelnummer",photo:"Bild",cm:"cm",
   };
   return <main className="mx-auto max-w-[1200px] px-4 pb-16 pt-7 text-neutral-900 sm:px-8">
     <Link href={{pathname:"/jewelry",query:catalogQuery}} className="inline-flex min-h-10 items-center text-sm text-neutral-600 underline underline-offset-4">‹ {t.back}</Link>
@@ -36,7 +37,7 @@ export function JewelryDetail({style,locale,initialSku,related,catalogQuery}:{st
             <span className="absolute bottom-3 right-3 rounded-full bg-white/95 px-2.5 py-1 text-xs ring-1 ring-black/10" aria-live="polite">{photo+1} / {variant.photos.length}</span>
           </>}
         </div>
-        {variant.photos.length>1 && <div className="mt-3 flex flex-wrap gap-2">{variant.photos.map((url,i)=><button type="button" key={url} onClick={()=>setPhoto(i)} aria-label={`${t.photo} ${i+1}`} aria-pressed={photo===i} className="relative size-16 overflow-hidden rounded border bg-white border-[#e1e1e1] aria-pressed:border-2 aria-pressed:border-[#424242]">
+        {variant.photos.length>1 && <div className="mt-3 flex gap-2 overflow-x-auto pb-1">{variant.photos.map((url,i)=><button type="button" key={url} onClick={()=>setPhoto(i)} aria-label={`${t.photo} ${i+1}`} aria-pressed={photo===i} className="relative size-16 shrink-0 overflow-hidden rounded border bg-white border-[#e1e1e1] aria-pressed:border-2 aria-pressed:border-[#424242]">
           <Image fill src={url} alt="" sizes="64px" className={`object-contain${jewelryPhotoTone(url)}`}/>
         </button>)}</div>}
         <div className="mt-4 space-y-3 border-t border-neutral-200 pt-3">
@@ -59,10 +60,11 @@ export function JewelryDetail({style,locale,initialSku,related,catalogQuery}:{st
         <div className="mt-5 border-t border-[#e1dcd7]">
           <FragranceAccordion title={t.description} id="description">
             <p className="fragrance-description">{style.description[locale]}</p>
+            {jewelryHighlights(style.id,locale).length>0 && <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-neutral-700">{jewelryHighlights(style.id,locale).map(item=><li key={item}>{item}</li>)}</ul>}
           </FragranceAccordion>
           <FragranceAccordion title={t.details} id="characteristics">
-            <dl className="divide-y divide-neutral-200 text-sm">
-              {[[t.material,style.material[locale]],[t.ringSize,variant.ringSize??""],[t.gtin,variant.gtin??""],[t.size,style.dimensions?`${style.dimensions} ${t.cm}`:""],[t.sku,variant.sku]].filter(([,value])=>value).map(([label,value])=><div key={label} className="grid grid-cols-2 gap-2 py-3"><dt className="text-neutral-600">{label}</dt><dd>{value}</dd></div>)}
+            <dl className="overflow-hidden rounded-sm border border-neutral-200 divide-y divide-neutral-200 text-sm">
+              {[[t.brand,style.brand],[t.model,style.id],[t.material,style.material[locale]],[t.ringSize,variant.ringSize??""],[t.size,style.dimensions?`${style.dimensions} ${t.cm}`:""],...jewelryProductFacts(style.id,locale),[t.gtin,variant.gtin??""],[t.sku,variant.sku]].filter(([,value])=>value).map(([label,value])=><div key={label} className="grid grid-cols-2"><dt className="bg-neutral-50 px-3 py-2.5 text-neutral-600">{label}</dt><dd className="min-w-0 break-words px-3 py-2.5">{value}</dd></div>)}
             </dl>
           </FragranceAccordion>
         </div>
