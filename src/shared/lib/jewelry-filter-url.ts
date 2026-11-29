@@ -4,7 +4,7 @@ import { jewelryFacetKeys, jewelryFilterOptions } from "./jewelry-lookbook-filte
 import { departmentOfJewelry, isJewelryDepartment, type JewelryDepartment } from "./jewelry-departments";
 
 export type JewelryQuery = Record<string, string | string[] | undefined>;
-const facets = {color:[] as string[], material:[] as string[], size:[] as string[]};
+const facets = {color:[] as string[], material:[] as string[], size:[] as string[],ringSize:[] as string[]};
 export const emptyJewelryFilters = {q:"",category:"",section:"" as JewelryDepartment|"",max:"",...facets};
 export const jewelryQueryKeys = ["q","category","section",...jewelryFacetKeys] as const;
 export type JewelryFilterState = typeof emptyJewelryFilters;

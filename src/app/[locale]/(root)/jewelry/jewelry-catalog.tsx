@@ -8,19 +8,21 @@ import { JewelryDepartmentMenu } from "@/src/shared/components/shared/jewelry-de
 import { departmentOfJewelry, jewelryDepartmentKeys, jewelryDepartments } from "@/src/shared/lib/jewelry-departments";
 import { Link } from "@/src/i18n/navigation";
 import { jewelryCategories } from "@/src/shared/lib/jewelry-catalog-draft";
-import type { Locale, PublicJewelryStyle } from "@/src/shared/lib/jewelry-preview";
+import { useDayOfferClock } from "@/src/shared/hooks/use-day-offer";
+import { accessoryPrice, type Locale, type PublicJewelryStyle } from "@/src/shared/lib/jewelry-preview";
 import { jewelryFilterOptions, jewelryFacetKeys, matchStyleVariants, visibleJewelryFacets, type JewelryFacetKey } from "@/src/shared/lib/jewelry-lookbook-filter";
 
 import { emptyJewelryFilters, jewelryFilterQuery, jewelryQueryKeys, type JewelryFilterState } from "@/src/shared/lib/jewelry-filter-url";
 
 const labels = {
-  ru:{headline:"Бижутерия и аксессуары",home:"Главная",crumb:"Бижутерия",models:"моделей",preview:"Коллекция для просмотра · заказы пока не принимаются",all:"Все товары",categories:"Категории",kicker:"Каталог EURO PERFUME",intro:"Выбери раздел или посмотри всю коллекцию.",tool:"Фильтры",scoped:(name:string)=>`Фильтры: ${name}`,lens:"Цвет линз",frame:"Материал оправы",diameter:"Размер серёг",applyCount:(n:number)=>`Показать (${n})`,noFacets:"У найденных моделей нет различающихся параметров.",material:"Материал",color:"Цвет",size:"Размер",price:"Цена",max:"Цена до, €",search:"Поиск по названию или артикулу",any:"Любой",reset:"Сбросить",apply:"Применить",close:"Закрыть",list:"Список",grid:"Плитки",from:"от",none:"По этим фильтрам ничего не найдено.",sort:"Сортировка",default:"По умолчанию",asc:"Сначала дешевле",desc:"Сначала дороже"},
-  de:{headline:"Schmuck & Accessoires",home:"Startseite",crumb:"Schmuck",models:"Modelle",preview:"Kollektion zur Ansicht · derzeit nicht bestellbar",all:"Alle Artikel",categories:"Kategorien",kicker:"Kollektion von EURO PERFUME",intro:"Entdecke die gesamte Kollektion oder wähle eine Kategorie.",tool:"Filter",scoped:(name:string)=>`Filter: ${name}`,lens:"Glasfarbe",frame:"Gestellmaterial",diameter:"Ohrringgröße",applyCount:(n:number)=>`Anzeigen (${n})`,noFacets:"Die gefundenen Modelle haben keine unterschiedlichen Merkmale.",material:"Material",color:"Farbe",size:"Größe",price:"Preis",max:"Preis bis, €",search:"Name oder Artikelnummer suchen",any:"Alle",reset:"Zurücksetzen",apply:"Anwenden",close:"Schließen",list:"Liste",grid:"Kacheln",from:"ab",none:"Keine Artikel für diese Filter gefunden.",sort:"Sortierung",default:"Standard",asc:"Preis aufsteigend",desc:"Preis absteigend"},
+  ru:{headline:"Бижутерия и аксессуары",home:"Главная",crumb:"Бижутерия",models:"моделей",preview:"Коллекция для просмотра · заказы пока не принимаются",all:"Все товары",categories:"Категории",kicker:"Каталог EURO PERFUME",intro:"Выбери раздел или посмотри всю коллекцию.",tool:"Фильтры",scoped:(name:string)=>`Фильтры: ${name}`,lens:"Цвет линз",frame:"Материал оправы",diameter:"Размер серёг",ringSize:"Размер кольца",applyCount:(n:number)=>`Показать (${n})`,noFacets:"У найденных моделей нет различающихся параметров.",material:"Материал",color:"Цвет",size:"Размер",price:"Цена",max:"Цена до, €",search:"Поиск по названию или артикулу",any:"Любой",reset:"Сбросить",apply:"Применить",close:"Закрыть",list:"Список",grid:"Плитки",from:"от",none:"По этим фильтрам ничего не найдено.",sort:"Сортировка",default:"По умолчанию",asc:"Сначала дешевле",desc:"Сначала дороже"},
+  de:{headline:"Schmuck & Accessoires",home:"Startseite",crumb:"Schmuck",models:"Modelle",preview:"Kollektion zur Ansicht · derzeit nicht bestellbar",all:"Alle Artikel",categories:"Kategorien",kicker:"Kollektion von EURO PERFUME",intro:"Entdecke die gesamte Kollektion oder wähle eine Kategorie.",tool:"Filter",scoped:(name:string)=>`Filter: ${name}`,lens:"Glasfarbe",frame:"Gestellmaterial",diameter:"Ohrringgröße",ringSize:"Ringgröße",applyCount:(n:number)=>`Anzeigen (${n})`,noFacets:"Die gefundenen Modelle haben keine unterschiedlichen Merkmale.",material:"Material",color:"Farbe",size:"Größe",price:"Preis",max:"Preis bis, €",search:"Name oder Artikelnummer suchen",any:"Alle",reset:"Zurücksetzen",apply:"Anwenden",close:"Schließen",list:"Liste",grid:"Kacheln",from:"ab",none:"Keine Artikel für diese Filter gefunden.",sort:"Sortierung",default:"Standard",asc:"Preis aufsteigend",desc:"Preis absteigend"},
 };
-const cleared={color:[] as string[],size:[] as string[],material:[] as string[]};
+const cleared={color:[] as string[],size:[] as string[],ringSize:[] as string[],material:[] as string[]};
 const control="w-full rounded border border-[#dededc] bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353b38]";
 export function JewelryCatalog({locale,styles,initial}:{locale:Locale;styles:PublicJewelryStyle[];initial:JewelryFilterState}) {
   const t=labels[locale];
+  const now=useDayOfferClock();
   const [f,set]=useState(initial);
   const [draft,setDraft]=useState(initial);
   const [list,setList]=useState(false);
@@ -51,7 +53,9 @@ export function JewelryCatalog({locale,styles,initial}:{locale:Locale;styles:Pub
   const displayColors=new Map(styles.flatMap(s=>s.variants.map(v=>[v.color[locale],jewelrySwatches[v.color.de]] as const)));
   const matches=styles.flatMap(s=>{
     const variants=matchStyleVariants(s,locale,f);
-    return variants.length ? [{s,hero:variants[0]}] : [];
+    if(!variants.length)return [];
+    const min=Math.min(...variants.map(v=>v.retailBaseCents));
+    return [{s,hero:variants.find(v=>v.retailBaseCents===min)!,from:variants.some(v=>v.retailBaseCents>min)}];
   });
   return <main className="mx-auto max-w-[1290px] px-4 pb-16 pt-5 text-[#242626] sm:px-8">
     <nav aria-label={t.crumb} className="mb-4 text-xs text-[#626866]">
@@ -117,11 +121,11 @@ export function JewelryCatalog({locale,styles,initial}:{locale:Locale;styles:Pub
     {active.length>0 && <div className="mb-3 flex flex-wrap gap-2">{active.map(({key,value})=><button type="button" key={`${key}:${value}`} title={t.reset} onClick={()=>set(prev=>({...prev,[key]:prev[key].filter(v=>v!==value)}))} className="min-h-9 rounded-full border border-neutral-200 bg-neutral-50 px-3 text-xs">{value}{key==="size"?(locale==="ru"?" см":" cm"):""} <span aria-hidden="true">×</span></button>)}</div>}
     {!matches.length && <p className="py-12 text-center">{t.none}</p>}
     <div className={list?"grid gap-2":"grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-[18px] xl:grid-cols-4"}>
-      {matches.map(({s,hero})=><Link href={{pathname:`/jewelry/${s.id}`,query:{...jewelryFilterQuery(f),sku:hero.sku}}} key={s.id} className={`group overflow-hidden rounded-sm border border-[#e8e2da] bg-white transition-colors hover:border-[#9b8b79] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353b38]${list?" grid grid-cols-[100px_1fr] items-center sm:grid-cols-[140px_1fr]":""}`}>
+      {matches.map(({s,hero,from})=><Link href={{pathname:`/jewelry/${s.id}`,query:{...jewelryFilterQuery(f),sku:hero.sku}}} key={s.id} className={`group overflow-hidden rounded-sm border border-[#e8e2da] bg-white transition-colors hover:border-[#9b8b79] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353b38]${list?" grid grid-cols-[100px_1fr] items-center sm:grid-cols-[140px_1fr]":""}`}>
         <div className={`relative aspect-square overflow-hidden border-[#e5e5e5] bg-white ${list?"border-r":"border-b"}`}>
           <Image fill src={hero.photos[0]} alt={`${s.title[locale]} · ${hero.option[locale]}`} sizes={jewelryCardScale(hero.photos[0])>1.8?"(max-width: 767px) 72vw,(max-width: 1200px) 48vw,420px":"(max-width: 767px) 48vw,(max-width: 1200px) 32vw,300px"} quality={85} style={{scale:jewelryCardScale(hero.photos[0])}} className={`object-contain transition-transform duration-300 motion-safe:group-hover:scale-105${jewelryPhotoTone(hero.photos[0])}`}/>
         </div>
-        <div className="px-3 pb-3 pt-2.5 sm:px-4 sm:pb-4 sm:pt-3"><p className="text-[9px] font-medium uppercase tracking-[.14em] text-[#6d6055] sm:text-[10px]">{s.brand}</p><h2 className="mt-1.5 min-h-8 text-xs font-medium leading-4 sm:text-sm">{s.title[locale]}</h2></div>
+        <div className="px-3 pb-3 pt-2.5 sm:px-4 sm:pb-4 sm:pt-3"><p className="text-[9px] font-medium uppercase tracking-[.14em] text-[#6d6055] sm:text-[10px]">{s.brand}</p><h2 className="mt-1.5 min-h-8 text-xs font-medium leading-4 sm:text-sm">{s.title[locale]}</h2><p className="mt-2 text-sm font-semibold tabular-nums">{from?t.from+" ":""}{accessoryPrice(hero.retailBaseCents,locale,now)}</p></div>
       </Link>)}
     </div>
   </main>;

@@ -1,9 +1,10 @@
+import { catalogGrossPrice } from "./day-offer";
 import { jewelryCategories } from "./jewelry-catalog-draft";
 
 export type Locale = "ru" | "de";
 type Copy = Record<Locale,string>;
 export type Category = keyof typeof jewelryCategories;
-type Variant = { sku:string; option:Copy; color:Copy; photos:string[]; exampleGrossCents:number };
+type Variant = { sku:string; option:Copy; color:Copy; photos:string[]; retailBaseCents:number; ringSize?:string; gtin?:string };
 export type Style = {
   id:string; category:Category; brand:string; title:Copy; description:Copy;
   material:Copy; dimensions?: string; variants:Variant[];
@@ -12,49 +13,94 @@ const c = (ru:string,de:string):Copy => ({ru,de});
 // Lens colors describe the matching variant's supplier photo, not frame finishes or UV certification.
 const lensColors=[c("Серый","Grau"),c("Фиолетовый","Violett"),c("Коричневый","Braun"),c("Серый","Grau"),c("Разноцветный","Mehrfarbig"),c("Синий","Blau"),c("Голубой","Hellblau"),c("Разноцветный","Mehrfarbig"),c("Голубой","Hellblau"),c("Голубой","Hellblau"),c("Разноцветный","Mehrfarbig"),c("Коричневый","Braun"),c("Серый","Grau")];
 const photo = (name:string) => `/assets/jewelry-preview/${name}.jpg`;
-const v = (sku:string, option:Copy, color:Copy, files:string[], exampleGrossCents:number):Variant => ({
-  sku,option,color,photos:files.map(photo),exampleGrossCents,
-});
+// Published retail amounts before the storefront's VAT cutover. No supplier costs here.
+const retail:Record<string,number>={
+  "0297408-118":1875,
+  "0297408-188":1875,
+  "0297648-188":1488,
+  "66838-241203":893,
+  "66838-241204":1030,
+  "66838-241205":875,
+  "66838-241206":893,
+  "66838-241207":875,
+  "66838-241208":1030,
+  "66838-241209":875,
+  "66838-241210":1030,
+  "66838-241211":1030,
+  "66838-241212":1030,
+  "66838-241213":1030,
+  "66838-241214":893,
+  "66838-241215":893,
+  "0512173-051":938,
+  "0512173-011":938,
+  "0512787-551":3238,
+  "0512787-051":3238,
+  "0512787-011":3238,
+  "0512787-311":3238,
+  "0606444-312":988,
+  "0606444-512":988,
+  "0255256-185 16":1125,
+  "0255256-185 17":1125,
+  "0255256-185 18":1125,
+  "0296756-187":1563,
+  "0296756-117":1563,
+  "0219834-501":2488,
+};
+const v = (sku:string, option:Copy, color:Copy, files:string[], extra?:Pick<Variant,"ringSize"|"gtin">):Variant => {
+  const retailBaseCents=retail[sku];
+  if(!Number.isInteger(retailBaseCents)||retailBaseCents<=0)throw new Error("Missing retail amount: "+sku);
+  return {sku,option,color,photos:files.map(photo),retailBaseCents,...extra};
+};
 export const styles:Style[] = [
   {id:"75769", category:"earrings",brand:"lumé",title:c("Геометрические серьги-кольца","Geometrische Creolen"),
     description:c("Серьги-кольца из нержавеющей стали с геометрическим силуэтом и вставкой из циркона. В комплекте одна пара.","Creolen aus Edelstahl in geometrischer Form mit Zirkon. Ein Paar pro Packung."),
     material:c("Нержавеющая сталь, циркон","Edelstahl, Zirkon"),dimensions:"1,8 × 0,7 × 2",
-    variants:[v("0297408-118",c("Серебристые","Silberfarben"),c("Серебристый","Silberfarben"),["silver"],1890),
-      v("0297408-188",c("Золотистые","Goldfarben"),c("Золотистый","Goldfarben"),["gold","gold-packaging"],1890)]},
+    variants:[v("0297408-118",c("Серебристые","Silberfarben"),c("Серебристый","Silberfarben"),["silver"]),
+      v("0297408-188",c("Золотистые","Goldfarben"),c("Золотистый","Goldfarben"),["gold","gold-packaging"])]},
   {id:"66838",category:"sunglasses",brand:"Yehwang",title:c("Солнцезащитные очки в металлической оправе","Sonnenbrille mit Metallfassung"),
     description:c("Солнцезащитные очки с закруглённой металлической оправой и двойной перемычкой. Цвет линз и отделка оправы зависят от выбранного варианта.","Sonnenbrille mit abgerundeter Metallfassung und Doppelsteg. Glasfarbe und Gestellfinish variieren je nach Ausführung."),
     material:c("Металл","Metall"),
-    variants:[890,990,849,890,849,990,849,990,990,990,990,890,890].map((price,i)=>
-      v(`66838-${241203+i}`,c(`${i+1} · ${lensColors[i].ru}`,`${i+1} · ${lensColors[i].de}`),lensColors[i],[`frame${i+1}`],price))},
+    variants:lensColors.map((tone,i)=>
+      v(`66838-${241203+i}`,c(`${i+1} · ${lensColors[i].ru}`,`${i+1} · ${lensColors[i].de}`),tone,[`frame${i+1}`]))},
   {id:"80909",category:"earrings",brand:"Yehwang",title:c("Серьги-кольца из стали","Creolen aus Edelstahl"),
     description:c("Золотистые серьги-кольца из нержавеющей стали. Тонкую дугу украшают небольшие шарики. В комплекте одна пара.","Goldfarbene Edelstahl-Creolen mit kleinen Kugeln entlang des schmalen Rings. Ein Paar pro Packung."),
     material:c("Нержавеющая сталь","Edelstahl"),dimensions:"6 × 0,5 × 2",
-    variants:[v("0297648-188",c("Золотистые","Goldfarben"),c("Золотистый","Goldfarben"),["hoops","hoops-packaging"],1490)]},
+    variants:[v("0297648-188",c("Золотистые","Goldfarben"),c("Золотистый","Goldfarben"),["hoops","hoops-packaging"])]},
   {id:"16392",category:"cosmeticBags",brand:"Yehwang",title:c("Большая косметичка","Große Kosmetiktasche"),
     description:c("Большая косметичка из искусственной кожи для макияжа и дорожных принадлежностей. Состав: 95 % полиуретан, 5 % металл.","Große Kosmetiktasche aus Kunstleder für Make-up und Reiseutensilien. Zusammensetzung: 95 % Polyurethan, 5 % Metall."),
     material:c("Полиуретан, металл","Polyurethan, Metall"),dimensions:"23 × 11,5 × 10,5",
-    variants:[v("0512173-051",c("Белая","Weiß"),c("Белый","Weiß"),["pouch-white"],950),v("0512173-011",c("Чёрная","Schwarz"),c("Чёрный","Schwarz"),["pouch-black"],950)]},
+    variants:[v("0512173-051",c("Белая","Weiß"),c("Белый","Weiß"),["pouch-white"]),v("0512173-011",c("Чёрная","Schwarz"),c("Чёрный","Schwarz"),["pouch-black"])]},
   {id:"49996",category:"bags",brand:"Yehwang",title:c("Сумка с заклёпками","Handtasche mit Nieten"),
     description:c("Сумка с заклёпками и бахромой, застёгивается на молнию. Один ремень. Состав: 90 % полиуретан, 10 % металл.","Tasche mit Nieten, Fransen, Reißverschluss und einem Riemen. Zusammensetzung: 90 % Polyurethan, 10 % Metall."),
     material:c("Полиуретан, металл","Polyurethan, Metall"),dimensions:"34 × 4 × 26",
     variants:[
-      v("0512787-551",c("Тёмно-коричневая","Dunkelbraun"),c("Тёмно-коричневый","Dunkelbraun"),["bag-brown"],3190),
-      v("0512787-051",c("Кремовая","Cremefarben"),c("Кремовый","Cremefarben"),["bag-cream","bag-cream-angle","bag-cream-worn"],3190),
-      v("0512787-011",c("Чёрная","Schwarz"),c("Чёрный","Schwarz"),["bag-black","bag-black-worn","bag-black-full"],3190),
-      v("0512787-311",c("Бордовая","Weinrot"),c("Бордовый","Weinrot"),["bag-wine"],3190)]},
+      v("0512787-551",c("Тёмно-коричневая","Dunkelbraun"),c("Тёмно-коричневый","Dunkelbraun"),["bag-brown"]),
+      v("0512787-051",c("Кремовая","Cremefarben"),c("Кремовый","Cremefarben"),["bag-cream","bag-cream-angle","bag-cream-worn"]),
+      v("0512787-011",c("Чёрная","Schwarz"),c("Чёрный","Schwarz"),["bag-black","bag-black-worn","bag-black-full"]),
+      v("0512787-311",c("Бордовая","Weinrot"),c("Бордовый","Weinrot"),["bag-wine"])]},
   {id:"77554",category:"scarves",brand:"Yehwang",title:c("Платок с узором пейсли","Tuch mit Paisleymuster"),
     description:c("Квадратный платок с узорами пейсли и в горошек, с бахромой по краям. Размер: 70 × 70 см, состав: 100 % полиэстер.","Quadratisches Tuch mit Paisley- und Punktmuster und Fransen. Maße: 70 × 70 cm, Material: 100 % Polyester."),
     material:c("Полиэстер","Polyester"),dimensions:"70 × 70",
-    variants:[v("0606444-312",c("Тёмно-красный","Dunkelrot"),c("Тёмно-красный","Dunkelrot"),["scarf-red","scarf-red-tied"],990),
-      v("0606444-512",c("Тёмно-коричневый","Dunkelbraun"),c("Тёмно-коричневый","Dunkelbraun"),["scarf-brown","scarf-brown-tied"],990)]},
+    variants:[v("0606444-312",c("Тёмно-красный","Dunkelrot"),c("Тёмно-красный","Dunkelrot"),["scarf-red","scarf-red-tied"]),
+      v("0606444-512",c("Тёмно-коричневый","Dunkelbraun"),c("Тёмно-коричневый","Dunkelbraun"),["scarf-brown","scarf-brown-tied"])]},
+  {id:"66633",category:"rings",brand:"lumé",title:c("Кольцо с сердцем","Ring mit Herz"),
+    description:c("Золотистое кольцо с сердцем из нержавеющей стали марки 304. Доступны размеры 16, 17 и 18. В комплекте одно кольцо.","Goldfarbener Ring mit Herz aus Edelstahl 304. In den Größen 16, 17 und 18. Ein Ring pro Packung."),
+    material:c("Нержавеющая сталь 304","Edelstahl 304"),
+    variants:["16","17","18"].map((size,i)=>v(`0255256-185 ${size}`,c(`Золотистый · ${size}`,`Goldfarben · ${size}`),c("Золотистый","Goldfarben"),["ring-heart"],{ringSize:size,gtin:["8721199164107","8721199164114","8721199164121"][i]}))},
+  {id:"63232",category:"bracelets",brand:"lumé",title:c("Матовый браслет из стали","Mattierter Armreif aus Edelstahl"),
+    description:c("Тонкий круглый браслет из нержавеющей стали 304 с матовой поверхностью. Ширина 3 мм. В комплекте один браслет.","Schmaler, runder Armreif aus mattiertem Edelstahl 304. Breite 3 mm. Ein Armreif pro Packung."),
+    material:c("Нержавеющая сталь 304","Edelstahl 304"),dimensions:"6,55 × 6,55 × 0,3",
+    variants:[v("0296756-187",c("Золотистый","Goldfarben"),c("Золотистый","Goldfarben"),["bangle-gold"],{gtin:"8721199127546"}),v("0296756-117",c("Серебристый","Silberfarben"),c("Серебристый","Silberfarben"),["bangle-silver"],{gtin:"8721199127553"})]},
+  {id:"72837",category:"necklaces",brand:"lumé",title:c("Цепочка с подвеской","Halskette mit Anhänger"),
+    description:c("Золотистая цепочка из нержавеющей стали с подвеской. В комплекте одна цепочка с подвеской.","Goldfarbene Halskette aus Edelstahl mit Anhänger. Eine Kette mit Anhänger pro Packung."),
+    material:c("Нержавеющая сталь","Edelstahl"),
+    variants:[v("0219834-501",c("Золотистый","Goldfarben"),c("Золотистый","Goldfarben"),["pendant-necklace"],{gtin:"8721199161243"})]},
+
 ];
-export type PublicJewelryStyle = Omit<Style,"variants"> & {variants:Omit<Variant,"exampleGrossCents">[]};
-// Never send sample prices or supplier procurement data to the public lookbook.
-export const publicJewelryStyles:PublicJewelryStyle[] = styles.map(style=>({
-  ...style,
-  variants:style.variants.map(v=>({sku:v.sku,option:v.option,color:v.color,photos:v.photos})),
-}));
-export function accessoryPrice(cents:number, locale:Locale) {
-  return Intl.NumberFormat(locale === "ru" ? "ru-RU" : "de-DE",{style:"currency",currency:"EUR"}).format(cents / 100);
+export type PublicJewelryStyle = Style;
+// These rows contain customer-facing information only: no wholesale prices, stock or checkout.
+export const publicJewelryStyles = styles;
+export function accessoryPrice(cents:number, locale:Locale, at:number) {
+  return Intl.NumberFormat(locale === "ru" ? "ru-RU" : "de-DE",{style:"currency",currency:"EUR"}).format(catalogGrossPrice(cents / 100,at));
 }
 export { matchStyleVariants } from "./jewelry-lookbook-filter";
