@@ -37,5 +37,5 @@ export const Categories: FC<Props> = ({ items, className, accessoryCategories })
 };
 export function StorefrontNavigation({accessoryCategories}:{accessoryCategories?:readonly AccessoryCategory[]}) {
   const { categories } = useCategories();
-  return <div className="storefront-header-navigation hidden lg:block"><Categories items={categories} accessoryCategories={accessoryCategories} /></div>;
+  return <div className="storefront-header-navigation hidden min-[1200px]:block"><Categories items={categories} accessoryCategories={accessoryCategories} /></div>;
 }
