@@ -57,7 +57,7 @@ export const DhlButton: FC<Props> = ({
           )}
           {savedLabel && (
             <Button asChild className="mt-auto h-10 w-full gap-2" variant="outline">
-              <a href={savedLabel} download target="_blank" rel="noopener noreferrer">
+              <a href={savedLabel} target="_blank" rel="noopener noreferrer">
                 <File size={16} aria-hidden="true" />
                 {ru ? "Скачать этикетку" : "Versandetikett herunterladen"}
               </a>
