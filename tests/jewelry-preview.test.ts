@@ -5,8 +5,8 @@ import { matchStyleVariants, styles } from "../src/shared/lib/jewelry-preview";
 const blank={q:"",category:"",size:"",material:"",color:"",max:""};
 test("each listed SKU has a local supplier image and no SKU is published twice in the preview",()=>{
   const variants=styles.flatMap(s=>s.variants);
-  assert.equal(variants.length,30);
-  assert.equal(new Set(variants.map(v=>v.sku)).size,30);
+  assert.equal(variants.length,34);
+  assert.equal(new Set(variants.map(v=>v.sku)).size,34);
   for(const v of variants) for(const image of v.photos) assert(existsSync("public"+image),image);
 });
 test("combined filters match individual SKUs, not disjoint traits in the same style",()=>{
@@ -17,10 +17,10 @@ test("combined filters match individual SKUs, not disjoint traits in the same st
   assert.equal(matchStyleVariants(style,"ru",{...blank,q:"66838-241204"})[0].retailBaseCents,1030);
 });
 
-test("public data includes 30 sellable-unit variants and only consumer prices",async()=>{
+test("public data includes 34 sale-unit variants and only consumer prices",async()=>{
   const {publicJewelryStyles}=await import("../src/shared/lib/jewelry-preview");
-  assert.equal(publicJewelryStyles.length,9);
-  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,30);
+  assert.equal(publicJewelryStyles.length,13);
+  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,34);
   for (const s of publicJewelryStyles) for (const v of s.variants) {
     assert.ok(Object.keys(v).every(k=>["color","option","photos","sku","gtin","ringSize","retailBaseCents"].includes(k)));
     assert.ok(Number.isInteger(v.retailBaseCents)&&v.retailBaseCents>0);
@@ -31,7 +31,7 @@ test("facets come from matching SKUs, split real materials, and never offer numb
   const {jewelryFilterOptions}=await import("../src/shared/lib/jewelry-lookbook-filter");
   const {publicJewelryStyles}=await import("../src/shared/lib/jewelry-preview");
   const earrings=jewelryFilterOptions(publicJewelryStyles,"de",{...blank,category:"earrings"});
-  assert.deepEqual(earrings.material,["Edelstahl","Zirkon"]);
+  assert.deepEqual(earrings.material,["Edelstahl","Meeresmuscheln","Strass","Zirkon"]);
   assert.deepEqual(earrings.color,["Goldfarben","Silberfarben"]);
   const narrowed=jewelryFilterOptions(publicJewelryStyles,"de",{...blank,category:"earrings",color:"Silberfarben"});
   assert.deepEqual(narrowed.size,["1,8 × 0,7 × 2"]);
@@ -85,8 +85,8 @@ test("departments partition the full lookbook, keep filters scoped and round-tri
   const cards=(f:typeof all)=>publicJewelryStyles.filter(s=>matchStyleVariants(s,"de",f).length).map(s=>s.id);
   const jewelry=readJewelryFilters({section:"jewelry"},publicJewelryStyles,"de");
   const accessories=readJewelryFilters({section:"accessories"},publicJewelryStyles,"de");
-  assert.deepEqual(cards(all),["75769","66838","80909","16392","49996","77554","66633","63232","72837"]);
-  assert.deepEqual(cards(jewelry),["75769","80909","66633","63232","72837"]);
+  assert.deepEqual(cards(all),["75769","66838","80909","16392","49996","77554","66633","63232","72837","73923","73924","62850","73862"]);
+  assert.deepEqual(cards(jewelry),["75769","80909","66633","63232","72837","73923","73924","62850","73862"]);
   assert.deepEqual(cards(accessories),["66838","16392","49996","77554"]);
   const selected=readJewelryFilters({section:"accessories",category:"sunglasses",color:["Violett","Goldfarben"]},publicJewelryStyles,"de");
   assert.deepEqual(jewelryFilterQuery(selected),{section:"accessories",category:"sunglasses",color:["Violett"]});
