@@ -2,6 +2,7 @@
 import Image from "next/image";
 import { jewelryCardScale, jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
 import { ChevronDown } from "lucide-react";
+import { MenuDrawerChevron } from "./menu-drawer-chevron";
 import { Link } from "@/src/i18n/navigation";
 import type { Category, Locale } from "@/src/shared/lib/jewelry-preview";
 import { jewelryCategories } from "@/src/shared/lib/jewelry-catalog-draft";
@@ -39,7 +40,7 @@ export function JewelryDepartmentMenu({mode,className,defaultOpen=false,image,..
      <span>{title}</span>
      <span className="flex shrink-0 items-center gap-2.5 sm:gap-4">
        {mode==="catalog"&&image&&<span aria-hidden="true" className="relative size-[86px] overflow-hidden rounded-full border border-[#e4ddd3] bg-white sm:size-[104px]"><Image fill src={image} alt="" sizes="(max-width: 640px) 172px, 208px" quality={85} style={{scale:jewelryCardScale(image)}} className={`object-contain${jewelryPhotoTone(image)}`}/></span>}
-       <ChevronDown aria-hidden="true" size={19} strokeWidth={1.5} className={`shrink-0 text-[#625a50] transition-transform motion-reduce:transition-none ${open?"rotate-180":""}`}/>
+       {mode==="mobile"?<MenuDrawerChevron expanded={open}/>:<ChevronDown aria-hidden="true" size={19} strokeWidth={1.5} className={`shrink-0 text-[#625a50] transition-transform motion-reduce:transition-none ${open?"rotate-180":""}`}/>}
      </span>
    </summary>
    <div className={mode==="mobile"?"pb-4 pl-4":"border-t border-[#ece6de] px-3 pb-3 pt-1 sm:px-5 sm:pb-4"}><DepartmentLinks {...props} onChoose={mode==="mobile"?choose:props.onChoose}/></div>
