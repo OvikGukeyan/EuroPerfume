@@ -15,6 +15,12 @@ const summer=c("Весна / лето","Frühjahr / Sommer");
 const winter=c("Осень / зима","Herbst / Winter");
 const closure=c("Застёжка","Verschluss");
 const facts:Record<string,RecordFacts> = {
+  "61051": {"season":{"ru":"Всесезонный","de":"Ganzjährig"},"simple":true,"facts":[],"highlights":[{"ru":"Один шарм-подкова из нержавеющей стали. На выбор разноцветные или светлые вставки; цепочка и бусы не входят в комплект.","de":"Ein Hufeisen-Charm aus Edelstahl. Mit mehrfarbigen oder hellen Steinen; Kette und Perlen sind nicht enthalten."}],"unit":"piece"},
+  "61159": {"season":{"ru":"Всесезонный","de":"Ganzjährig"},"simple":true,"facts":[],"highlights":[{"ru":"Один золотистый шарм из нержавеющей стали. Выберите солнце, месяц или солнце с цветными деталями.","de":"Ein goldfarbener Edelstahl-Charm. Zur Wahl stehen Sonne, Halbmond oder Sonne mit farbigen Details."}],"unit":"piece"},
+  "71620": {"season":{"ru":"Всесезонный","de":"Ganzjährig"},"simple":true,"facts":[],"highlights":[{"ru":"Один золотистый круглый шарм из нержавеющей стали с розовым сердцем из эмали. Цепочка не входит в комплект.","de":"Ein goldfarbener runder Edelstahl-Charm mit rosa Emaille-Herz. Eine Kette ist nicht enthalten."}],"unit":"piece"},
+  "61177": {"season":{"ru":"Всесезонный","de":"Ganzjährig"},"simple":true,"facts":[],"highlights":[{"ru":"Один шарм в форме сердца из нержавеющей стали с цирконом и стразами. Форма и детали отличаются в зависимости от варианта.","de":"Ein Herz-Charm aus Edelstahl mit Zirkon und Strass. Form und Details unterscheiden sich je nach Ausführung."}],"unit":"piece"},
+  "70377": {"season":{"ru":"Всесезонный","de":"Ganzjährig"},"simple":true,"facts":[[{"ru":"Комплектация","de":"Lieferumfang"},{"ru":"Набор из 3 брошей","de":"Set aus 3 Broschen"}]],"highlights":[{"ru":"Три золотистые броши из нержавеющей стали со стразами: бабочка, крылья и солнце. Другие украшения на фото не входят в набор.","de":"Drei goldfarbene Edelstahlbroschen mit Strass: Schmetterling, Flügel und Sonne. Weitere Schmuckstücke auf den Fotos sind nicht enthalten."}]},
+  "70380": {"season":{"ru":"Всесезонный","de":"Ganzjährig"},"simple":true,"facts":[[{"ru":"Комплектация","de":"Lieferumfang"},{"ru":"Набор из 3 брошей","de":"Set aus 3 Broschen"}]],"highlights":[{"ru":"Три золотистые броши из нержавеющей стали со стразами: птица, растение и солнце. Другие украшения на фото не входят в набор.","de":"Drei goldfarbene Edelstahlbroschen mit Strass: Vogel, Pflanze und Sonne. Weitere Schmuckstücke auf den Fotos sind nicht enthalten."}]},
   "79112": {"unit":"piece","season":{"ru":"Всесезонный","de":"Ganzjährig"},"facts":[],"highlights":[{"ru":"Открытый золотистый браслет из нержавеющей стали с крупными ажурными звеньями. Остальные украшения на фото не входят в комплект.","de":"Offener goldfarbener Edelstahl-Armreif mit großen durchbrochenen Gliedern. Weitere Schmuckstücke auf dem Foto sind nicht enthalten."}]},
   "80907": {"unit":"piece","season":{"ru":"Всесезонный","de":"Ganzjährig"},"facts":[],"highlights":[{"ru":"Золотистый кафф из нержавеющей стали с красным цирконом. В комплекте один кафф.","de":"Goldfarbener Edelstahl-Ear-Cuff mit rotem Zirkon. Enthält einen Ear Cuff."}],"weight":9.3},
   "78858": {"unit":"pair","season":{"ru":"Всесезонный","de":"Ganzjährig"},"facts":[],"highlights":[{"ru":"Серьги из нержавеющей стали с тонкими подвесными цепочками и сердечками. В комплекте пара выбранного оттенка.","de":"Edelstahl-Ohrhänger mit feinen Ketten und Herzen. Enthält ein Paar in der gewählten Farbe."}],"weight":3.4},
@@ -75,7 +81,16 @@ const facts:Record<string,RecordFacts> = {
   "79748":{weight:11.3,unit:"piece",season:all,simple:true,facts:[f(pattern,"Геометрический","Geometrisch"),f(accent,"Циркон","Zirkon")],highlights:[c("Подвеска из цирконов нескольких форм.","Anhänger mit Zirkonen in mehreren Formen.")]},
 };
 
-const charmSpecs:Record<string,{weight:number;dimensions:string}>={
+const charmSpecs:Record<string,{weight?:number;dimensions:string}>={
+  "0255090-072": {"dimensions":"1,75 × 1,8 × 2","weight":6.8},
+  "0255090-182": {"dimensions":"2,4 × 1,8 × 2","weight":5.32},
+  "0255116-152": {"dimensions":"2,35 × 2,5 × 2","weight":5.41},
+  "0255116-172": {"dimensions":"2,3 × 1,65 × 2","weight":4.64},
+  "0255116-182": {"dimensions":"1,65 × 1,5 × 2","weight":4.76},
+  "0255162-182": {"dimensions":"2,8 × 1,6 × 2","weight":6.8},
+  "0255132-002": {"dimensions":"1,7 × 1,65 × 2"},
+  "0255132-182": {"dimensions":"1,95 × 1,8 × 2"},
+
   "0255155-002":{weight:6.01,dimensions:"1,77 × 1,28 × 2"},
   "0255155-302":{weight:4.65,dimensions:"1,85 × 1,65 × 2"},
   "0255155-182":{weight:4.87,dimensions:"1,8 × 1,3 × 2"},
@@ -90,7 +105,7 @@ export function jewelryProductFacts(id:string,locale:Locale,sku?:string):[string
   if(item.season) allFacts.push([season,item.season]);
   if(item.simple) allFacts.push([series,c("Базовая серия","Simple Series")]);
   if(item.unit) allFacts.push([pack,item.unit==="pair"?c("1 пара","1 Paar"):c("1 шт.","1 Stück")]);
-  const exact=id==="62343" && sku ? charmSpecs[sku] : undefined;
+  const exact=sku ? charmSpecs[sku] : undefined;
   if(exact) allFacts.push([dimensions,c(`${exact.dimensions} см`,`${exact.dimensions} cm`)]);
   const grams=exact?.weight ?? item.weight;
   if(grams!==undefined) allFacts.push([weight,c(`${grams.toLocaleString("ru-RU")} г`,`${grams.toLocaleString("de-DE")} g`)]);
