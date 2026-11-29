@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { jewelrySwatches } from "@/src/shared/lib/jewelry-colors";
 import { jewelryCardScale, jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
+import { jewelryResultsAnchor, jewelryResultsHref } from "@/src/shared/lib/jewelry-navigation";
 import { JewelryDepartmentMenu } from "@/src/shared/components/shared/jewelry-department-menu";
 import { departmentOfJewelry, jewelryDepartmentKeys, jewelryDepartments } from "@/src/shared/lib/jewelry-departments";
 import { Link } from "@/src/i18n/navigation";
@@ -26,6 +27,30 @@ export function JewelryCatalog({locale,styles,initial}:{locale:Locale;styles:Pub
   const [f,set]=useState(initial);
   const [draft,setDraft]=useState(initial);
   const [list,setList]=useState(false);
+  const results=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    const section=results.current;
+    if(!section)return;
+    const header=document.querySelector("[data-storefront-sticky-header]");
+    const syncOffset=()=>{
+      section.style.scrollMarginTop=`${Math.ceil(header?.getBoundingClientRect().height??0)+12}px`;
+    };
+    syncOffset();
+    const observer=new ResizeObserver(syncOffset);
+    if(header)observer.observe(header);
+    const alignResults=()=>{
+      if(window.location.hash!==`#${jewelryResultsAnchor}`)return;
+      syncOffset();
+      section.scrollIntoView({block:"start",behavior:"instant"});
+    };
+    const firstFrame=requestAnimationFrame(alignResults);
+    window.addEventListener("hashchange",alignResults);
+    return ()=>{
+      cancelAnimationFrame(firstFrame);
+      observer.disconnect();
+      window.removeEventListener("hashchange",alignResults);
+    };
+  },[]);
   useEffect(()=>{
     const url=new URL(window.location.href);
     for(const k of jewelryQueryKeys)url.searchParams.delete(k);
@@ -67,13 +92,13 @@ export function JewelryCatalog({locale,styles,initial}:{locale:Locale;styles:Pub
       {!currentSection&&<p className="mt-2 text-sm text-[#625a50]">{t.intro}</p>}
     </header>
     <nav aria-label={t.categories} className="mb-5 grid gap-2.5 sm:grid-cols-2 sm:gap-4">
-      {jewelryDepartmentKeys.map(department=><JewelryDepartmentMenu key={department} department={department} available={available} locale={locale} mode="catalog" image={covers[department]} defaultOpen={currentSection===department} currentCategory={category} currentSection={f.section}/>)}
+      {jewelryDepartmentKeys.map(department=><JewelryDepartmentMenu key={department} department={department} available={available} locale={locale} mode="catalog" image={covers[department]} currentCategory={category} currentSection={f.section}/>)}
     </nav>
     <div className="max-w-3xl">
       <input type="search" aria-label={t.search} placeholder={t.search} value={f.q} onChange={e=>set({...f,q:e.target.value})} className={control}/>
     </div>
     <div className="my-3 flex items-center justify-between gap-2 border-y border-neutral-200 py-2 text-sm">
-      <Link href="/jewelry" scroll={false} onClick={()=>set(emptyJewelryFilters)} aria-current={!category&&!f.section?"page":undefined} className="inline-flex min-h-10 items-center px-2 text-left underline-offset-4 hover:underline aria-[current=page]:font-semibold">{t.all}</Link>
+      <Link href={jewelryResultsHref()} aria-current={!category&&!f.section?"page":undefined} className="inline-flex min-h-10 items-center px-2 text-left underline-offset-4 hover:underline aria-[current=page]:font-semibold">{t.all}</Link>
       <div className="flex items-center gap-1">
         <button type="button" onClick={()=>{setDraft(f);drawer.current?.showModal()}} className="min-h-10 rounded border border-[#dededc] px-3" aria-haspopup="dialog">{filterTitle}{active.length>0 && ` (${active.length})`}</button>
         <button type="button" aria-label={list?t.grid:t.list} title={list?t.grid:t.list} onClick={()=>setList(v=>!v)} className="min-h-10 min-w-10 rounded border border-[#dededc] text-lg">{list?"⊞":"☰"}</button>
@@ -114,8 +139,9 @@ export function JewelryCatalog({locale,styles,initial}:{locale:Locale;styles:Pub
         </footer>
       </form>
     </dialog>
-    <div className="mb-2 flex min-h-8 items-center gap-4 text-xs text-[#555f5b]">
-      <p aria-live="polite">{t.models}: {matches.length}</p>
+    <section id={jewelryResultsAnchor} ref={results} aria-labelledby="jewelry-result-label" tabIndex={-1} className="scroll-mt-24 outline-none">
+    <div className="mb-2 flex min-h-8 items-center justify-between gap-3 text-xs text-[#555f5b]">
+      <h2 id="jewelry-result-label" className="text-sm font-semibold text-[#242626]">{categoryName||sectionName||t.all}</h2><p aria-live="polite">{t.models}: {matches.length}</p>
       {active.length>0 && <button type="button" className="ml-auto min-h-8 underline underline-offset-4" onClick={()=>set(prev=>({...prev,...cleared}))}>{t.reset}</button>}
     </div>
     {active.length>0 && <div className="mb-3 flex flex-wrap gap-2">{active.map(({key,value})=><button type="button" key={`${key}:${value}`} title={t.reset} onClick={()=>set(prev=>({...prev,[key]:prev[key].filter(v=>v!==value)}))} className="min-h-9 rounded-full border border-neutral-200 bg-neutral-50 px-3 text-xs">{value}{key==="size"?(locale==="ru"?" см":" cm"):""} <span aria-hidden="true">×</span></button>)}</div>}
@@ -128,5 +154,6 @@ export function JewelryCatalog({locale,styles,initial}:{locale:Locale;styles:Pub
         <div className="px-3 pb-3 pt-2.5 sm:px-4 sm:pb-4 sm:pt-3"><p className="text-[9px] font-medium uppercase tracking-[.14em] text-[#6d6055] sm:text-[10px]">{s.brand}</p><h2 className="mt-1.5 min-h-8 text-xs font-medium leading-4 sm:text-sm">{s.title[locale]}</h2><p className="mt-2 text-sm font-semibold tabular-nums">{from?t.from+" ":""}{accessoryPrice(hero.retailBaseCents,locale,now)}</p></div>
       </Link>)}
     </div>
+    </section>
   </main>;
 }

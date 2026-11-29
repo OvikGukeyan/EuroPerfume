@@ -5,6 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { MenuDrawerChevron } from "./menu-drawer-chevron";
 import { Link } from "@/src/i18n/navigation";
 import type { Category, Locale } from "@/src/shared/lib/jewelry-preview";
+import { jewelryResultsHref } from "@/src/shared/lib/jewelry-navigation";
 import { jewelryCategories } from "@/src/shared/lib/jewelry-catalog-draft";
 import { jewelryDepartments, type JewelryDepartment } from "@/src/shared/lib/jewelry-departments";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
@@ -18,10 +19,10 @@ function DepartmentLinks({department,available,locale,currentCategory,currentSec
  return <ul className="grid gap-0 text-[14px] text-[#282523]">
   {categories.map(k=><li key={k} className="border-b border-[#eeeae5]">
     {available.includes(k)
-      ? <Link href={{pathname:"/jewelry",query:{category:k}}} aria-current={currentCategory===k?"page":undefined} onClick={onChoose} className="flex min-h-11 items-center px-2 underline-offset-4 transition-colors hover:bg-[#f8f5f0] hover:underline aria-[current=page]:bg-[#f8f5f0] aria-[current=page]:font-semibold">{jewelryCategories[k][locale]}</Link>
+      ? <Link href={jewelryResultsHref({category:k})} aria-current={currentCategory===k?"page":undefined} onClick={onChoose} className="flex min-h-11 items-center px-2 underline-offset-4 transition-colors hover:bg-[#f8f5f0] hover:underline aria-[current=page]:bg-[#f8f5f0] aria-[current=page]:font-semibold">{jewelryCategories[k][locale]}</Link>
       : <span className="flex min-h-11 items-center justify-between gap-3 px-2 text-[#625c56]">{jewelryCategories[k][locale]}</span>}
    </li>)}
-  <li className="pt-2"><Link href={{pathname:"/jewelry",query:{section:department}}} onClick={onChoose} aria-current={!currentCategory&&currentSection===department?"page":undefined} className="flex min-h-11 items-center justify-between gap-2 border border-[#ded6ca] px-2.5 font-medium text-[#322c26] transition-colors hover:border-[#6c6153] hover:bg-[#f8f5f0]">
+  <li className="pt-2"><Link href={jewelryResultsHref({section:department})} onClick={onChoose} aria-current={!currentCategory&&currentSection===department?"page":undefined} className="flex min-h-11 items-center justify-between gap-2 border border-[#ded6ca] px-2.5 font-medium text-[#322c26] transition-colors hover:border-[#6c6153] hover:bg-[#f8f5f0]">
     <span>{all[locale]}</span><span className="text-xs font-normal underline underline-offset-4">{more}</span>
   </Link></li>
  </ul>;
