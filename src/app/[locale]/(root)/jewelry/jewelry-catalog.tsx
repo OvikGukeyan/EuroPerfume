@@ -7,13 +7,14 @@ import { jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
 import { Link } from "@/src/i18n/navigation";
 import { jewelryCategories } from "@/src/shared/lib/jewelry-catalog-draft";
 import type { Locale, PublicJewelryStyle } from "@/src/shared/lib/jewelry-preview";
-import { jewelryFilterOptions, matchStyleVariants } from "@/src/shared/lib/jewelry-lookbook-filter";
+import { jewelryFilterOptions, jewelryFacetKeys, matchStyleVariants, visibleJewelryFacets, type JewelryFacetKey } from "@/src/shared/lib/jewelry-lookbook-filter";
 
 const labels = {
-  ru:{headline:"Бижутерия и аксессуары",home:"Главная",crumb:"Бижутерия",models:"моделей",preview:"Коллекция для просмотра · заказы пока не принимаются",all:"Все категории",tool:"Фильтры",material:"Материал",color:"Цвет",size:"Размер",price:"Цена",max:"Цена до, €",search:"Поиск по названию или артикулу",any:"Любой",reset:"Сбросить",apply:"Применить",close:"Закрыть",list:"Список",grid:"Плитки",from:"от",none:"По этим фильтрам ничего не найдено.",sort:"Сортировка",default:"По умолчанию",asc:"Сначала дешевле",desc:"Сначала дороже"},
-  de:{headline:"Schmuck & Accessoires",home:"Startseite",crumb:"Schmuck",models:"Modelle",preview:"Kollektion zur Ansicht · derzeit nicht bestellbar",all:"Alle Kategorien",tool:"Filter",material:"Material",color:"Farbe",size:"Größe",price:"Preis",max:"Preis bis, €",search:"Name oder Artikelnummer suchen",any:"Alle",reset:"Zurücksetzen",apply:"Anwenden",close:"Schließen",list:"Liste",grid:"Kacheln",from:"ab",none:"Keine Artikel für diese Filter gefunden.",sort:"Sortierung",default:"Standard",asc:"Preis aufsteigend",desc:"Preis absteigend"},
+  ru:{headline:"Бижутерия и аксессуары",home:"Главная",crumb:"Бижутерия",models:"моделей",preview:"Коллекция для просмотра · заказы пока не принимаются",all:"Все категории",tool:"Фильтры",lens:"Цвет линз",frame:"Материал оправы",diameter:"Размер серёг",applyCount:(n:number)=>`Показать (${n})`,noFacets:"У найденных моделей нет различающихся параметров.",material:"Материал",color:"Цвет",size:"Размер",price:"Цена",max:"Цена до, €",search:"Поиск по названию или артикулу",any:"Любой",reset:"Сбросить",apply:"Применить",close:"Закрыть",list:"Список",grid:"Плитки",from:"от",none:"По этим фильтрам ничего не найдено.",sort:"Сортировка",default:"По умолчанию",asc:"Сначала дешевле",desc:"Сначала дороже"},
+  de:{headline:"Schmuck & Accessoires",home:"Startseite",crumb:"Schmuck",models:"Modelle",preview:"Kollektion zur Ansicht · derzeit nicht bestellbar",all:"Alle Kategorien",tool:"Filter",lens:"Glasfarbe",frame:"Gestellmaterial",diameter:"Ohrringgröße",applyCount:(n:number)=>`Anzeigen (${n})`,noFacets:"Die gefundenen Modelle haben keine unterschiedlichen Merkmale.",material:"Material",color:"Farbe",size:"Größe",price:"Preis",max:"Preis bis, €",search:"Name oder Artikelnummer suchen",any:"Alle",reset:"Zurücksetzen",apply:"Anwenden",close:"Schließen",list:"Liste",grid:"Kacheln",from:"ab",none:"Keine Artikel für diese Filter gefunden.",sort:"Sortierung",default:"Standard",asc:"Preis aufsteigend",desc:"Preis absteigend"},
 };
-const initial={q:"",category:"",color:"",size:"",material:"",max:""};
+const cleared={color:[] as string[],size:[] as string[],material:[] as string[]};
+const initial={q:"",category:"",max:"",...cleared};
 const control="w-full rounded border border-[#dededc] bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353b38]";
 export function JewelryCatalog({locale,styles}:{locale:Locale;styles:PublicJewelryStyle[]}) {
   const t=labels[locale];
@@ -26,9 +27,12 @@ export function JewelryCatalog({locale,styles}:{locale:Locale;styles:PublicJewel
     if (!covers.has(style.category) && style.variants[0]?.photos[0]) covers.set(style.category,style.variants[0].photos[0]);
   });
   const cats=([...covers.entries()]).sort(([a],[b])=>Object.keys(jewelryCategories).indexOf(a)-Object.keys(jewelryCategories).indexOf(b));
-  const dimensions = ["material","color","size"] as const;
   const options=jewelryFilterOptions(styles,locale,draft);
-  const shown=dimensions.filter(k=>options[k].length>0);
+  const shown=visibleJewelryFacets(styles,locale,draft);
+  const draftCount=styles.filter(s=>matchStyleVariants(s,locale,draft).length>0).length;
+  const active=jewelryFacetKeys.flatMap(key=>f[key].map(value=>({key,value})));
+  const toggle=(key:JewelryFacetKey,value:string)=>setDraft(prev=>({...prev,[key]:prev[key].includes(value)?prev[key].filter(v=>v!==value):[...prev[key],value]}));
+  const facetLabel=(key:JewelryFacetKey)=>key==="color"&&draft.category==="sunglasses"?t.lens:key==="material"&&draft.category==="sunglasses"?t.frame:key==="size"&&draft.category==="earrings"?t.diameter:t[key];
   const displayColors=new Map(styles.flatMap(s=>s.variants.map(v=>[v.color[locale],jewelrySwatches[v.color.de]] as const)));
   const matches=styles.flatMap(s=>{
     const variants=matchStyleVariants(s,locale,f);
@@ -42,7 +46,7 @@ export function JewelryCatalog({locale,styles}:{locale:Locale;styles:PublicJewel
     <nav aria-label={t.all} className="mb-3 flex items-start gap-2 overflow-x-auto pb-3 sm:gap-5">
       {cats.map(([key,src])=><button type="button" key={key} aria-pressed={f.category===key}
         className="group flex w-[66px] shrink-0 flex-col items-stretch rounded text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:w-[116px]"
-        onClick={()=>set(prev=>({...prev,category:prev.category===key?"":key,material:"",color:"",size:""}))}>
+        onClick={()=>set(prev=>({...prev,category:prev.category===key?"":key,...cleared}))}>
         <span className="relative mb-1.5 block aspect-square overflow-hidden rounded bg-white ring-inset group-aria-pressed:ring-2 group-aria-pressed:ring-[#353b38] sm:aspect-[116/101]">
           <Image fill src={src} alt="" sizes="(max-width: 640px) 66px,116px" className={`object-contain${jewelryPhotoTone(src)}`}/>
         </span>
@@ -52,10 +56,10 @@ export function JewelryCatalog({locale,styles}:{locale:Locale;styles:PublicJewel
     <div className="max-w-3xl">
       <input type="search" aria-label={t.search} placeholder={t.search} value={f.q} onChange={e=>set({...f,q:e.target.value})} className={control}/>
     </div>
-    <div className="my-3 flex items-center justify-between gap-2 border-y border-[#e5e5e5] py-2 text-sm">
+    <div className="my-3 flex items-center justify-between gap-2 border-y border-neutral-200 py-2 text-sm">
       <button type="button" onClick={()=>set({...initial,q:f.q})} aria-pressed={!f.category} className="min-h-10 px-2 text-left aria-pressed:font-semibold">{t.all}</button>
       <div className="flex items-center gap-1">
-        <button type="button" onClick={()=>{setDraft(f);drawer.current?.showModal()}} className="min-h-10 rounded border border-[#dededc] px-3" aria-haspopup="dialog">{t.tool}{dimensions.filter(k=>Boolean(f[k])).length>0 && ` (${dimensions.filter(k=>Boolean(f[k])).length})`}</button>
+        <button type="button" onClick={()=>{setDraft(f);drawer.current?.showModal()}} className="min-h-10 rounded border border-[#dededc] px-3" aria-haspopup="dialog">{t.tool}{active.length>0 && ` (${active.length})`}</button>
         <button type="button" aria-label={list?t.grid:t.list} title={list?t.grid:t.list} onClick={()=>setList(v=>!v)} className="min-h-10 min-w-10 rounded border border-[#dededc] text-lg">{list?"⊞":"☰"}</button>
       </div>
     </div>
@@ -65,27 +69,28 @@ export function JewelryCatalog({locale,styles}:{locale:Locale;styles:PublicJewel
           <button type="submit" aria-label={t.close} className="size-10 text-2xl">×</button>
           <h2 id="jewelry-filter-title" className="flex-1 pr-10 text-center font-semibold">{t.tool}</h2>
         </header>
-        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {shown.map(k=><fieldset key={k} className="border-b border-[#e5e5e5] pb-4">
-            <legend className="mb-2 text-sm font-semibold">{t[k]}</legend>
+            <legend className="mb-3 text-sm font-semibold">{facetLabel(k)}</legend>
             <div className="flex flex-wrap gap-1.5">
-              {options[k].map(o=><button type="button" key={o} onClick={()=>setDraft(prev=>({...prev,[k]:prev[k]===o?"":o}))} aria-pressed={draft[k]===o} className="inline-flex min-h-9 items-center gap-1.5 rounded-sm border border-[#e1e1e1] px-2 py-1 text-xs aria-pressed:border-[#272727] aria-pressed:bg-[#f2f2f2]">
-                {k==="color" && <span aria-hidden="true" className="size-3 border border-black/10" style={{background:displayColors.get(o) ?? "#e9e9e9"}}/>}{o}{k==="size"?(locale==="ru"?" см":" cm"):""}
+              {options[k].map(o=><button type="button" key={o} onClick={()=>toggle(k,o)} aria-pressed={draft[k].includes(o)} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-neutral-200 px-3 py-1 text-sm aria-pressed:border-neutral-800 aria-pressed:bg-neutral-100">
+                {k==="color" && <span aria-hidden="true" className="size-3 rounded-full border border-black/10" style={{background:displayColors.get(o) ?? "#e9e9e9"}}/>}{o}{k==="size"?(locale==="ru"?" см":" cm"):""}
               </button>)}
             </div>
           </fieldset>)}
-          {!shown.length && <p className="text-sm">{t.none}</p>}
+          {!shown.length && <p className="text-sm text-neutral-600">{draftCount?t.noFacets:t.none}</p>}
         </div>
         <footer className="flex gap-2 border-t border-[#e5e5e5] p-4">
           <button type="button" onClick={()=>setDraft({...initial,q:f.q,category:f.category})} className="min-h-11 flex-1 rounded-full border border-[#252525] px-3 text-sm">{t.reset}</button>
-          <button type="submit" value="apply" className="min-h-11 flex-1 rounded-full bg-[#252525] px-3 text-sm text-white">{t.apply}</button>
+          <button type="submit" value="apply" className="min-h-11 flex-1 rounded-full bg-[#252525] px-3 text-sm text-white">{t.applyCount(draftCount)}</button>
         </footer>
       </form>
     </dialog>
     <div className="mb-2 flex min-h-8 items-center gap-4 text-xs text-[#555f5b]">
       <p aria-live="polite">{t.models}: {matches.length}</p>
-      {Object.values(f).some(Boolean) && <button type="button" className="ml-auto min-h-8 underline underline-offset-4" onClick={()=>set(initial)}>{t.reset}</button>}
+      {active.length>0 && <button type="button" className="ml-auto min-h-8 underline underline-offset-4" onClick={()=>set(prev=>({...prev,...cleared}))}>{t.reset}</button>}
     </div>
+    {active.length>0 && <div className="mb-3 flex flex-wrap gap-2">{active.map(({key,value})=><button type="button" key={`${key}:${value}`} title={t.reset} onClick={()=>set(prev=>({...prev,[key]:prev[key].filter(v=>v!==value)}))} className="min-h-9 rounded-full border border-neutral-200 bg-neutral-50 px-3 text-xs">{value}{key==="size"?(locale==="ru"?" см":" cm"):""} <span aria-hidden="true">×</span></button>)}</div>}
     {!matches.length && <p className="py-12 text-center">{t.none}</p>}
     <div className={list?"grid gap-2":"grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-[18px] xl:grid-cols-4"}>
       {matches.map(({s,hero})=><Link href={`/jewelry/${s.id}?sku=${encodeURIComponent(hero.sku)}`} key={s.id} className={`group rounded-sm border border-[#e5e5e5] bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353b38]${list?" grid grid-cols-[100px_1fr] items-center sm:grid-cols-[140px_1fr]":""}`}>
