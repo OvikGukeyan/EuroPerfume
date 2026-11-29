@@ -109,3 +109,13 @@ test("ring size 17 preserves exact SKU and consumer pricing follows the Berlin V
   assert.match(accessoryPrice(picked.retailBaseCents,"de",Date.parse("2026-12-31T22:59:59Z")),/11,25/);
   assert.match(accessoryPrice(picked.retailBaseCents,"de",Date.parse("2026-12-31T23:00:00Z")),/13,39/);
 });
+
+test("all known grey studio packshots share the white-background treatment, not lifestyle photos",async()=>{
+  const {jewelryPhotoTone}=await import("../src/shared/lib/jewelry-photo-tone");
+  for(const name of ["ring-heart","bangle-gold","bangle-silver","pendant-necklace","brooch-circle","brooch-animal","earrings-shell","earrings-ellipse","silver","gold","gold-packaging"]){
+    assert.match(jewelryPhotoTone("/assets/jewelry-preview/"+name+".jpg"),/brightness/);
+  }
+  assert.equal(jewelryPhotoTone("/assets/jewelry-preview/bag-black-worn.jpg"),"");
+  assert.equal(jewelryPhotoTone("/assets/jewelry-preview/pouch-white.jpg"),"");
+  assert.equal(Math.min(255,Math.round(239*1.068)),255);
+});

@@ -1,6 +1,6 @@
-// Existing supplier photos share white backgrounds except these three
-// studio shots (near-neutral background at RGB 239–240).
-export const jewelryPhotoTone=(src:string)=>/\/(?:silver|gold|gold-packaging)\.jpg$/.test(src)?" brightness-[1.068]":"";
+// White studio-photo presentation only. These exact supplier photos have a
+// neutral edge at RGB 239–240. Do not treat lifestyle or already-white shots.
+export const jewelryPhotoTone=(src:string)=>/\/(?:silver|gold|gold-packaging|detail|ring-heart|bangle-gold|bangle-silver|pendant-necklace|brooch-circle|brooch-animal|earrings-shell|earrings-ellipse)\.jpg$/.test(src)?" brightness-[1.068]":"";
 
 // Preserve the exact packshot and remove only excess whitespace in thumbnail layout.
 export function jewelryCardScale(src:string):number {
