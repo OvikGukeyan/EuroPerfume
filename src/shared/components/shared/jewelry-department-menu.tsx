@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
+import { jewelryCardScale, jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
 import { ChevronDown } from "lucide-react";
 import { Link } from "@/src/i18n/navigation";
 import type { Category, Locale } from "@/src/shared/lib/jewelry-preview";
@@ -35,10 +35,10 @@ export function JewelryDepartmentMenu({mode,className,defaultOpen=false,image,..
    <PopoverContent align="start" sideOffset={2} className="z-50 w-[min(19rem,calc(100vw-2rem))] rounded-none border-[#e5ded4] bg-white p-4 shadow-lg"><DepartmentLinks {...props} onChoose={choose}/></PopoverContent>
  </Popover>;
  return <details open={open} onToggle={e=>setOpen(e.currentTarget.open)} className={mode==="mobile"?"border-b border-[#e9e8e6]":"self-start overflow-hidden rounded-sm border border-[#e5ded4] bg-white"}>
-   <summary className={`group flex cursor-pointer list-none items-center justify-between gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] [&::-webkit-details-marker]:hidden [&::marker]:content-[''] ${mode==="mobile"?"min-h-[68px] py-4 text-[22px] font-normal tracking-[-.025em] sm:text-[25px]":"min-h-[82px] bg-[#f7f4ef] px-4 text-[18px] font-medium leading-tight tracking-[-.015em] sm:min-h-[108px] sm:px-6 sm:text-[23px]"}`}>
+   <summary className={`group flex cursor-pointer list-none items-center justify-between gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] [&::-webkit-details-marker]:hidden [&::marker]:content-[''] ${mode==="mobile"?"min-h-[68px] py-4 text-[22px] font-normal tracking-[-.025em] sm:text-[25px]":"min-h-[104px] bg-[#f7f4ef] px-4 text-[18px] font-medium leading-tight tracking-[-.015em] sm:min-h-[120px] sm:px-6 sm:text-[23px]"}`}>
      <span>{title}</span>
      <span className="flex shrink-0 items-center gap-2.5 sm:gap-4">
-       {mode==="catalog"&&image&&<span aria-hidden="true" className="relative size-[66px] mix-blend-multiply sm:size-[96px]"><Image fill src={image} alt="" sizes="(max-width: 640px) 66px, 96px" className={`object-contain${jewelryPhotoTone(image)}`}/></span>}
+       {mode==="catalog"&&image&&<span aria-hidden="true" className="relative size-[86px] overflow-hidden rounded-full border border-[#e4ddd3] bg-white sm:size-[104px]"><Image fill src={image} alt="" sizes="(max-width: 640px) 172px, 208px" quality={85} style={{scale:jewelryCardScale(image)}} className={`object-contain${jewelryPhotoTone(image)}`}/></span>}
        <ChevronDown aria-hidden="true" size={19} strokeWidth={1.5} className={`shrink-0 text-[#625a50] transition-transform motion-reduce:transition-none ${open?"rotate-180":""}`}/>
      </span>
    </summary>
