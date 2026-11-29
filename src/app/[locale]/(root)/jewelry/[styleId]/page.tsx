@@ -7,5 +7,6 @@ export default async function JewelryDetailPage({params,searchParams}:{params:Pr
   const style=publicJewelryStyles.find(s=>s.id===styleId);
   if(!style) notFound();
   const {sku}=await searchParams;
-  return <JewelryDetail style={style} locale={locale==="ru"?"ru":"de"} initialSku={sku}/>;
+  const related=publicJewelryStyles.filter(s=>s.id!==style.id).sort((a,b)=>Number(b.category===style.category)-Number(a.category===style.category)).slice(0,4);
+  return <JewelryDetail style={style} locale={locale==="ru"?"ru":"de"} initialSku={sku} related={related}/>;
 }

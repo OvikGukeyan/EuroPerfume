@@ -11,8 +11,8 @@ test("each listed SKU has a local supplier image and no SKU is published twice i
 });
 test("combined filters match individual SKUs, not disjoint traits in the same style",()=>{
   const style=styles.find(s=>s.id==="66838")!;
-  assert.equal(matchStyleVariants(style,"de",{...blank,q:"Brille",color:"Variante 2",max:"9,89"}).length,0);
-  assert.deepEqual(matchStyleVariants(style,"de",{...blank,category:"sunglasses",material:"Metall",color:"Variante 2",max:"9,90"}).map(v=>v.sku),["66838-241204"]);
+  assert.equal(matchStyleVariants(style,"de",{...blank,q:"Brille",color:"Violett",max:"9,89"}).length,0);
+  assert.deepEqual(matchStyleVariants(style,"de",{...blank,category:"sunglasses",material:"Metall",color:"Violett",max:"9,90"}).map(v=>v.sku),["66838-241204"]);
   assert.equal(matchStyleVariants(style,"ru",{...blank,category:"rings"}).length,0);
   assert.equal(matchStyleVariants(style,"ru",{...blank,q:"66838-241204"})[0].exampleGrossCents,990);
 });
@@ -24,4 +24,27 @@ test("read-only public data includes all 24 variants, but no sample prices or st
   for (const s of publicJewelryStyles) for (const v of s.variants) {
     assert.deepEqual(Object.keys(v).sort(),["color","option","photos","sku"]);
   }
+});
+
+test("facets come from matching SKUs, split real materials, and never offer numbered colors",async()=>{
+  const {jewelryFilterOptions}=await import("../src/shared/lib/jewelry-lookbook-filter");
+  const {publicJewelryStyles}=await import("../src/shared/lib/jewelry-preview");
+  const earrings=jewelryFilterOptions(publicJewelryStyles,"de",{...blank,category:"earrings"});
+  assert.deepEqual(earrings.material,["Edelstahl","Zirkon"]);
+  assert.deepEqual(earrings.color,["Goldfarben","Silberfarben"]);
+  const narrowed=jewelryFilterOptions(publicJewelryStyles,"de",{...blank,category:"earrings",color:"Silberfarben"});
+  assert.deepEqual(narrowed.size,["1,8 × 0,7 × 2"]);
+  const glasses=jewelryFilterOptions(publicJewelryStyles,"de",{...blank,category:"sunglasses"});
+  assert.ok(glasses.color.includes("Violett"));
+  assert.ok(!glasses.color.some(s=>s.includes("Variante")));
+  assert.deepEqual(glasses.size,[]);
+});
+
+test("galeries use distinct variant photos without duplicating the hoop cover",()=>{
+  const single=styles.find(s=>s.id==="80909")!.variants[0];
+  assert.equal(single.photos.length,2);
+  assert.equal(new Set(single.photos).size,single.photos.length);
+  const geometric=styles.find(s=>s.id==="75769")!.variants;
+  assert.equal(geometric.find(v=>v.sku==="0297408-118")!.photos.length,1);
+  assert.ok(geometric.find(v=>v.sku==="0297408-188")!.photos.some(x=>x.includes("gold-packaging")));
 });
