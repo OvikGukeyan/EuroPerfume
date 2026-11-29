@@ -49,6 +49,9 @@ const retail:Record<string,number>={
   "0255360-182":1488,
   "0296625-188":1238,
   "0297367-188":1238,
+  "0219781-183":1238,
+  "0512911-537":438,
+  "0512911-507":438,
 };
 const v = (sku:string, option:Copy, color:Copy, files:string[], extra?:Pick<Variant,"ringSize"|"gtin">):Variant => {
   const retailBaseCents=retail[sku];
@@ -116,6 +119,19 @@ export const styles:Style[] = [
     description:c("Золотистые овальные серьги из нержавеющей стали со стразами. В упаковке одна пара.","Goldfarbene ovale Ohrhänger aus Edelstahl mit Strass. Ein Paar pro Packung."),
     material:c("Нержавеющая сталь, стразы","Edelstahl, Strass"),dimensions:"2,8 × 1,5 × 2",
     variants:[v("0297367-188",c("Золотистые","Goldfarben"),c("Золотистый","Goldfarben"),["earrings-ellipse"],{gtin:"8721199218299"})]},
+
+
+  {id:"68417",category:"anklets",brand:"Yehwang",title:c("Многослойный браслет на ногу","Mehrreihiges Fußkettchen"),
+    description:c("Золотистый браслет на ногу из нержавеющей стали. Несколько тонких цепочек собраны в одно украшение. В упаковке один браслет.",
+      "Goldfarbenes Fußkettchen aus Edelstahl. Mehrere feine Ketten bilden ein Schmuckstück. Ein Fußkettchen pro Packung."),
+    material:c("Нержавеющая сталь","Edelstahl"),dimensions:"22 + 5 + 2",
+    variants:[v("0219781-183",c("Золотистый","Goldfarben"),c("Золотистый","Goldfarben"),["anklet","anklet-extra"],{gtin:"8720994073775"})]},
+  {id:"59550",category:"hairAccessories",brand:"Yehwang",title:c("Заколка-краб с леопардовым узором","Haarklammer mit Leopardenmuster"),
+    description:c("Акриловая заколка-краб с леопардовым рисунком. Два оттенка: хаки и кофейно-коричневый. В упаковке одна заколка.",
+      "Haarklammer aus Acryl mit Leopardenmuster in Khaki oder Kaffeebraun. Eine Haarklammer pro Packung."),
+    material:c("Акрил","Acryl"),dimensions:"7,6 × 4,2",
+    variants:[v("0512911-537",c("Хаки","Khaki"),c("Хаки","Khaki"),["clip-khaki"],{gtin:"8721199029444"}),
+      v("0512911-507",c("Кофейно-коричневая","Kaffeebraun"),c("Кофейно-коричневый","Kaffeebraun"),["clip-coffee"],{gtin:"8721199029451"})]},
 
 ];
 export type PublicJewelryStyle = Style;
