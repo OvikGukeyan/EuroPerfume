@@ -4,6 +4,7 @@ export const jewelryPhotoTone=(src:string)=>/\/(?:silver|gold|gold-packaging)\.j
 
 // Preserve the exact packshot and remove only excess whitespace in thumbnail layout.
 export function jewelryCardScale(src:string):number {
+  if (/\/ring-heart\.jpg$/.test(src)) return 1.65;
   if (/\/silver\.jpg$/.test(src)) return 2.35;
   if (/\/gold\.jpg$/.test(src)) return 2.2;
   if (/\/hoops\.jpg$/.test(src)) return 1.45;

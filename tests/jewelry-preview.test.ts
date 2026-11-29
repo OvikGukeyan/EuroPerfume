@@ -5,24 +5,25 @@ import { matchStyleVariants, styles } from "../src/shared/lib/jewelry-preview";
 const blank={q:"",category:"",size:"",material:"",color:"",max:""};
 test("each listed SKU has a local supplier image and no SKU is published twice in the preview",()=>{
   const variants=styles.flatMap(s=>s.variants);
-  assert.equal(variants.length,24);
-  assert.equal(new Set(variants.map(v=>v.sku)).size,24);
+  assert.equal(variants.length,30);
+  assert.equal(new Set(variants.map(v=>v.sku)).size,30);
   for(const v of variants) for(const image of v.photos) assert(existsSync("public"+image),image);
 });
 test("combined filters match individual SKUs, not disjoint traits in the same style",()=>{
   const style=styles.find(s=>s.id==="66838")!;
-  assert.equal(matchStyleVariants(style,"de",{...blank,q:"Brille",color:"Violett",max:"9,89"}).length,0);
-  assert.deepEqual(matchStyleVariants(style,"de",{...blank,category:"sunglasses",material:"Metall",color:"Violett",max:"9,90"}).map(v=>v.sku),["66838-241204"]);
+  assert.equal(matchStyleVariants(style,"de",{...blank,q:"Brille",color:"Violett",max:"10,29",at:0}).length,0);
+  assert.deepEqual(matchStyleVariants(style,"de",{...blank,category:"sunglasses",material:"Metall",color:"Violett",max:"10,30",at:0}).map(v=>v.sku),["66838-241204"]);
   assert.equal(matchStyleVariants(style,"ru",{...blank,category:"rings"}).length,0);
-  assert.equal(matchStyleVariants(style,"ru",{...blank,q:"66838-241204"})[0].exampleGrossCents,990);
+  assert.equal(matchStyleVariants(style,"ru",{...blank,q:"66838-241204"})[0].retailBaseCents,1030);
 });
 
-test("read-only public data includes all 24 variants, but no sample prices or stock",async()=>{
+test("public data includes 30 sellable-unit variants and only consumer prices",async()=>{
   const {publicJewelryStyles}=await import("../src/shared/lib/jewelry-preview");
-  assert.equal(publicJewelryStyles.length,6);
-  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,24);
+  assert.equal(publicJewelryStyles.length,9);
+  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,30);
   for (const s of publicJewelryStyles) for (const v of s.variants) {
-    assert.deepEqual(Object.keys(v).sort(),["color","option","photos","sku"]);
+    assert.ok(Object.keys(v).every(k=>["color","option","photos","sku","gtin","ringSize","retailBaseCents"].includes(k)));
+    assert.ok(Number.isInteger(v.retailBaseCents)&&v.retailBaseCents>0);
   }
 });
 
@@ -84,12 +85,27 @@ test("departments partition the full lookbook, keep filters scoped and round-tri
   const cards=(f:typeof all)=>publicJewelryStyles.filter(s=>matchStyleVariants(s,"de",f).length).map(s=>s.id);
   const jewelry=readJewelryFilters({section:"jewelry"},publicJewelryStyles,"de");
   const accessories=readJewelryFilters({section:"accessories"},publicJewelryStyles,"de");
-  assert.deepEqual(cards(all),["75769","66838","80909","16392","49996","77554"]);
-  assert.deepEqual(cards(jewelry),["75769","80909"]);
+  assert.deepEqual(cards(all),["75769","66838","80909","16392","49996","77554","66633","63232","72837"]);
+  assert.deepEqual(cards(jewelry),["75769","80909","66633","63232","72837"]);
   assert.deepEqual(cards(accessories),["66838","16392","49996","77554"]);
   const selected=readJewelryFilters({section:"accessories",category:"sunglasses",color:["Violett","Goldfarben"]},publicJewelryStyles,"de");
   assert.deepEqual(jewelryFilterQuery(selected),{section:"accessories",category:"sunglasses",color:["Violett"]});
   assert.deepEqual(cards(readJewelryFilters(jewelryFilterQuery(selected),publicJewelryStyles,"de")),["66838"]);
   assert.deepEqual(cards(readJewelryFilters({section:"jewelry",category:"sunglasses"},publicJewelryStyles,"de")),cards(jewelry));
   assert.equal(readJewelryFilters({section:"foreign"},publicJewelryStyles,"ru").section,"");
+});
+
+test("ring size 17 preserves exact SKU and consumer pricing follows the Berlin VAT change",async()=>{
+  const {publicJewelryStyles,accessoryPrice}=await import("../src/shared/lib/jewelry-preview");
+  const {readJewelryFilters,jewelryFilterQuery}=await import("../src/shared/lib/jewelry-filter-url");
+  const {visibleJewelryFacets}=await import("../src/shared/lib/jewelry-lookbook-filter");
+  const state=readJewelryFilters({category:"rings",ringSize:"17"},publicJewelryStyles,"de");
+  const ring=publicJewelryStyles.find(s=>s.id==="66633")!;
+  assert.deepEqual(jewelryFilterQuery(state),{category:"rings",ringSize:["17"]});
+  assert.deepEqual(visibleJewelryFacets(publicJewelryStyles,"de",state),["ringSize"]);
+  const [picked]=matchStyleVariants(ring,"de",state);
+  assert.equal(picked.sku,"0255256-185 17");
+  assert.equal(picked.gtin,"8721199164114");
+  assert.match(accessoryPrice(picked.retailBaseCents,"de",Date.parse("2026-12-31T22:59:59Z")),/11,25/);
+  assert.match(accessoryPrice(picked.retailBaseCents,"de",Date.parse("2026-12-31T23:00:00Z")),/13,39/);
 });
