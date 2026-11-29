@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
 import { useState } from "react";
 import { Link } from "@/src/i18n/navigation";
 import { type PublicJewelryStyle, type Locale } from "@/src/shared/lib/jewelry-preview";
@@ -17,21 +18,20 @@ export function JewelryDetail({style,locale,initialSku}:{style:PublicJewelryStyl
     <Link href="/jewelry" className="inline-flex min-h-10 items-center text-sm underline underline-offset-4">‹ {t.back}</Link>
     <div className="mt-4 grid gap-8 lg:grid-cols-2 lg:gap-16">
       <div>
-        <div className="relative aspect-[5/6] overflow-hidden rounded-xl bg-[#f7f1eb] sm:aspect-[6/7] lg:max-h-[580px]">
-          <Image priority fill src={variant.photos[photo]} alt={`${style.title[locale]} · ${variant.option[locale]} · ${t.photo} ${photo+1}`} sizes="(max-width: 1024px) 100vw, 550px" className="object-contain"/>
+        <div className="relative aspect-square overflow-hidden bg-white lg:max-h-[540px]">
+          <Image priority fill src={variant.photos[photo]} alt={`${style.title[locale]} · ${variant.option[locale]} · ${t.photo} ${photo+1}`} sizes="(max-width: 1024px) 100vw, 550px" className={`object-contain${jewelryPhotoTone(variant.photos[photo])}`}/>
           {variant.photos.length>1 && <>
             <button type="button" aria-label={`${t.photo} −1`} className="absolute left-3 top-1/2 flex size-11 items-center justify-center rounded-full bg-white text-xl shadow-sm" onClick={()=>setPhoto((photo+variant.photos.length-1)%variant.photos.length)}>‹</button>
             <button type="button" aria-label={`${t.photo} +1`} className="absolute right-3 top-1/2 flex size-11 items-center justify-center rounded-full bg-white text-xl shadow-sm" onClick={()=>setPhoto((photo+1)%variant.photos.length)}>›</button>
           </>}
         </div>
         <div className="mt-3 flex gap-2">{variant.photos.map((url,i)=><button type="button" key={url} onClick={()=>setPhoto(i)} aria-label={`${t.photo} ${i+1}`} aria-pressed={photo===i} className="relative size-16 overflow-hidden rounded-lg border border-[#ded2c7] aria-pressed:border-2 aria-pressed:border-[#704b3e]">
-          <Image fill src={url} alt="" sizes="64px" className="object-cover"/>
+          <Image fill src={url} alt="" sizes="64px" className={`object-contain${jewelryPhotoTone(url)}`}/>
         </button>)}</div>
       </div>
       <div className="lg:pt-6">
-        <span className="inline-block rounded-full border border-[#ded2c7] px-3 py-1 text-xs uppercase tracking-wider text-[#704b3e]">{t.preview}</span>
-        <p className="mt-5 text-sm uppercase tracking-[.16em] text-[#745a4c]">{style.brand}</p>
-        <h1 className="mt-2 font-serif text-4xl sm:text-5xl">{style.title[locale]}</h1>
+        <p className="text-sm uppercase tracking-[.16em] text-[#745a4c]">{style.brand}</p>
+        <h1 className="mt-2 text-[28px] font-medium leading-tight sm:text-4xl">{style.title[locale]}</h1>
         <p className="mt-4 leading-relaxed">{style.description[locale]}</p>
         <fieldset className="mt-5"><legend className="text-sm font-medium">{t.variant}</legend>
           <div className="mt-2 flex flex-wrap gap-2">{style.variants.map(v=><button type="button" key={v.sku} onClick={()=>{setPhoto(0);setSku(v.sku)}} aria-pressed={v.sku===variant.sku} className="rounded-lg border border-[#ded2c7] bg-white px-4 py-2.5 aria-pressed:border-[#704b3e] aria-pressed:bg-[#f3ebe3]">{v.option[locale]}</button>)}</div>

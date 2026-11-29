@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import {jewelryMarkupOptions} from "../src/shared/lib/jewelry-catalog-draft";
 import {assessJewelryRelease,type JewelryReleaseRow} from "../src/shared/lib/jewelry-release";
 
 const [input, rateArg, clockArg] = process.argv.slice(2);
@@ -12,7 +13,7 @@ for (const sku of normalizedSkus) {if(seen.has(sku)) duplicates.add(sku); seen.a
 const report=rows.map((row:JewelryReleaseRow,i)=>{
   const result=assessJewelryRelease(row,now,rate);
   if(duplicates.has(normalizedSkus[i])) {result.missing.push("duplicate-sku");result.ready=false;}
-  return result;
+  return {...result,markup:result.priceFloor?jewelryMarkupOptions(result.priceFloor.netCents/2,rate):null};
 });
 console.log(JSON.stringify({total:report.length,ready:report.filter(r=>r.ready).length,onHold:report.filter(r=>!r.ready).length,report},null,2));
 if(report.some(r=>!r.ready)) process.exitCode=2;
