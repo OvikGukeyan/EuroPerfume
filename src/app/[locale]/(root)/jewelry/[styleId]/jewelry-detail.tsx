@@ -16,8 +16,8 @@ export function JewelryDetail({style,locale,initialSku,related}:{style:PublicJew
   }:{
     back:"Schmuck & Accessoires",recommend:"Das könnte dir auch gefallen",description:"Beschreibung",details:"Produktdetails",prev:"Vorheriges Bild",next:"Nächstes Bild",variant:"Variante",material:"Material",size:"Maße",sku:"Artikelnummer",photo:"Bild",cm:"cm",
   };
-  return <main className="mx-auto max-w-[1200px] px-4 pb-16 pt-7 text-[#2b231f] sm:px-8">
-    <Link href="/jewelry" className="inline-flex min-h-10 items-center text-sm underline underline-offset-4">‹ {t.back}</Link>
+  return <main className="mx-auto max-w-[1200px] px-4 pb-16 pt-7 text-neutral-900 sm:px-8">
+    <Link href="/jewelry" className="inline-flex min-h-10 items-center text-sm text-neutral-600 underline underline-offset-4">‹ {t.back}</Link>
     <div className="mt-4 grid gap-8 lg:grid-cols-2 lg:gap-16">
       <div>
         <div className="relative aspect-square touch-pan-y overflow-hidden rounded-sm border border-[#e5e5e5] bg-white lg:max-h-[540px]"
@@ -36,20 +36,20 @@ export function JewelryDetail({style,locale,initialSku,related}:{style:PublicJew
         </button>)}</div>}
       </div>
       <div className="lg:pt-6">
-        <p className="text-sm uppercase tracking-[.16em] text-[#745a4c]">{style.brand}</p>
-        <h1 className="mt-2 text-[28px] font-medium leading-tight sm:text-4xl">{style.title[locale]}</h1>
-        <section className="mt-5 border-t border-[#e1e1e1] pt-4"><h2 className="text-sm font-semibold">{t.description}</h2><p className="mt-2 leading-relaxed">{style.description[locale]}</p></section>
+        <p className="text-xs font-medium text-neutral-500">{style.brand}</p>
+        <h1 className="mt-2 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{style.title[locale]}</h1>
+        <section className="mt-5 border-t border-[#e1e1e1] pt-4"><h2 className="text-sm font-semibold">{t.description}</h2><p className="mt-2 text-sm leading-6 text-neutral-700 sm:text-base sm:leading-7">{style.description[locale]}</p></section>
         {style.variants.length>1 && <fieldset className="mt-5"><legend className="text-sm font-medium">{t.variant}</legend>
-          <div className="mt-2 flex flex-wrap gap-2">{style.variants.map(v=><button type="button" key={v.sku} onClick={()=>{setPhoto(0);setSku(v.sku)}} aria-pressed={v.sku===variant.sku} className="rounded-lg border border-[#e1e1e1] bg-white px-4 py-2.5 aria-pressed:border-[#424242] aria-pressed:bg-[#f4f4f4]">{v.option[locale]}</button>)}</div>
+          <div className="mt-2 flex flex-wrap gap-2">{style.variants.map(v=><button type="button" key={v.sku} onClick={()=>{setPhoto(0);setSku(v.sku)}} aria-pressed={v.sku===variant.sku} className="rounded-sm border border-[#e1e1e1] bg-white px-3 py-2 text-sm aria-pressed:border-[#424242] aria-pressed:bg-[#f4f4f4]">{v.option[locale]}</button>)}</div>
         </fieldset>}
         <h2 className="mt-6 text-sm font-semibold">{t.details}</h2>
         <dl className="mt-2 divide-y divide-[#e1e1e1] border-y border-[#e1e1e1] text-sm">
-          {[[t.material,style.material[locale]],[t.size,style.dimensions?`${style.dimensions} ${t.cm}`:""],[t.sku,variant.sku]].filter(([,value])=>value).map(([label,value])=><div key={label} className="grid grid-cols-2 gap-2 py-3"><dt className="text-[#6b5b50]">{label}</dt><dd>{value}</dd></div>)}
+          {[[t.material,style.material[locale]],[t.size,style.dimensions?`${style.dimensions} ${t.cm}`:""],[t.sku,variant.sku]].filter(([,value])=>value).map(([label,value])=><div key={label} className="grid grid-cols-2 gap-2 py-3"><dt className="text-neutral-600">{label}</dt><dd>{value}</dd></div>)}
         </dl>
       </div>
     </div>
     {related.length>0 && <section aria-labelledby="jewelry-recommend" className="mt-10 border-t border-[#e1e1e1] pt-5">
-      <h2 id="jewelry-recommend" className="mb-4 text-lg font-semibold">{t.recommend}</h2>
+      <h2 id="jewelry-recommend" className="mb-4 text-base font-semibold sm:text-lg">{t.recommend}</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{related.map(item=><Link href={`/jewelry/${item.id}`} key={item.id} className="group rounded-sm border border-[#e5e5e5] bg-white">
         <div className="relative aspect-square overflow-hidden border-b border-[#e5e5e5] bg-white"><Image fill src={item.variants[0].photos[0]} alt={item.title[locale]} sizes="(max-width: 640px) 45vw, 250px" className={`object-contain${jewelryPhotoTone(item.variants[0].photos[0])}`}/></div>
         <p className="p-2.5 text-xs group-hover:underline sm:text-sm">{item.title[locale]}</p>
