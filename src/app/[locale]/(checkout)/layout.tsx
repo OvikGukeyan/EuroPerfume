@@ -1,3 +1,4 @@
+import { publicJewelryStyles } from "@/src/shared/lib/jewelry-preview";
 import {
   Container,
   Footer,
@@ -21,6 +22,7 @@ export default function CheckoutLayout({
     <main className="min-h-screen bg-white">
       <Suspense fallback={<div>Loading...</div>}>
         <Header
+          accessoryCategories={[...new Set(publicJewelryStyles.map(s=>s.category))]}
           hasSearch={false}
           hasCart={false}
           className="border-b-gray-200"

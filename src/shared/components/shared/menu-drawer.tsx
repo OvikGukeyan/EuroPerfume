@@ -10,9 +10,12 @@ import { useCategories } from "@/src/shared/hooks";
 import { useLocale } from "next-intl";
 import { Link } from "@/src/i18n/navigation";
 
-type Props={className?:string};
+import { JewelryDepartmentMenu } from "./jewelry-department-menu";
+import { jewelryDepartmentKeys } from "@/src/shared/lib/jewelry-departments";
+import type { Category as AccessoryCategory } from "@/src/shared/lib/jewelry-preview";
+type Props={className?:string;accessoryCategories?:readonly AccessoryCategory[]};
 type Featured={id:number;name:string;brand:string;image:string;price:number;priceBasis?:number};
-export const MenuDrawer:FC<Props>=({className})=>{
+export const MenuDrawer:FC<Props>=({className,accessoryCategories})=>{
  const {categories}=useCategories();
  const [open,setOpen]=useState(false);
  const [featured,setFeatured]=useState<Featured[]>([]);
@@ -43,7 +46,7 @@ export const MenuDrawer:FC<Props>=({className})=>{
      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-2 [-webkit-overflow-scrolling:touch] sm:px-8">
       <div>
       {categories.filter(category=>category.id===1).map(category=><MenuDrawerItem key={category.id} setOpen={setOpen} category={category} locale={locale} featured={featured} showFeatured/>)}
-      <Link href="/jewelry" onClick={()=>setOpen(false)} className="flex min-h-16 items-center border-b border-[#e5e5e5] py-5 text-[21px] font-normal">{locale==="ru"?"Бижутерия":"Schmuck"}</Link>
+      {accessoryCategories && jewelryDepartmentKeys.map(department=><JewelryDepartmentMenu key={department} department={department} locale={locale} available={accessoryCategories} mode="mobile" onChoose={()=>setOpen(false)}/>)}
       <Link href="/items?category=1&gender=FEMALE" onClick={()=>setOpen(false)} className="flex min-h-16 items-center border-b border-[#e5e5e5] py-5 text-[21px] font-normal">{locale==="ru"?"Женские":"Damen"}</Link>
       <Link href="/items?category=1&gender=MALE" onClick={()=>setOpen(false)} className="flex min-h-16 items-center border-b border-[#e5e5e5] py-5 text-[21px] font-normal">{locale==="ru"?"Мужские":"Herren"}</Link>
       <Link href="/items?category=1&gender=UNISEX" onClick={()=>setOpen(false)} className="flex min-h-16 items-center border-b border-[#e5e5e5] py-5 text-[21px] font-normal">{locale==="ru"?"Унисекс":"Unisex Düfte"}</Link>

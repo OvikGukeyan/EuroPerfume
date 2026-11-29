@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { jewelrySwatches } from "@/src/shared/lib/jewelry-colors";
 import { jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
+import { JewelryDepartmentMenu } from "@/src/shared/components/shared/jewelry-department-menu";
+import { departmentOfJewelry, jewelryDepartmentKeys, jewelryDepartments } from "@/src/shared/lib/jewelry-departments";
 import { Link } from "@/src/i18n/navigation";
 import { jewelryCategories } from "@/src/shared/lib/jewelry-catalog-draft";
 import type { Locale, PublicJewelryStyle } from "@/src/shared/lib/jewelry-preview";
@@ -33,12 +35,10 @@ export function JewelryCatalog({locale,styles,initial}:{locale:Locale;styles:Pub
   const drawer=useRef<HTMLDialogElement>(null);
   const category=styles.find(s=>s.category===f.category)?.category;
   const categoryName=category ? jewelryCategories[category][locale] : "";
-  const filterTitle=categoryName?t.scoped(categoryName):t.tool;
-  const covers = new Map<PublicJewelryStyle["category"], string>();
-  styles.forEach(style=>{
-    if (!covers.has(style.category) && style.variants[0]?.photos[0]) covers.set(style.category,style.variants[0].photos[0]);
-  });
-  const cats=([...covers.entries()]).sort(([a],[b])=>Object.keys(jewelryCategories).indexOf(a)-Object.keys(jewelryCategories).indexOf(b));
+  const currentSection=f.section || (category ? departmentOfJewelry(category) : undefined);
+  const sectionName=currentSection ? jewelryDepartments[currentSection].title[locale] : "";
+  const filterTitle=(categoryName||sectionName)?t.scoped(categoryName||sectionName):t.tool;
+  const available=[...new Set(styles.map(s=>s.category))];
   const options=jewelryFilterOptions(styles,locale,draft);
   const shown=visibleJewelryFacets(styles,locale,draft);
   const draftCount=styles.filter(s=>matchStyleVariants(s,locale,draft).length>0).length;
@@ -54,23 +54,17 @@ export function JewelryCatalog({locale,styles,initial}:{locale:Locale;styles:Pub
   });
   return <main className="mx-auto max-w-[1290px] px-4 pb-16 pt-5 text-[#242626] sm:px-8">
     <nav aria-label={t.crumb} className="mb-4 text-xs text-[#626866]">
-      <Link href="/" className="hover:underline">{t.home}</Link><span aria-hidden="true"> / </span>{category ? <><Link href="/jewelry" className="hover:underline">{t.crumb}</Link><span aria-hidden="true"> / </span><span aria-current="page">{categoryName}</span></> : <span aria-current="page">{t.crumb}</span>}
+      <Link href="/" className="hover:underline">{t.home}</Link><span aria-hidden="true"> / </span>{currentSection ? <><Link href="/jewelry" className="hover:underline">{t.crumb}</Link><span aria-hidden="true"> / </span><span aria-current="page">{categoryName||sectionName}</span></> : <span aria-current="page">{t.crumb}</span>}
     </nav>
-    <h1 className="mb-4 mt-2 font-medium text-[clamp(25px,5vw,38px)] leading-tight">{categoryName||t.headline}</h1>
-    <nav aria-label={t.categories} className="mb-3 flex items-start gap-2 overflow-x-auto pb-3 sm:gap-5">
-      {cats.map(([key,src])=><Link href={{pathname:"/jewelry",query:{category:key}}} scroll={false} key={key} onClick={e=>{if(category===key)e.preventDefault()}} aria-current={category===key?"page":undefined}
-        className="group flex w-[66px] shrink-0 flex-col items-stretch rounded text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:w-[116px]">
-        <span className="relative mb-1.5 block aspect-square overflow-hidden rounded bg-white ring-inset group-aria-[current=page]:ring-2 group-aria-[current=page]:ring-[#353b38] sm:aspect-[116/101]">
-          <Image fill src={src} alt="" sizes="(max-width: 640px) 66px,116px" className={`object-contain${jewelryPhotoTone(src)}`}/>
-        </span>
-        <span className="block min-h-7 break-words text-[10px] leading-tight group-aria-[current=page]:font-bold sm:text-xs">{jewelryCategories[key][locale]}</span>
-      </Link>)}
+    <h1 className="mb-4 mt-2 font-medium text-[clamp(25px,5vw,38px)] leading-tight">{categoryName||sectionName||t.headline}</h1>
+    <nav aria-label={t.categories} className="mb-5 grid gap-x-8 border-t border-neutral-200 sm:grid-cols-2">
+      {jewelryDepartmentKeys.map(department=><JewelryDepartmentMenu key={department} department={department} available={available} locale={locale} mode="catalog" defaultOpen={currentSection===department} currentCategory={category} currentSection={f.section}/>)}
     </nav>
     <div className="max-w-3xl">
       <input type="search" aria-label={t.search} placeholder={t.search} value={f.q} onChange={e=>set({...f,q:e.target.value})} className={control}/>
     </div>
     <div className="my-3 flex items-center justify-between gap-2 border-y border-neutral-200 py-2 text-sm">
-      <Link href="/jewelry" scroll={false} onClick={()=>set(emptyJewelryFilters)} aria-current={!category?"page":undefined} className="inline-flex min-h-10 items-center px-2 text-left underline-offset-4 hover:underline aria-[current=page]:font-semibold">{t.all}</Link>
+      <Link href="/jewelry" scroll={false} onClick={()=>set(emptyJewelryFilters)} aria-current={!category&&!f.section?"page":undefined} className="inline-flex min-h-10 items-center px-2 text-left underline-offset-4 hover:underline aria-[current=page]:font-semibold">{t.all}</Link>
       <div className="flex items-center gap-1">
         <button type="button" onClick={()=>{setDraft(f);drawer.current?.showModal()}} className="min-h-10 rounded border border-[#dededc] px-3" aria-haspopup="dialog">{filterTitle}{active.length>0 && ` (${active.length})`}</button>
         <button type="button" aria-label={list?t.grid:t.list} title={list?t.grid:t.list} onClick={()=>setList(v=>!v)} className="min-h-10 min-w-10 rounded border border-[#dededc] text-lg">{list?"⊞":"☰"}</button>
@@ -106,7 +100,7 @@ export function JewelryCatalog({locale,styles,initial}:{locale:Locale;styles:Pub
           {!shown.length && <p className="text-sm text-neutral-600">{draftCount?t.noFacets:t.none}</p>}
         </div>
         <footer className="flex gap-2 border-t border-[#e5e5e5] p-4">
-          <button type="button" onClick={()=>setDraft({...emptyJewelryFilters,q:f.q,category:f.category})} className="min-h-11 flex-1 rounded-full border border-[#252525] px-3 text-sm">{t.reset}</button>
+          <button type="button" onClick={()=>setDraft({...emptyJewelryFilters,q:f.q,category:f.category,section:f.section})} className="min-h-11 flex-1 rounded-full border border-[#252525] px-3 text-sm">{t.reset}</button>
           <button type="submit" value="apply" className="min-h-11 flex-1 rounded-full bg-[#252525] px-3 text-sm text-white">{t.applyCount(draftCount)}</button>
         </footer>
       </form>
