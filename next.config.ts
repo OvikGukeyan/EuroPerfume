@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfkit"],
   reactStrictMode: false,
   images: {
+    qualities: [75, 85],
     remotePatterns: [
       { protocol: "https", hostname: "www.xerjoff.com", pathname: "/cdn/shop/files/**" },
       { protocol: "https", hostname: "parfums-de-marly.com", pathname: "/cdn/shop/files/**" },

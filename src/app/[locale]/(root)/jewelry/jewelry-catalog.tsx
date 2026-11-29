@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { jewelrySwatches } from "@/src/shared/lib/jewelry-colors";
-import { jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
+import { jewelryCardScale, jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
 import { JewelryDepartmentMenu } from "@/src/shared/components/shared/jewelry-department-menu";
 import { departmentOfJewelry, jewelryDepartmentKeys, jewelryDepartments } from "@/src/shared/lib/jewelry-departments";
 import { Link } from "@/src/i18n/navigation";
@@ -39,7 +39,7 @@ export function JewelryCatalog({locale,styles,initial}:{locale:Locale;styles:Pub
   const sectionName=currentSection ? jewelryDepartments[currentSection].title[locale] : "";
   const filterTitle=(categoryName||sectionName)?t.scoped(categoryName||sectionName):t.tool;
   const available=[...new Set(styles.map(s=>s.category))];
-  const covers={jewelry:styles.find(s=>s.category==="earrings")?.variants[0]?.photos[0],accessories:styles.find(s=>s.category==="bags")?.variants.find(v=>v.photos.length>1)?.photos[0]};
+  const covers={jewelry:styles.find(s=>s.category==="earrings")?.variants.find(v=>v.photos[0]?.endsWith("/gold.jpg"))?.photos[0],accessories:styles.find(s=>s.category==="bags")?.variants[0]?.photos[0]};
   const options=jewelryFilterOptions(styles,locale,draft);
   const shown=visibleJewelryFacets(styles,locale,draft);
   const draftCount=styles.filter(s=>matchStyleVariants(s,locale,draft).length>0).length;
@@ -119,7 +119,7 @@ export function JewelryCatalog({locale,styles,initial}:{locale:Locale;styles:Pub
     <div className={list?"grid gap-2":"grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-[18px] xl:grid-cols-4"}>
       {matches.map(({s,hero})=><Link href={{pathname:`/jewelry/${s.id}`,query:{...jewelryFilterQuery(f),sku:hero.sku}}} key={s.id} className={`group overflow-hidden rounded-sm border border-[#e8e2da] bg-white transition-colors hover:border-[#9b8b79] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353b38]${list?" grid grid-cols-[100px_1fr] items-center sm:grid-cols-[140px_1fr]":""}`}>
         <div className={`relative aspect-square overflow-hidden border-[#e5e5e5] bg-white ${list?"border-r":"border-b"}`}>
-          <Image fill src={hero.photos[0]} alt={`${s.title[locale]} · ${hero.option[locale]}`} sizes="(max-width: 767px) 48vw,(max-width: 1200px) 32vw,300px" className={`object-contain transition-transform duration-300 motion-safe:group-hover:scale-105${jewelryPhotoTone(hero.photos[0])}`}/>
+          <Image fill src={hero.photos[0]} alt={`${s.title[locale]} · ${hero.option[locale]}`} sizes={jewelryCardScale(hero.photos[0])>1.8?"(max-width: 767px) 72vw,(max-width: 1200px) 48vw,420px":"(max-width: 767px) 48vw,(max-width: 1200px) 32vw,300px"} quality={85} style={{scale:jewelryCardScale(hero.photos[0])}} className={`object-contain transition-transform duration-300 motion-safe:group-hover:scale-105${jewelryPhotoTone(hero.photos[0])}`}/>
         </div>
         <div className="px-3 pb-3 pt-2.5 sm:px-4 sm:pb-4 sm:pt-3"><p className="text-[9px] font-medium uppercase tracking-[.14em] text-[#6d6055] sm:text-[10px]">{s.brand}</p><h2 className="mt-1.5 min-h-8 text-xs font-medium leading-4 sm:text-sm">{s.title[locale]}</h2></div>
       </Link>)}
