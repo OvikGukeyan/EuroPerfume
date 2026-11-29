@@ -5,8 +5,8 @@ import { matchStyleVariants, publicJewelryStyles, styles } from "../src/shared/l
 const blank={q:"",category:"",size:"",material:"",color:"",max:""};
 test("each listed SKU has a local supplier image and no SKU is published twice in the preview",()=>{
   const variants=styles.flatMap(s=>s.variants);
-  assert.equal(variants.length,105);
-  assert.equal(new Set(variants.map(v=>v.sku)).size,105);
+  assert.equal(variants.length,126);
+  assert.equal(new Set(variants.map(v=>v.sku)).size,126);
   for(const v of variants) for(const image of v.photos) assert(existsSync("public"+image),image);
 });
 test("combined filters match individual SKUs, not disjoint traits in the same style",()=>{
@@ -19,8 +19,8 @@ test("combined filters match individual SKUs, not disjoint traits in the same st
 
 test("public data includes only jewelry and cosmetic bags with consumer prices",async()=>{
   const {publicJewelryStyles}=await import("../src/shared/lib/jewelry-preview");
-  assert.equal(publicJewelryStyles.length,41);
-  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,84);
+  assert.equal(publicJewelryStyles.length,54);
+  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,105);
   for (const s of publicJewelryStyles) for (const v of s.variants) {
     assert.ok(Object.keys(v).every(k=>["color","option","photos","sku","gtin","ringSize","retailBaseCents"].includes(k)));
     assert.ok(Number.isInteger(v.retailBaseCents)&&v.retailBaseCents>0);
@@ -227,4 +227,30 @@ test("fourth supplier batch keeps ring adjustment, exact colors and offer prices
       assert.equal(v.ringSize,undefined);
     }
   }
+});
+
+test("fifth supplier batch uses the right sales units, colors and galleries", async () => {
+  const {jewelryProductFacts}=await import("../src/shared/lib/jewelry-product-facts");
+  const checks = {
+    "79112": [[1375,2]],
+    "80907": [[875,2]],
+    "78858": [[988,2],[988,2]],
+    "79394": [[1238,2],[1238,1]],
+    "79777": [[1875,2],[1875,1],[1875,1]],
+    "79779": [[1438,3],[1438,1]],
+    "63887": [[1988,4],[1988,1]],
+    "78836": [[988,1],[988,1],[988,3]],
+    "79751": [[1625,3]],
+    "75217": [[1238,2]],
+    "73281": [[1238,1]],
+    "70375": [[1188,2]],
+    "69455": [[1238,2]],
+  };
+  for(const [id, expected] of Object.entries(checks)){
+    const s=publicJewelryStyles.find(x=>x.id===id)!;
+    assert.deepEqual(s.variants.map(v=>[v.retailBaseCents,v.photos.length]),expected);
+    assert.ok(s.variants.every(v=>/^\d{13}$/.test(v.gtin!)&&v.photos.every(p=>p.includes("yw-y"+id+"-"))));
+  }
+  assert.deepEqual(jewelryProductFacts("80907","de").find(([k])=>k==="Lieferumfang"),["Lieferumfang","1 Stück"]);
+  assert.deepEqual(jewelryProductFacts("78858","de").find(([k])=>k==="Lieferumfang"),["Lieferumfang","1 Paar"]);
 });
