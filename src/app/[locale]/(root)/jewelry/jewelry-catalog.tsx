@@ -66,7 +66,7 @@ export function JewelryCatalog({locale,styles,initial}:{locale:Locale;styles:Pub
   const sectionName=currentSection ? jewelryDepartments[currentSection].title[locale] : "";
   const filterTitle=(categoryName||sectionName)?t.scoped(categoryName||sectionName):t.tool;
   const available=[...new Set(styles.map(s=>s.category))];
-  const covers={jewelry:styles.find(s=>s.category==="earrings")?.variants.find(v=>v.photos[0]?.endsWith("/gold.jpg"))?.photos[0],accessories:styles.find(s=>s.category==="bags")?.variants[0]?.photos[0]};
+  const covers={jewelry:styles.find(s=>s.category==="earrings")?.variants.find(v=>v.photos[0]?.endsWith("/gold.jpg"))?.photos[0],accessories:styles.find(s=>s.category==="cosmeticBags")?.variants[0]?.photos[0]};
   const options=jewelryFilterOptions(styles,locale,draft);
   const shown=visibleJewelryFacets(styles,locale,draft);
   const draftCount=styles.filter(s=>matchStyleVariants(s,locale,draft).length>0).length;
