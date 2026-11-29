@@ -64,7 +64,7 @@ export function JewelryDetail({style,locale,initialSku,related,catalogQuery}:{st
           </FragranceAccordion>
           <FragranceAccordion title={t.details} id="characteristics">
             <dl className="overflow-hidden rounded-sm border border-neutral-200 divide-y divide-neutral-200 text-sm">
-              {[[t.brand,style.brand],[t.model,style.id],[t.material,style.material[locale]],[t.ringSize,variant.ringSize??""],[t.size,style.dimensions?`${style.dimensions} ${t.cm}`:""],...jewelryProductFacts(style.id,locale),[t.gtin,variant.gtin??""],[t.sku,variant.sku]].filter(([,value])=>value).map(([label,value])=><div key={label} className="grid grid-cols-2"><dt className="bg-neutral-50 px-3 py-2.5 text-neutral-600">{label}</dt><dd className="min-w-0 break-words px-3 py-2.5">{value}</dd></div>)}
+              {[[t.brand,style.brand],[t.model,style.id],[t.material,style.material[locale]],[t.ringSize,variant.ringSize??""],[t.size,style.dimensions?`${style.dimensions} ${t.cm}`:""],...jewelryProductFacts(style.id,locale,variant.sku),[t.gtin,variant.gtin??""],[t.sku,variant.sku]].filter(([,value])=>value).map(([label,value])=><div key={label} className="grid grid-cols-2"><dt className="bg-neutral-50 px-3 py-2.5 text-neutral-600">{label}</dt><dd className="min-w-0 break-words px-3 py-2.5">{value}</dd></div>)}
             </dl>
           </FragranceAccordion>
         </div>
