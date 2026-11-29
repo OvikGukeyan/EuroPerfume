@@ -1,3 +1,4 @@
+import { verifiedYehwangBatch1 } from "./jewelry-yehwang-batch";
 import { catalogGrossPrice } from "./day-offer";
 import { departmentOfJewelry } from "./jewelry-departments";
 import { jewelryCategories } from "./jewelry-catalog-draft";
@@ -134,6 +135,7 @@ export const styles:Style[] = [
     variants:[v("0512911-537",c("Хаки","Khaki"),c("Хаки","Khaki"),["clip-khaki","clip-khaki-worn"],{gtin:"8721199029444"}),
       v("0512911-507",c("Кофейно-коричневая","Kaffeebraun"),c("Кофейно-коричневый","Kaffeebraun"),["clip-coffee","clip-coffee-front"],{gtin:"8721199029451"})]},
 
+  ...verifiedYehwangBatch1,
 ];
 export type PublicJewelryStyle = Style;
 // These rows contain customer-facing information only: no wholesale prices, stock or checkout.

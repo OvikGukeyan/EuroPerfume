@@ -42,7 +42,7 @@ export function JewelryDetail({style,locale,initialSku,related,catalogQuery}:{st
         </button>)}</div>}
         <div className="mt-4 space-y-3 border-t border-neutral-200 pt-3">
           <fieldset>
-            <legend className="text-sm font-semibold">{style.category==="sunglasses"?t.lens:style.category==="rings"?t.ringSize:t.color}</legend>
+            <legend className="text-sm font-semibold">{style.category==="sunglasses"?t.lens:style.category==="rings"&&style.variants.some(v=>v.ringSize)?t.ringSize:t.color}</legend>
             {style.variants.length>1
               ? <div className="mt-2 flex flex-wrap gap-2">{style.variants.map(v=><button type="button" key={v.sku} onClick={()=>{setPhoto(0);setSku(v.sku)}} aria-pressed={v.sku===variant.sku} aria-label={v.option[locale]} className="inline-flex min-h-10 items-center gap-1.5 rounded-sm border border-neutral-200 bg-white px-2.5 text-sm aria-pressed:border-neutral-800 aria-pressed:bg-neutral-50">
                   <span aria-hidden="true" className="size-3 rounded-full border border-black/10" style={{background:jewelrySwatches[v.color.de]??"#eee"}}/>{v.option[locale]}
