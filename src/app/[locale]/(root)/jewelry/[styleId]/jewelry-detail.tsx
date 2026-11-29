@@ -3,6 +3,8 @@ import Image from "next/image";
 import { jewelrySwatches } from "@/src/shared/lib/jewelry-colors";
 import { jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
 import { useRef, useState } from "react";
+import { FragranceAccordion } from "@/src/shared/components/shared/fragrance-accordion";
+import "@/src/shared/components/shared/fragrance-detail.css";
 import { Link } from "@/src/i18n/navigation";
 import { type PublicJewelryStyle, type Locale } from "@/src/shared/lib/jewelry-preview";
 
@@ -51,20 +53,16 @@ export function JewelryDetail({style,locale,initialSku,related,catalogQuery}:{st
         <p className="text-xs font-medium text-neutral-500">{style.brand}</p>
         <h1 className="mt-2 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{style.title[locale]}</h1>
 
-        <details open className="group mt-5 border-t border-neutral-200">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-            {t.description}<span aria-hidden="true"><span className="group-open:hidden">+</span><span className="hidden group-open:inline">−</span></span>
-          </summary>
-          <p className="pb-4 text-sm leading-6 text-neutral-700 sm:text-base sm:leading-7">{style.description[locale]}</p>
-        </details>
-        <details className="group border-y border-neutral-200">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-            {t.details}<span aria-hidden="true"><span className="group-open:hidden">+</span><span className="hidden group-open:inline">−</span></span>
-          </summary>
-          <dl className="divide-y divide-neutral-200 pb-2 text-sm">
-          {[[t.size,style.dimensions?`${style.dimensions} ${t.cm}`:""],[t.sku,variant.sku]].filter(([,value])=>value).map(([label,value])=><div key={label} className="grid grid-cols-2 gap-2 py-3"><dt className="text-neutral-600">{label}</dt><dd>{value}</dd></div>)}
-          </dl>
-        </details>
+        <div className="mt-5 border-t border-[#e1dcd7]">
+          <FragranceAccordion title={t.description} id="description">
+            <p className="fragrance-description">{style.description[locale]}</p>
+          </FragranceAccordion>
+          <FragranceAccordion title={t.details} id="characteristics">
+            <dl className="divide-y divide-neutral-200 text-sm">
+              {[[t.size,style.dimensions?`${style.dimensions} ${t.cm}`:""],[t.sku,variant.sku]].filter(([,value])=>value).map(([label,value])=><div key={label} className="grid grid-cols-2 gap-2 py-3"><dt className="text-neutral-600">{label}</dt><dd>{value}</dd></div>)}
+            </dl>
+          </FragranceAccordion>
+        </div>
       </div>
     </div>
     {related.length>0 && <section aria-labelledby="jewelry-recommend" className="mt-10 border-t border-[#e1e1e1] pt-5">
