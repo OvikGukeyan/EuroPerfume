@@ -49,6 +49,7 @@ import {
 import { CartItemDTO } from "../shared/services/dto/cart.dto";
 import { getUserSession } from "../shared/server-lib/get-user-session";
 import { supabase } from "../lib/supabase";
+import { decodeDhlLabel, dhlLabelHref, isDhlLabelOwner } from "@/src/shared/lib/dhl-label-access";
 import { MetaValues } from "../shared/store";
 import { DhlCredantials } from "../shared/components/shared/dhl-button";
 import { euCountriesAlpha3 } from "../shared/lib/calc-total-amount-with-delivery";
@@ -64,6 +65,10 @@ export async function dhlCreateOrder(
   weight: number,
   small: boolean,
 ) {
+  const owner = await getUserSession();
+  if (!isDhlLabelOwner(owner, process.env.DHL_LABEL_OWNER_USER_ID)) {
+    return { ok: false, status: 403, error: "FORBIDDEN" };
+  }
   const orderId = body.orderId;
 
   if (!orderId) {
@@ -177,36 +182,8 @@ export async function dhlCreateOrder(
     const routingCode: string = item?.routingCode || "";
     const labelB64: string | undefined = item?.label?.b64;
 
-    let pdfUrl: string | null = null;
-
-    if (labelB64) {
-      const clean = labelB64.includes(",") ? labelB64.split(",")[1] : labelB64;
-      const pdfBuffer = Buffer.from(clean, "base64");
-
-      // const supabase = createClient(
-      //   process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      //   process.env.SUPABASE_SERVICE_ROLE_KEY! // Нужно именно service key
-      // );
-
-      const filePath = `labels/${shipmentNo}.pdf`;
-
-      const { data, error } = await supabase.storage
-        .from("dhl-labels")
-        .upload(filePath, pdfBuffer, {
-          contentType: "application/pdf",
-          upsert: true,
-        });
-
-      if (error) {
-        console.error("Ошибка загрузки PDF:", error);
-      } else {
-        const { data: pub } = supabase.storage
-          .from("dhl-labels")
-          .getPublicUrl(filePath);
-
-        pdfUrl = pub?.publicUrl || null;
-      }
-    }
+    const labelPayload = { items: [{ shipmentNo, label: { b64: labelB64 ?? null } }] };
+    const labelAvailable = Boolean(decodeDhlLabel(labelPayload, shipmentNo));
     const shipment = await prisma.$transaction(async (tx) => {
       const shipment = await tx.shipment.create({
         data: {
@@ -215,8 +192,7 @@ export async function dhlCreateOrder(
           shipmentNo: shipmentNo,
           routingCode: routingCode,
           status: "CREATED",
-          payload: JSON.stringify(res.data),
-          labelUrl: pdfUrl,
+          payload: labelPayload,
         },
       });
 
@@ -240,14 +216,13 @@ export async function dhlCreateOrder(
     return {
       ok: true,
       status: res.status,
-      body: res.data,
-      labelUrl: pdfUrl,
+      labelUrl: labelAvailable ? dhlLabelHref(shipment.id) : null,
     };
   } catch (error: any) {
     return {
       ok: false,
       status: error.response?.status || 500,
-      body: error.response?.data || error.message,
+      error: "DHL_CREATE_FAILED",
     };
   }
 }
