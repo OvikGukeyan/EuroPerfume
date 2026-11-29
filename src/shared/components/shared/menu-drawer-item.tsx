@@ -1,7 +1,7 @@
 "use client";
 import NativeLink from "next/link";
 import React from "react";
-import { ChevronDown } from "lucide-react";
+import { MenuDrawerChevron } from "./menu-drawer-chevron";
 import { Category, ProductGroup } from "@prisma/client";
 import { Link } from "@/src/i18n/navigation";
 import { useDayOfferClock } from "@/src/shared/hooks/use-day-offer";
@@ -16,7 +16,7 @@ export const MenuDrawerItem:React.FC<Props>=({category,setOpen,locale,featured=[
  const pickGroup=(group:ProductGroup)=>setOpen(false);
  return <section className={`border-b border-[#e9e8e6] ${className||""}`}>
   <button type="button" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded} aria-controls={`menu-category-${category.id}`} className="flex min-h-[68px] w-full items-center justify-between gap-4 py-4 text-left text-[22px] font-normal tracking-[-.025em] text-[#222] transition-colors hover:text-[#746455] sm:text-[25px]">
-   <span>{title}</span><ChevronDown size={21} strokeWidth={1.8} className={`shrink-0 transition-transform duration-200 ${expanded?"rotate-180":""}`}/>
+   <span>{title}</span><MenuDrawerChevron expanded={expanded}/>
   </button>
   {expanded&&<div id={`menu-category-${category.id}`} className="pb-7 pt-2">
    <div className="grid grid-cols-2 gap-x-4 gap-y-5">
