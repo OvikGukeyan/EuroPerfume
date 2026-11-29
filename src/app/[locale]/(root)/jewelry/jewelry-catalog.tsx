@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
 import { Link } from "@/src/i18n/navigation";
 import { jewelryCategories } from "@/src/shared/lib/jewelry-catalog-draft";
 import type { Locale, PublicJewelryStyle } from "@/src/shared/lib/jewelry-preview";
@@ -32,16 +33,15 @@ export function JewelryCatalog({locale,styles}:{locale:Locale;styles:PublicJewel
     <nav aria-label={t.crumb} className="mb-4 text-xs text-[#626866]">
       <Link href="/" className="hover:underline">{t.home}</Link><span aria-hidden="true"> / </span><span aria-current="page">{t.crumb}</span>
     </nav>
-    <p className="text-[10px] font-medium uppercase tracking-[.1em] text-[#555f5b]">{t.preview}</p>
-    <h1 className="mb-4 mt-2 font-serif text-[clamp(30px,5vw,46px)] leading-tight">{t.headline}</h1>
-    <nav aria-label={t.all} className="mb-3 flex gap-2 overflow-x-auto pb-3 sm:gap-5">
+    <h1 className="mb-4 mt-2 font-medium text-[clamp(25px,5vw,38px)] leading-tight">{t.headline}</h1>
+    <nav aria-label={t.all} className="mb-3 flex items-start gap-2 overflow-x-auto pb-3 sm:gap-5">
       {cats.map(([key,src])=><button type="button" key={key} aria-pressed={f.category===key}
-        className="group w-[66px] shrink-0 rounded text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:w-[116px]"
+        className="group flex w-[66px] shrink-0 flex-col items-stretch rounded text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:w-[116px]"
         onClick={()=>set(prev=>({...prev,category:prev.category===key?"":key,material:"",color:"",size:""}))}>
-        <span className="relative mb-1.5 block h-[64px] overflow-hidden rounded bg-[#f7f7f6] ring-inset group-aria-pressed:ring-2 group-aria-pressed:ring-[#353b38] sm:h-[101px]">
-          <Image fill src={src} alt="" sizes="(max-width: 640px) 66px,116px" className="object-cover mix-blend-multiply"/>
+        <span className="relative mb-1.5 block aspect-square overflow-hidden rounded bg-white ring-inset group-aria-pressed:ring-2 group-aria-pressed:ring-[#353b38] sm:aspect-[116/101]">
+          <Image fill src={src} alt="" sizes="(max-width: 640px) 66px,116px" className={`object-contain${jewelryPhotoTone(src)}`}/>
         </span>
-        <span className="block text-[10px] leading-tight group-aria-pressed:font-bold sm:text-xs">{jewelryCategories[key][locale]}</span>
+        <span className="block min-h-7 break-words text-[10px] leading-tight group-aria-pressed:font-bold sm:text-xs">{jewelryCategories[key][locale]}</span>
       </button>)}
     </nav>
     <div className="max-w-3xl">
@@ -66,10 +66,10 @@ export function JewelryCatalog({locale,styles}:{locale:Locale;styles:PublicJewel
     {!matches.length && <p className="py-12 text-center">{t.none}</p>}
     <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-[18px] xl:grid-cols-4">
       {matches.map(({s,hero})=><Link href={`/jewelry/${s.id}?sku=${encodeURIComponent(hero.sku)}`} key={s.id} className="group rounded bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353b38]">
-        <div className="relative aspect-square overflow-hidden rounded bg-[#f6f6f5]">
-          <Image fill src={hero.photos[0]} alt={`${s.title[locale]} · ${hero.option[locale]}`} sizes="(max-width: 767px) 48vw,(max-width: 1200px) 32vw,300px" className="object-cover mix-blend-multiply transition-transform duration-300 motion-safe:group-hover:scale-105"/>
+        <div className="relative aspect-square overflow-hidden rounded bg-white">
+          <Image fill src={hero.photos[0]} alt={`${s.title[locale]} · ${hero.option[locale]}`} sizes="(max-width: 767px) 48vw,(max-width: 1200px) 32vw,300px" className={`object-contain transition-transform duration-300 motion-safe:group-hover:scale-105${jewelryPhotoTone(hero.photos[0])}`}/>
         </div>
-        <div className="pb-2 pt-2.5"><p className="text-[10px] font-medium uppercase tracking-[.09em] text-[#59615f]">{s.brand}</p><h2 className="mt-1 text-xs font-normal sm:text-sm">{s.title[locale]}</h2></div>
+        <div className="pb-2 pt-2.5"><p className="text-[10px] font-medium uppercase tracking-[.09em] text-[#59615f]">{s.brand}</p><h2 className="mt-1 min-h-8 text-xs font-normal leading-4 sm:text-sm">{s.title[locale]}</h2></div>
       </Link>)}
     </div>
   </main>;

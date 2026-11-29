@@ -50,3 +50,10 @@ test("switching variant resets gallery and selects the same SKU's own price", as
   assert.equal(variantDisplay(rows, "unknown-cost")?.grossCents, null);
   assert.equal(variantDisplay(rows, "not-a-sku"), null);
 });
+
+test("targets 150% markup and never recommends a price below the 100% floor",async()=>{
+ const {jewelryMarkupOptions}=await import("../src/shared/lib/jewelry-catalog-draft");
+ assert.deepEqual(jewelryMarkupOptions(500,1900),{minimumGrossCents:1190,targetGrossCents:1488,recommendedGrossCents:1488});
+ assert.equal(jewelryMarkupOptions(500,1900,1350).recommendedGrossCents,1350);
+ assert.equal(jewelryMarkupOptions(500,1900,1189).recommendedGrossCents,null);
+});

@@ -130,3 +130,14 @@ export function variantDisplay<T extends {
     grossCents: variant.priceFloor?.grossCents ?? null,
   };
 }
+
+/** Independent retail pricing: preferred 150% markup; never below 100%.
+ * Optional ceiling is a verified gross comparison from our own price review.
+ */
+export function jewelryMarkupOptions(landedCostCents:number, rateBasisPoints:number, verifiedGrossCeilingCents?:number) {
+  const floor=jewelryPriceFloor(landedCostCents,rateBasisPoints);
+  const targetGrossCents=Math.ceil(landedCostCents*5*(10_000+rateBasisPoints)/20_000);
+  if(verifiedGrossCeilingCents!=null&&(!Number.isSafeInteger(verifiedGrossCeilingCents)||verifiedGrossCeilingCents<0)) throw new Error("Invalid market ceiling");
+  const candidate=Math.min(targetGrossCents,verifiedGrossCeilingCents??targetGrossCents);
+  return {minimumGrossCents:floor.grossCents,targetGrossCents,recommendedGrossCents:candidate>=floor.grossCents?candidate:null};
+}
