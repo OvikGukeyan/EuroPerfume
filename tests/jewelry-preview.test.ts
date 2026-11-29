@@ -5,8 +5,8 @@ import { matchStyleVariants, publicJewelryStyles, styles } from "../src/shared/l
 const blank={q:"",category:"",size:"",material:"",color:"",max:""};
 test("each listed SKU has a local supplier image and no SKU is published twice in the preview",()=>{
   const variants=styles.flatMap(s=>s.variants);
-  assert.equal(variants.length,126);
-  assert.equal(new Set(variants.map(v=>v.sku)).size,126);
+  assert.equal(variants.length,136);
+  assert.equal(new Set(variants.map(v=>v.sku)).size,136);
   for(const v of variants) for(const image of v.photos) assert(existsSync("public"+image),image);
 });
 test("combined filters match individual SKUs, not disjoint traits in the same style",()=>{
@@ -19,8 +19,8 @@ test("combined filters match individual SKUs, not disjoint traits in the same st
 
 test("public data includes only jewelry and cosmetic bags with consumer prices",async()=>{
   const {publicJewelryStyles}=await import("../src/shared/lib/jewelry-preview");
-  assert.equal(publicJewelryStyles.length,54);
-  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,105);
+  assert.equal(publicJewelryStyles.length,60);
+  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,115);
   for (const s of publicJewelryStyles) for (const v of s.variants) {
     assert.ok(Object.keys(v).every(k=>["color","option","photos","sku","gtin","ringSize","retailBaseCents"].includes(k)));
     assert.ok(Number.isInteger(v.retailBaseCents)&&v.retailBaseCents>0);
@@ -253,4 +253,32 @@ test("fifth supplier batch uses the right sales units, colors and galleries", as
   }
   assert.deepEqual(jewelryProductFacts("80907","de").find(([k])=>k==="Lieferumfang"),["Lieferumfang","1 Stück"]);
   assert.deepEqual(jewelryProductFacts("78858","de").find(([k])=>k==="Lieferumfang"),["Lieferumfang","1 Paar"]);
+});
+
+test("sixth Yehwang batch preserves verified SKU identities, photo ownership, price and pack", async () => {
+  const {jewelryProductFacts} = await import("../src/shared/lib/jewelry-product-facts");
+  const expected = {
+    "61051":[["0255090-072","8721199123555",625,3],["0255090-182","8721199077261",625,2]],
+    "61159":[["0255116-152","8721199123678",488,2],["0255116-172","8721199123654",438,2],["0255116-182","8721199077544",438,2]],
+    "71620":[["0255162-182","8721199123241",875,2]],
+    "61177":[["0255132-002","8721199123838",625,2],["0255132-182","8721199077704",563,2]],
+    "70377":[["0255372-182","8721199059939",1625,5]],
+    "70380":[["0255376-182","8721199059960",1625,5]],
+  };
+  const allGtins = publicJewelryStyles.flatMap(s => s.variants).map(v => v.gtin).filter(Boolean);
+  assert.equal(new Set(allGtins).size, allGtins.length);
+  for (const [id, rows] of Object.entries(expected)) {
+    const item = publicJewelryStyles.find(s => s.id === id)!;
+    assert.deepEqual(item.variants.map(v => [v.sku, v.gtin, v.retailBaseCents, v.photos.length]), rows);
+    for (const v of item.variants) {
+      assert.ok(v.photos.every(p => p.includes(`yw-y${id}-${v.sku}-`)));
+      const prefix = Array.from(v.gtin!.slice(0, 12), (digit, i) => Number(digit) * (i % 2 === 0 ? 1 : 3));
+      assert.equal((10 - prefix.reduce((a, b) => a + b, 0) % 10) % 10, Number(v.gtin!.at(-1)));
+    }
+  }
+  assert.deepEqual(jewelryProductFacts("70377","de").find(([k]) => k === "Lieferumfang"), ["Lieferumfang","Set aus 3 Broschen"]);
+  assert.deepEqual(jewelryProductFacts("70380","ru").find(([k]) => k === "Комплектация"), ["Комплектация","Набор из 3 брошей"]);
+  assert.deepEqual(jewelryProductFacts("61177","de","0255132-002").find(([k]) => k === "Maße"), ["Maße","1,7 × 1,65 × 2 cm"]);
+  assert.deepEqual(jewelryProductFacts("61177","ru","0255132-182").find(([k]) => k === "Размеры"), ["Размеры","1,95 × 1,8 × 2 см"]);
+  assert.ok(!publicJewelryStyles.some(s => s.id === "75515" || s.id === "22214"));
 });
