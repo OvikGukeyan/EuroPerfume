@@ -45,6 +45,10 @@ const retail:Record<string,number>={
   "0296756-187":1563,
   "0296756-117":1563,
   "0219834-501":2488,
+  "0255359-182":1488,
+  "0255360-182":1488,
+  "0296625-188":1238,
+  "0297367-188":1238,
 };
 const v = (sku:string, option:Copy, color:Copy, files:string[], extra?:Pick<Variant,"ringSize"|"gtin">):Variant => {
   const retailBaseCents=retail[sku];
@@ -92,9 +96,26 @@ export const styles:Style[] = [
     material:c("Нержавеющая сталь 304","Edelstahl 304"),dimensions:"6,55 × 6,55 × 0,3",
     variants:[v("0296756-187",c("Золотистый","Goldfarben"),c("Золотистый","Goldfarben"),["bangle-gold"],{gtin:"8721199127546"}),v("0296756-117",c("Серебристый","Silberfarben"),c("Серебристый","Silberfarben"),["bangle-silver"],{gtin:"8721199127553"})]},
   {id:"72837",category:"necklaces",brand:"lumé",title:c("Цепочка с подвеской","Halskette mit Anhänger"),
-    description:c("Золотистая цепочка из нержавеющей стали с подвеской. В комплекте одна цепочка с подвеской.","Goldfarbene Halskette aus Edelstahl mit Anhänger. Eine Kette mit Anhänger pro Packung."),
-    material:c("Нержавеющая сталь","Edelstahl"),
+    description:c("Золотистая цепочка из нержавеющей стали с подвеской и пресноводным жемчугом. В комплекте одна цепочка с подвеской.","Goldfarbene Halskette aus Edelstahl mit Anhänger und Süßwasserperlen. Eine Kette mit Anhänger pro Packung."),
+    material:c("Нержавеющая сталь, пресноводный жемчуг","Edelstahl, Süßwasserperlen"),
     variants:[v("0219834-501",c("Золотистый","Goldfarben"),c("Золотистый","Goldfarben"),["pendant-necklace"],{gtin:"8721199161243"})]},
+
+  {id:"73923",category:"brooches",brand:"lumé",title:c("Золотистая брошь со стразами","Goldfarbene Brosche mit Strass"),
+    description:c("Брошь из нержавеющей стали со стразами. В оформлении сочетаются округлые и каплевидные детали. В упаковке одна брошь.","Brosche aus Edelstahl mit Strass. Das Design verbindet runde und tropfenförmige Details. Eine Brosche pro Packung."),
+    material:c("Нержавеющая сталь, стразы","Edelstahl, Strass"),dimensions:"8 × 1",
+    variants:[v("0255359-182",c("Золотистый","Goldfarben"),c("Золотистый","Goldfarben"),["brooch-circle"],{gtin:"8721199149524"})]},
+  {id:"73924",category:"brooches",brand:"lumé",title:c("Брошь с животным мотивом","Brosche mit Tiermotiv"),
+    description:c("Золотистая брошь с животным мотивом, из нержавеющей стали со стразами. В упаковке одна брошь.","Goldfarbene Brosche mit Tiermotiv aus Edelstahl mit Strass. Eine Brosche pro Packung."),
+    material:c("Нержавеющая сталь, стразы","Edelstahl, Strass"),dimensions:"7,8 × 3",
+    variants:[v("0255360-182",c("Золотистый","Goldfarben"),c("Золотистый","Goldfarben"),["brooch-animal"],{gtin:"8721199149531"})]},
+  {id:"62850",category:"earrings",brand:"lumé",title:c("Серьги с морскими ракушками","Ohrhänger mit Muscheln"),
+    description:c("Золотистые подвесные серьги из нержавеющей стали с морскими ракушками. В упаковке одна пара.","Goldfarbene Ohrhänger aus Edelstahl mit Meeresmuscheln. Ein Paar pro Packung."),
+    material:c("Нержавеющая сталь, морские ракушки","Edelstahl, Meeresmuscheln"),dimensions:"7,6 × 2,2 × 2",
+    variants:[v("0296625-188",c("Золотистые","Goldfarben"),c("Золотистый","Goldfarben"),["earrings-shell"],{gtin:"8721199101843"})]},
+  {id:"73862",category:"earrings",brand:"lumé",title:c("Овальные серьги со стразами","Ovale Ohrhänger mit Strass"),
+    description:c("Золотистые овальные серьги из нержавеющей стали со стразами. В упаковке одна пара.","Goldfarbene ovale Ohrhänger aus Edelstahl mit Strass. Ein Paar pro Packung."),
+    material:c("Нержавеющая сталь, стразы","Edelstahl, Strass"),dimensions:"2,8 × 1,5 × 2",
+    variants:[v("0297367-188",c("Золотистые","Goldfarben"),c("Золотистый","Goldfarben"),["earrings-ellipse"],{gtin:"8721199218299"})]},
 
 ];
 export type PublicJewelryStyle = Style;
