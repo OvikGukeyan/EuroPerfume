@@ -1,7 +1,6 @@
 import { HomePriceNote } from "./home-price-note";
-import React, { FC, use } from "react";
-import { ProductsSelectionList, Title } from "..";
-import { SelectedProductDTO } from "../../server-lib/get-popular-products";
+import { ProductsSelectionList } from "./products-selection-list";
+import type { SelectedProductDTO } from "../../server-lib/get-popular-products";
 import { cn } from "../../lib/utils";
 
 
@@ -10,12 +9,12 @@ type Props = {
   getFunction: () => Promise<SelectedProductDTO[]>;
   className?: string;
 };
-export const ProductsSelection: FC<Props> = ({
+export async function ProductsSelection({
   className,
   title,
   getFunction,
-}) => {
-  const products = use(getFunction());
+}: Props) {
+  const products = await getFunction();
   
   return (
     <>
@@ -33,4 +32,4 @@ export const ProductsSelection: FC<Props> = ({
       )}
     </>
   );
-};
+}

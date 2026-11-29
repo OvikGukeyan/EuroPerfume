@@ -9,6 +9,8 @@ type ReturnPeops = {
     items: CartStateItem[];
     promotions: CartPromotionSummary[];
     loading: boolean;
+    loadError: boolean;
+    fetchCartItems: () => Promise<void>;
     itemLoading: boolean;
     updateItemQuantity: (id: number, quantity: number) => Promise<void>;
     removeCartItem: (id: number) => Promise<void>;

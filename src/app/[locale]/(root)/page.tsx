@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { HomePriceProvider } from "@/src/shared/components/shared/home-price-note";
 import { pallasGiftState } from "@/src/shared/server-lib/pallas-gift";
 import "./home.css";
@@ -8,7 +9,6 @@ import {
   TopBar,
   ProductsSelection,
   StoriesCarousel,
-  ChatBotDrawer,
 } from "@/src/shared/components/shared";
 import { RecentReviews } from "@/src/shared/components/shared/recent-reviews";
 import { getDiscountedItems } from "@/src/shared/server-lib/get-discouted-items";
@@ -35,26 +35,33 @@ export default async function Home() {
     <HomePriceProvider><div className="storefront-home bg-white">
       <Carusel pallasGift={pallasState === "eligible"} blackFriday slides={topSlides} promotions={heroPromotions} dayFragrances={dayFragrances} />
       <TopBar />
-      <ProductsSelection
-        getFunction={getNewProducts}
-        title={t("newProducts")}
-        className="col-span-2 lg:col-span-4 my-10"
-      />
-      <ProductsSelection
-        getFunction={getPopularProducts}
-        title={t("popularProducts")}
-        className="my-10"
-      />
-      <ProductsSelection
-        getFunction={getDiscountedItems}
-        title={t("discountedProducts")}
-        className="my-10"
-      />
+      <Suspense fallback={null}>
+        <ProductsSelection
+          getFunction={getNewProducts}
+          title={t("newProducts")}
+          className="col-span-2 lg:col-span-4 my-10"
+        />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ProductsSelection
+          getFunction={getPopularProducts}
+          title={t("popularProducts")}
+          className="my-10"
+        />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ProductsSelection
+          getFunction={getDiscountedItems}
+          title={t("discountedProducts")}
+          className="my-10"
+        />
+      </Suspense>
       <HomeCatalog initialPage={catalog} />
       <StoriesCarousel items={stories} />
       <Carusel slides={bottomSlides} />
-      {/* <ChatBotDrawer /> */}
-      <RecentReviews />
+      <Suspense fallback={null}>
+        <RecentReviews />
+      </Suspense>
     </div></HomePriceProvider>
   );
 }

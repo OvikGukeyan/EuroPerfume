@@ -5,11 +5,10 @@ import { Rating } from "./rating";
 import { ArrowRight } from "lucide-react";
 import { Link } from "@/src/i18n/navigation";
 import { useLocale } from "next-intl";
-import { Review, User } from "@prisma/client";
-import { SelectedProductDTO } from "../../server-lib/get-popular-products";
+import type { RecentReviewDTO } from "../../server-lib/get-recent-reviews";
 
 type Props = {
-  reviews: (Review & { product: SelectedProductDTO; user: User })[];
+  reviews: RecentReviewDTO[];
   className?: string;
 };
 
@@ -21,7 +20,7 @@ export const RecentReviewsList: FC<Props> = ({ className, reviews }) => {
       <Link href={`/product/${review.product.id}`}><h3>{review.product.name}</h3><p className="home-review-brand">{review.product.brand.name}</p></Link>
       <p className="home-review-text">{review.text}</p>
       <Link href={`/product-reviews/${review.product.id}`} className="home-review-more group" aria-label={(ru ? "Читать отзыв полностью: " : "Vollständige Bewertung lesen: ") + review.product.name}><span>{ru ? "Читать отзыв полностью" : "Vollständige Bewertung lesen"}</span><ArrowRight size={15} strokeWidth={1.5} aria-hidden="true" className="shrink-0 transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"/></Link>
-      <p className="home-review-author">{review.user.fullName?.split(" ")[0] || (ru ? "Покупатель" : "Kunde")}</p>
+      <p className="home-review-author">{review.authorName || (ru ? "Покупатель" : "Kunde")}</p>
     </article>)}
   </div>;
 };

@@ -7,7 +7,16 @@ import { HomePriceProvider, HomePriceNote } from "./home-price-note";
 import "./fragrance-detail.css";
 
 // Match actual catalogue notes and fragrance families; never recommend the current scent again.
-export async function ProductRecommendations({searchParams: product, className}:{searchParams:ProductDTO;className?:string}) {
+export async function ProductRecommendations(props: { searchParams: ProductDTO; className?: string }) {
+  try {
+    return await renderProductRecommendations(props);
+  } catch (error) {
+    console.error("Error fetching product recommendations:", error);
+    return null;
+  }
+}
+
+async function renderProductRecommendations({searchParams: product, className}:{searchParams:ProductDTO;className?:string}) {
   const ru=(await getLocale())==="ru";
   const include={productGroup:true,brand:true,reviews:true,variations:{where:{available:true}},fullBottles:fullBottleInclude,productNotes:true,aromas:true};
   const where={bottleParentId:null,available:true,categoryId:product.categoryId,id:{not:product.id}};

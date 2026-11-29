@@ -5,13 +5,12 @@ import {
   ReviewsList,
   Title,
 } from "@/src/shared/components";
-import { reviewExtended } from "@/src/shared/components/shared/reviews-list";
 import { getTranslations } from "next-intl/server";
 
 export default async function Reviews() {
   const reviews = await prisma.review.findMany({
     include: {
-      user: true,
+      user: { select: { fullName: true } },
       reply: true,
       product: {
         include: {
@@ -32,7 +31,7 @@ export default async function Reviews() {
       {reviews.length > 0 ? (
         <>
           <Title text={t("title")} size="lg" className="font-extrabold my-10" />
-          <ReviewsList reviews={reviews as reviewExtended[]} className="mb-10" />
+          <ReviewsList reviews={reviews} className="mb-10" />
         </>
       ) : (
         <Title

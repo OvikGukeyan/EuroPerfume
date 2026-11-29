@@ -23,7 +23,6 @@ import {
   CheckoutDeliveryForm,
   CheckoutPersonalForm,
   CheckoutSidebar,
-  Recommendations,
 } from "@/src/shared/components";
 import { SHOP_SETTINGS } from "@/src/config/shop";
 import { meetsMinimumOrder } from "@/src/shared/lib/minimum-order";
@@ -49,6 +48,8 @@ export default function Checkout() {
     updateItemQuantity,
     removeCartItem,
     loading,
+    loadError,
+    fetchCartItems,
     itemLoading,
   } = useCart();
   const { data: session } = useSession();
@@ -144,7 +145,7 @@ export default function Checkout() {
 
 
   const onSubmit = async (data: CheckoutFormValues) => {
-    if (loading || itemLoading || submitting) return;
+    if (loading || loadError || itemLoading || submitting) return;
     if (!meetsMinimumOrder(minimumOrderCents)) {
       toast.error(sidebarText("minOrder", {amount:SHOP_SETTINGS.MIN_ORDER_EUR}));
       return;
@@ -204,17 +205,15 @@ export default function Checkout() {
         toast.error(locale==="ru"?"Этот объём закончился или его осталось меньше. Проверьте количество в корзине.":"Dieser Flakon ist nicht mehr in der gewünschten Menge verfügbar. Bitte prüfen Sie Ihren Warenkorb.");
         return;
       }
-      toast.success("Order created successfully! ", {
-        icon: "✅",
-      });
+      toast.success(locale === "ru" ? "Заявка получена" : "Anfrage eingegangen");
 
       router.push(`/`);
     } catch (error) {
       setSubmitting(false);
       console.log(error);
-      toast.error("Failed to create order", {
-        icon: "🚨",
-      });
+      toast.error(locale === "ru"
+        ? "Не удалось подтвердить отправку. Проверьте, пришло ли письмо от EURO PERFUME."
+        : "Das Absenden konnte nicht bestätigt werden. Bitte prüfe, ob du eine E-Mail von EURO PERFUME erhalten hast.");
     } finally {
       setSubmitting(false);
     }
@@ -301,14 +300,21 @@ export default function Checkout() {
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1fr)_360px] xl:gap-10">
             <div className="flex min-w-0 flex-col gap-6">
-              <CheckoutCart
+              {loadError ? (
+                <div role="alert" className="rounded-md border border-[#e5e5e5] p-5 text-sm text-[#222]">
+                  <p>{locale === "ru" ? "Не удалось загрузить корзину." : "Der Warenkorb konnte nicht geladen werden."}</p>
+                  <button type="button" onClick={() => void fetchCartItems()} className="mt-2 min-h-11 underline underline-offset-4">
+                    {locale === "ru" ? "Загрузить корзину ещё раз" : "Warenkorb erneut laden"}
+                  </button>
+                </div>
+              ) : <CheckoutCart
                 loading={loading}
                 items={items}
                 promotions={promotions}
                 totalAmount={totalAmount}
                 removeCartItem={removeCartItem}
                 onClickCountButton={onClickCountButton}
-              />
+              />}
 
               {savedAddresses.length>0&&<label className="block rounded-lg border border-gray-200 bg-white p-5 mb-5 text-sm">{locale==="ru"?"Сохранённый адрес":"Gespeicherte Adresse"}<select defaultValue="" className="mt-3 w-full min-h-12 border rounded-md p-3 bg-white" onChange={e=>{const a=savedAddresses.find(a=>a.id===e.target.value);if(!a)return;const [firstName,...last]=a.fullName.split(" ");form.setValue("firstName",firstName);form.setValue("lastName",last.join(" "));form.setValue("address",a.street);form.setValue("houseNumber",a.houseNumber);form.setValue("city",a.city);form.setValue("zip",a.postalCode);form.setValue("country",a.country);form.setValue("phone",a.phone);form.setValue("shippingMethod",ShippingMethods.BILLING_ADDRESS);}}><option value="">{locale==="ru"?"Выбрать адрес":"Adresse auswählen"}</option>{savedAddresses.map(a=><option key={a.id} value={a.id}>{a.fullName} · {a.street} {a.houseNumber} · {a.city}</option>)}</select></label>}
               <CheckoutPersonalForm totalAmount={totalAmount} />
@@ -321,7 +327,7 @@ export default function Checkout() {
               <CheckoutSidebar
                 itemLoading={itemLoading}
                 loading={loading || submitting}
-                minimumOrderMet={meetsMinimumOrder(minimumOrderCents)}
+                minimumOrderMet={!loadError && meetsMinimumOrder(minimumOrderCents)}
                 totalAmount={totalAmount}
                 deliveryPrice={deliveryPrice}
                 totalAmountWithDelivery={totalAmountWithDelivery}
@@ -341,10 +347,6 @@ export default function Checkout() {
           </div>
         </form>
       </FormProvider>
-      <Recommendations
-        className="mb-3 mt-9 border-t border-[#e9e9e9] px-1 pb-1 pt-4 md:mb-6 md:mt-12 md:px-3 md:pt-6"
-        searchParams={{ productGroupId: 2 }}
-      />
     </div>
   );
 }

@@ -14,6 +14,7 @@ export interface CartState {
   loading: boolean;
   itemLoading: boolean;
   error: boolean;
+  loadError: boolean;
   totalAmount: number;
   minimumOrderCents: number;
   items: CartStateItem[];
@@ -32,6 +33,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   loading: true,
   itemLoading: false,
   error: false,
+  loadError: false,
   totalAmount: 0,
   minimumOrderCents: 0,
 
@@ -49,12 +51,12 @@ export const useCartStore = create<CartState>((set, get) => ({
   },
   fetchCartItems: async () => {
     try {
-      set({ loading: true, error: false });
+      set({ loading: true, error: false, loadError: false });
       const data = await Api.cart.getCart();
-      set(getCartDetails(data));
+      set({ ...getCartDetails(data), loadError: false });
     } catch (error) {
       console.error(error);
-      set({ error: true });
+      set({ error: true, loadError: true });
     } finally {
       set({ loading: false });
     }

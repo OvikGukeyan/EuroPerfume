@@ -3,7 +3,6 @@ import {
   Container,
   Footer,
   Header,
-  Recommendations,
 } from "@/src/shared/components";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -20,7 +19,7 @@ export default function CheckoutLayout({
 }>) {
   return (
     <main className="min-h-screen bg-white">
-      <Suspense fallback={<div>Loading...</div>}>
+      <Suspense fallback={<div aria-hidden="true" className="h-24 border-b border-[#ededed]" />}>
         <Header
           accessoryCategories={[...new Set(publicJewelryStyles.map(s=>s.category))]}
           hasSearch={false}

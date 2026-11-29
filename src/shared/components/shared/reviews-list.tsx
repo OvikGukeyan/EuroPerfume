@@ -2,14 +2,13 @@ import React, { FC } from "react";
 import { cn } from "@/src/lib/utils";
 import { ReviewComponent } from ".";
 import { Product, ProductVariation, Reply, Review, User } from "@prisma/client";
-import { ProductDTO } from "../../services/dto/product.dto";
 
 
 type ProductWithVariations = Product & {
   variations: ProductVariation[]
 }
 
-export type reviewExtended = Review & { user: User; reply?: Reply; product?: ProductWithVariations }
+export type reviewExtended = Review & { user: Pick<User, "fullName">; reply?: Reply | null; product?: ProductWithVariations | null }
 type Props = {
   reviews:  reviewExtended[];
   className?: string;
@@ -32,12 +31,12 @@ export const ReviewsList: FC<Props> = ({ className, reviews }) => {
           text={review.text}
           images={review.imageUrl}
           userName={review.user.fullName}
-          reply={review.reply}
+          reply={review.reply ?? undefined}
           rating={review.rating}
           createdAt={review.createdAt}
           productId={review.productId || undefined}
-          productName={ review?.product && review?.product.name }
-          productImage={review?.product && review?.product.imageUrl[0] || review?.product?.variations[0].imageUrl || undefined}
+          productName={ review.product?.name }
+          productImage={review.product?.imageUrl[0] || review.product?.variations[0]?.imageUrl || undefined}
         />
       ))}
     </div>

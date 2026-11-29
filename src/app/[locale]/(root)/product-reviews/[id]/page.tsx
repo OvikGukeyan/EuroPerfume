@@ -28,7 +28,7 @@ export default async function Reviews({
       },
       reviews: {
         include: {
-          user: true,
+          user: { select: { fullName: true } },
         },
       },
     },

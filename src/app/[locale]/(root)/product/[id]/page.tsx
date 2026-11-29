@@ -1,7 +1,7 @@
 import { prisma } from "@/prisma/prisma-client";
 import { publicBottle, fragranceName, catalogDraftProductIds, isCatalogDraftProduct } from "@/src/shared/lib/full-bottle";
 import { notFound, redirect } from "next/navigation";
-import React from "react";
+import { Suspense } from "react";
 import {
   BreadcrumbComponent,
   ChooseProductForm,
@@ -23,12 +23,6 @@ export default async function Product({
     where: { id: productId },
     include: {
       fullBottles: {where:{id:{notIn:catalogDraftProductIds}},select:{id:true,volume:true,price:true,discountPrice:true,imageUrl:true,stockPieces:true,allowBackorder:true,available:true,dayOfferStartsAt:true,dayOfferEndsAt:true,translations:{select:{language:true,activeIngredients:true}}}},
-      reviews: {
-        include: {
-          user: true,
-          reply: true,
-        },
-      },
       productGroup: true,
       variations: {
         where: {
@@ -63,7 +57,7 @@ export default async function Product({
   if(product.bottleParentId) redirect("/"+(await params).locale+"/product/"+product.bottleParentId+"?bottle="+product.id);
   const {fullBottles,...base}=product;
   const bottles=[...(product.productGroupId===31 ? [product] : []), ...fullBottles].map(publicBottle).sort((a,b)=>a.ml-b.ml);
-  const relatedReviews=await prisma.review.findMany({where:{productId:{in:[product.id,...fullBottles.map(b=>b.id)]}},include:{user:true,reply:true}});
+  const relatedReviews=await prisma.review.findMany({where:{productId:{in:[product.id,...fullBottles.map(b=>b.id)]}},include:{user:{select:{fullName:true}},reply:true}});
   const requested=Number((await searchParams).bottle);
   const safeProduct = {
     ...base,
@@ -83,7 +77,9 @@ export default async function Product({
         productGroup={product.productGroup}
       />
       <ChooseProductForm key={product.id+":"+requested} product={safeProduct} bottles={bottles} initialBottleId={requested} />
-      <ProductRecommendations searchParams={safeProduct} />
+      <Suspense fallback={null}>
+        <ProductRecommendations searchParams={safeProduct} />
+      </Suspense>
       <ReviewsComponent className="my-8" product={safeProduct} />
       <RecentlyViewed excludeId={product.id} />
     </Container>
