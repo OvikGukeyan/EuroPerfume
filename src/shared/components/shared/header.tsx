@@ -87,7 +87,7 @@ export const Header: React.FC<Props> = ({
         </div>
         <LanguageSwitcher transparent className="hidden md:inline-flex" />
       </div>
-      <header className={cn("", className)}>
+      <header data-storefront-sticky-header className={cn("", className)}>
         <Separator />
         <div className="storefront-header-row flex items-center justify-between py-3 min-[1200px]:py-4 px-3 min-[1200px]:px-5">
           <div className="min-[1200px]:hidden flex items-center">
