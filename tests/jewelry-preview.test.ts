@@ -48,3 +48,19 @@ test("galeries use distinct variant photos without duplicating the hoop cover",(
   assert.equal(geometric.find(v=>v.sku==="0297408-118")!.photos.length,1);
   assert.ok(geometric.find(v=>v.sku==="0297408-188")!.photos.some(x=>x.includes("gold-packaging")));
 });
+
+test("real filter groups support any selected color but combine different groups on a matching SKU",()=>{
+  const style=styles.find(s=>s.id==="66838")!;
+  const ids=matchStyleVariants(style,"de",{...blank,category:"sunglasses",color:["Violett","Braun"],material:["Metall"]}).map(v=>v.sku);
+  assert.deepEqual(ids,["66838-241204","66838-241205","66838-241214"]);
+  assert.equal(matchStyleVariants(style,"de",{...blank,category:"sunglasses",color:["Violett","Braun"],material:["Edelstahl"]}).length,0);
+});
+
+test("all five published categories only offer facets that distinguish items",async()=>{
+  const {visibleJewelryFacets}=await import("../src/shared/lib/jewelry-lookbook-filter");
+  const {publicJewelryStyles}=await import("../src/shared/lib/jewelry-preview");
+  for(const category of ["sunglasses","bags","cosmeticBags","scarves"]) {
+    assert.deepEqual(visibleJewelryFacets(publicJewelryStyles,"ru",{...blank,category}),["color"]);
+  }
+  assert.deepEqual(visibleJewelryFacets(publicJewelryStyles,"de",{...blank,category:"earrings"}),["color","material","size"]);
+});
