@@ -1,46 +1,48 @@
 import "server-only";
+import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/prisma/prisma-client";
-import { Review, User } from "@prisma/client";
-import { SelectedProductDTO } from "./get-popular-products";
 
-export interface RecentReviewDTO extends Review {
-  user: User;
-  product: SelectedProductDTO;
+export interface RecentReviewDTO {
+  id: number;
+  text: string;
+  rating: number;
+  createdAt: string;
+  authorName: string;
+  product: { id: number; name: string; brand: { name: string } };
 }
 
-export const getRecentReviews = async (): Promise<RecentReviewDTO[]> => {
-  try {
+const loadRecentReviews = unstable_cache(
+  async (): Promise<RecentReviewDTO[]> => {
     const reviews = await prisma.review.findMany({
-      where: {
-        productId: { not: null }, 
-      },
-      orderBy: { createdAt: "desc" },
+      where: { productId: { not: null } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 6,
-      include: {
-        user: true,
-        product: {
-          include: {
-            variations: true,
-            productGroup: true,
-            brand: true,
-          },
-        },
+      select: {
+        id: true,
+        text: true,
+        rating: true,
+        createdAt: true,
+        user: { select: { fullName: true } },
+        product: { select: { id: true, name: true, brand: { select: { name: true } } } },
       },
     });
+    return reviews.flatMap(({ user, product, createdAt, ...review }) =>
+      product
+        ? [{ ...review, product, createdAt: createdAt.toISOString(), authorName: user.fullName.trim().split(/\s+/)[0] }]
+        : [],
+    );
+  },
+  ["storefront-recent-reviews-v1"],
+  { revalidate: 300 },
+);
 
-    const safeReviews = reviews.map((review) => ({
-      ...review,
-      product: {
-        ...review.product,
-        discountPrice:
-          review.product?.discountPrice &&
-          review.product.discountPrice?.toNumber(),
-        price: review.product?.price.toNumber(),
-      },
-    }));
-    return safeReviews as RecentReviewDTO[];
+export const getRecentReviews = cache(async (): Promise<RecentReviewDTO[]> => {
+  try {
+    return await loadRecentReviews();
   } catch (error) {
+    // Keep errors out of the data cache; the section can retry on its next render.
     console.error("Error fetching recent reviews:", error);
     return [];
   }
-};
+});

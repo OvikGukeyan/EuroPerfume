@@ -1,5 +1,7 @@
 import { fullBottleInclude, withBottleOptions } from "../lib/full-bottle";
 import "server-only";
+import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/prisma/prisma-client";
 import { Brand, ProductGroup, ProductVariation, Review } from "@prisma/client";
 import { SafeProduct } from "../services/dto/product.dto";
@@ -11,7 +13,17 @@ export interface SelectedProductDTO extends SafeProduct {
   brand: Brand;
 }
 
-export const getPopularProducts = async (): Promise<SelectedProductDTO[]> => {
+const getPopularProductIds = unstable_cache(async () => {
+  const rows = await prisma.orderItem.groupBy({
+    by: ["productId"],
+    _sum: { quantity: true },
+    orderBy: [{ _sum: { quantity: "desc" } }, { productId: "asc" }],
+    take: 24,
+  });
+  return rows.map(({ productId }) => productId);
+}, ["storefront-popular-product-ids-v1"], { revalidate: 300 });
+
+export const getPopularProducts = cache(async (): Promise<SelectedProductDTO[]> => {
   try {
     const today = new Date();
     const startOfDay = new Date(
@@ -40,14 +52,7 @@ export const getPopularProducts = async (): Promise<SelectedProductDTO[]> => {
       },
     });
 
-    const popularProducts = await prisma.orderItem.groupBy({
-      by: ["productId"],
-      _sum: { quantity: true },
-      orderBy: { _sum: { quantity: "desc" } },
-      take: 24,
-    });
-
-    const popularProductIds = popularProducts.map((p) => p.productId);
+    const popularProductIds = await getPopularProductIds();
 
     if (existingPopularProducts) {
       const safeProducts = popularProductIds
@@ -126,4 +131,4 @@ export const getPopularProducts = async (): Promise<SelectedProductDTO[]> => {
     console.error("Error fetching popular products:", error);
     return [];
   }
-};
+});

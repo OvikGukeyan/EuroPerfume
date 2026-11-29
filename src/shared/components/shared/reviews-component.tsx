@@ -2,11 +2,11 @@ import React, { FC } from "react";
 import { cn } from "../../lib/utils";
 import { ReviewForm, ReviewsList, Title } from ".";
 import { ProductDTO } from "../../services/dto/product.dto";
-import { Review, User } from "@prisma/client";
+import type { reviewExtended } from "./reviews-list";
 import { useTranslations } from "next-intl";
 
 type Props = {
-  product: ProductDTO;
+  product: Pick<ProductDTO, "id"> & { reviews: reviewExtended[] };
   className?: string;
 };
 
@@ -23,7 +23,7 @@ export const ReviewsComponent: FC<Props> = ({ product, className }) => {
         <>
           <Title text={t("title")} size="lg" className="font-semibold my-7 !text-xl md:!text-2xl" />
           <ReviewsList
-            reviews={product.reviews as (Review & { user: User })[]}
+            reviews={product.reviews}
             className="mb-10"
           />
         </>

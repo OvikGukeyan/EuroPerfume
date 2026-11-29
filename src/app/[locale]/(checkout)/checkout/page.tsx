@@ -204,17 +204,15 @@ export default function Checkout() {
         toast.error(locale==="ru"?"Этот объём закончился или его осталось меньше. Проверьте количество в корзине.":"Dieser Flakon ist nicht mehr in der gewünschten Menge verfügbar. Bitte prüfen Sie Ihren Warenkorb.");
         return;
       }
-      toast.success("Order created successfully! ", {
-        icon: "✅",
-      });
+      toast.success(locale === "ru" ? "Заявка получена" : "Anfrage eingegangen");
 
       router.push(`/`);
     } catch (error) {
       setSubmitting(false);
       console.log(error);
-      toast.error("Failed to create order", {
-        icon: "🚨",
-      });
+      toast.error(locale === "ru"
+        ? "Не удалось подтвердить отправку. Проверьте, пришло ли письмо от EURO PERFUME."
+        : "Das Absenden konnte nicht bestätigt werden. Bitte prüfe, ob du eine E-Mail von EURO PERFUME erhalten hast.");
     } finally {
       setSubmitting(false);
     }
