@@ -5,8 +5,8 @@ import { matchStyleVariants, styles } from "../src/shared/lib/jewelry-preview";
 const blank={q:"",category:"",size:"",material:"",color:"",max:""};
 test("each listed SKU has a local supplier image and no SKU is published twice in the preview",()=>{
   const variants=styles.flatMap(s=>s.variants);
-  assert.equal(variants.length,34);
-  assert.equal(new Set(variants.map(v=>v.sku)).size,34);
+  assert.equal(variants.length,37);
+  assert.equal(new Set(variants.map(v=>v.sku)).size,37);
   for(const v of variants) for(const image of v.photos) assert(existsSync("public"+image),image);
 });
 test("combined filters match individual SKUs, not disjoint traits in the same style",()=>{
@@ -17,10 +17,10 @@ test("combined filters match individual SKUs, not disjoint traits in the same st
   assert.equal(matchStyleVariants(style,"ru",{...blank,q:"66838-241204"})[0].retailBaseCents,1030);
 });
 
-test("public data includes 34 sale-unit variants and only consumer prices",async()=>{
+test("public data includes 37 sale-unit variants and only consumer prices",async()=>{
   const {publicJewelryStyles}=await import("../src/shared/lib/jewelry-preview");
-  assert.equal(publicJewelryStyles.length,13);
-  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,34);
+  assert.equal(publicJewelryStyles.length,15);
+  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,37);
   for (const s of publicJewelryStyles) for (const v of s.variants) {
     assert.ok(Object.keys(v).every(k=>["color","option","photos","sku","gtin","ringSize","retailBaseCents"].includes(k)));
     assert.ok(Number.isInteger(v.retailBaseCents)&&v.retailBaseCents>0);
@@ -85,9 +85,9 @@ test("departments partition the full lookbook, keep filters scoped and round-tri
   const cards=(f:typeof all)=>publicJewelryStyles.filter(s=>matchStyleVariants(s,"de",f).length).map(s=>s.id);
   const jewelry=readJewelryFilters({section:"jewelry"},publicJewelryStyles,"de");
   const accessories=readJewelryFilters({section:"accessories"},publicJewelryStyles,"de");
-  assert.deepEqual(cards(all),["75769","66838","80909","16392","49996","77554","66633","63232","72837","73923","73924","62850","73862"]);
-  assert.deepEqual(cards(jewelry),["75769","80909","66633","63232","72837","73923","73924","62850","73862"]);
-  assert.deepEqual(cards(accessories),["66838","16392","49996","77554"]);
+  assert.deepEqual(cards(all),["75769","66838","80909","16392","49996","77554","66633","63232","72837","73923","73924","62850","73862","68417","59550"]);
+  assert.deepEqual(cards(jewelry),["75769","80909","66633","63232","72837","73923","73924","62850","73862","68417"]);
+  assert.deepEqual(cards(accessories),["66838","16392","49996","77554","59550"]);
   const selected=readJewelryFilters({section:"accessories",category:"sunglasses",color:["Violett","Goldfarben"]},publicJewelryStyles,"de");
   assert.deepEqual(jewelryFilterQuery(selected),{section:"accessories",category:"sunglasses",color:["Violett"]});
   assert.deepEqual(cards(readJewelryFilters(jewelryFilterQuery(selected),publicJewelryStyles,"de")),["66838"]);
@@ -118,4 +118,20 @@ test("all known grey studio packshots share the white-background treatment, not 
   assert.equal(jewelryPhotoTone("/assets/jewelry-preview/bag-black-worn.jpg"),"");
   assert.equal(jewelryPhotoTone("/assets/jewelry-preview/pouch-white.jpg"),"");
   assert.equal(Math.min(255,Math.round(239*1.068)),255);
+});
+
+
+test("new categories retain their exact vendor variants and consumer prices",async()=>{
+  const {publicJewelryStyles,accessoryPrice}=await import("../src/shared/lib/jewelry-preview");
+  const clip=publicJewelryStyles.find(s=>s.id==="59550")!;
+  const anklet=publicJewelryStyles.find(s=>s.id==="68417")!;
+  assert.equal(clip.category,"hairAccessories");
+  assert.equal(anklet.category,"anklets");
+  assert.deepEqual(clip.variants.map(v=>[v.gtin,v.retailBaseCents,v.photos[0]?.split("/").pop()]),[
+    ["8721199029444",438,"clip-khaki.jpg"],
+    ["8721199029451",438,"clip-coffee.jpg"],
+  ]);
+  assert.deepEqual(anklet.variants.map(v=>[v.gtin,v.retailBaseCents]),[["8720994073775",1238]]);
+  assert.match(accessoryPrice(438,"de",Date.parse("2026-12-31T23:00:00Z")),/5,21/);
+  assert.match(accessoryPrice(1238,"de",Date.parse("2026-12-31T23:00:00Z")),/14,73/);
 });
