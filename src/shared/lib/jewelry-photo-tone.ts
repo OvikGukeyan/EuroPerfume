@@ -12,5 +12,6 @@ export function jewelryCardScale(src:string):number {
   if (/\/(bag-brown|bag-black|bag-wine|bag-cream)\.jpg$/.test(src)) return 1.24;
   if (/\/yw-y(?:79750|80211|63382|70385|79396|79753|80217|80220|51695|80002)-/.test(src)) return 1.6;
   if (/\/yw-y(?:71168|75695|75826)-/.test(src)) return 1.28;
+  if (/\/yw-y62343-/.test(src)) return 2.1;
   return 1;
 }

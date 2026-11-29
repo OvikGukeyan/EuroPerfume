@@ -5,8 +5,8 @@ import { matchStyleVariants, styles } from "../src/shared/lib/jewelry-preview";
 const blank={q:"",category:"",size:"",material:"",color:"",max:""};
 test("each listed SKU has a local supplier image and no SKU is published twice in the preview",()=>{
   const variants=styles.flatMap(s=>s.variants);
-  assert.equal(variants.length,72);
-  assert.equal(new Set(variants.map(v=>v.sku)).size,72);
+  assert.equal(variants.length,83);
+  assert.equal(new Set(variants.map(v=>v.sku)).size,83);
   for(const v of variants) for(const image of v.photos) assert(existsSync("public"+image),image);
 });
 test("combined filters match individual SKUs, not disjoint traits in the same style",()=>{
@@ -19,8 +19,8 @@ test("combined filters match individual SKUs, not disjoint traits in the same st
 
 test("public data includes only jewelry and cosmetic bags with consumer prices",async()=>{
   const {publicJewelryStyles}=await import("../src/shared/lib/jewelry-preview");
-  assert.equal(publicJewelryStyles.length,26);
-  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,51);
+  assert.equal(publicJewelryStyles.length,29);
+  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,62);
   for (const s of publicJewelryStyles) for (const v of s.variants) {
     assert.ok(Object.keys(v).every(k=>["color","option","photos","sku","gtin","ringSize","retailBaseCents"].includes(k)));
     assert.ok(Number.isInteger(v.retailBaseCents)&&v.retailBaseCents>0);
@@ -176,4 +176,14 @@ test("new models include reviewed exact options without changing public scope",a
   assert.deepEqual(earrings.variants.map(v=>v.retailBaseCents),[1125,1125,1125]);
   assert.equal(earrings.variants.find(v=>v.gtin==="8721199276596")?.photos.length,2);
   assert.ok(!verifiedYehwangBatch1.some(x=>x.id==="72292"));
+});
+
+test("new charm category uses one-piece pricing and exact size for each selected variant",async()=>{
+  const { verifiedYehwangBatch2 }=await import("../src/shared/lib/jewelry-yehwang-next");
+  const {jewelryProductFacts}=await import("../src/shared/lib/jewelry-product-facts");
+  const charm=verifiedYehwangBatch2.find(s=>s.id==="62343")!;
+  assert.equal(charm.category,"charms");
+  assert.deepEqual(charm.variants.map(v=>v.retailBaseCents),[488,438,688]);
+  assert.equal(jewelryProductFacts(charm.id,"de","0255155-302").find(x=>x[0]==="Maße")?.[1],"1,85 × 1,65 × 2 cm");
+  assert(!jewelryProductFacts(charm.id,"de","other").some(x=>x[0]==="Maße"));
 });

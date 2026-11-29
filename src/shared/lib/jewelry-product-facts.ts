@@ -2,7 +2,7 @@ import type { Locale } from "./jewelry-preview";
 
 type Copy = Record<Locale,string>;
 type Fact = readonly [Copy, Copy];
-type RecordFacts = { weight: number; unit?: "piece" | "pair"; season?: Copy; simple?: true; facts: Fact[]; highlights: Copy[] };
+type RecordFacts = { weight?: number; unit?: "piece" | "pair"; season?: Copy; simple?: true; facts: Fact[]; highlights: Copy[] };
 const c = (ru:string,de:string):Copy=>({ru,de});
 const f = (label:Copy,ru:string,de:string):Fact=>[label,c(ru,de)];
 const pattern=c("Мотив","Motiv");
@@ -45,10 +45,19 @@ const facts:Record<string,RecordFacts> = {
   "75695":{"weight": 163, "facts": [[{"ru": "Комплектация", "de": "Lieferumfang"}, {"ru": "1 шт.", "de": "1 Stück"}], [{"ru": "Застёжка", "de": "Verschluss"}, {"ru": "Молния", "de": "Reißverschluss"}]], "highlights": [{"ru": "Фактурная косметичка на молнии в двух цветах.", "de": "Kosmetiktasche mit strukturierter Oberfläche und Reißverschluss in zwei Farben."}]},
   "80002":{weight:16,unit:"piece",facts:[f(accent,"Прямоугольные вставки из акрила и страз","Rechteckige Einsätze aus Acryl und Strass")],highlights:[c("Три цвета вставок на выбор.","Drei Farben für die Einsätze zur Auswahl.")]},
   "75826":{weight:163,unit:"piece",facts:[f(pattern,"Полоски","Streifen"),f(closure,"Молния","Reißverschluss")],highlights:[c("Полосатая косметичка на молнии.","Gestreifte Kosmetiktasche mit Reißverschluss.")]},
+  "62343":{unit:"piece",season:all,simple:true,facts:[f(pattern,"Сердце","Herz"),f(closure,"Карабин","Karabiner"),f(accent,"Эмаль и стразы","Emaille und Strass")],highlights:[c("Один шарм выбранного цвета. Другие украшения на фото показаны для примера.","Ein Charm in der gewählten Farbe. Weitere Schmuckstücke auf dem Foto sind Dekoration.")]},
+  "78139":{weight:45.7,unit:"piece",season:winter,simple:true,facts:[f(form,"Колье без подвески","Kette ohne Anhänger"),f(accent,"Гранёные акриловые бусины","Facettierte Acrylperlen")],highlights:[c("Гранёные бусины с переходами цвета.","Facettierte Perlen mit Farbverläufen.")]},
+  "79748":{weight:11.3,unit:"piece",season:all,simple:true,facts:[f(pattern,"Геометрический","Geometrisch"),f(accent,"Циркон","Zirkon")],highlights:[c("Подвеска из цирконов нескольких форм.","Anhänger mit Zirkonen in mehreren Formen.")]},
+};
+
+const charmSpecs:Record<string,{weight:number;dimensions:string}>={
+  "0255155-002":{weight:6.01,dimensions:"1,77 × 1,28 × 2"},
+  "0255155-302":{weight:4.65,dimensions:"1,85 × 1,65 × 2"},
+  "0255155-182":{weight:4.87,dimensions:"1,8 × 1,3 × 2"},
 };
 
 export const jewelryHighlights = (id:string,locale:Locale):string[] => facts[id]?.highlights.map(h=>h[locale])??[];
-export function jewelryProductFacts(id:string,locale:Locale):[string,string][] {
+export function jewelryProductFacts(id:string,locale:Locale,sku?:string):[string,string][] {
   const item=facts[id];
   if(!item)return [];
   const [pack,weight,season,series] = [c("Комплектация","Lieferumfang"),c("Вес по данным поставщика","Gewicht laut Lieferant"),c("Сезон","Saison"),c("Серия","Kollektion")];
@@ -56,6 +65,9 @@ export function jewelryProductFacts(id:string,locale:Locale):[string,string][] {
   if(item.season) allFacts.push([season,item.season]);
   if(item.simple) allFacts.push([series,c("Базовая серия","Simple Series")]);
   if(item.unit) allFacts.push([pack,item.unit==="pair"?c("1 пара","1 Paar"):c("1 шт.","1 Stück")]);
-  allFacts.push([weight,c(`${item.weight.toLocaleString("ru-RU")} г`,`${item.weight.toLocaleString("de-DE")} g`)]);
+  const exact=id==="62343" && sku ? charmSpecs[sku] : undefined;
+  if(exact) allFacts.push([dimensions,c(`${exact.dimensions} см`,`${exact.dimensions} cm`)]);
+  const grams=exact?.weight ?? item.weight;
+  if(grams!==undefined) allFacts.push([weight,c(`${grams.toLocaleString("ru-RU")} г`,`${grams.toLocaleString("de-DE")} g`)]);
   return allFacts.map(([label,value])=>[label[locale],value[locale]]);
 }
