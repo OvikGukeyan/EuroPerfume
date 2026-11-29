@@ -5,8 +5,8 @@ import { matchStyleVariants, publicJewelryStyles, styles } from "../src/shared/l
 const blank={q:"",category:"",size:"",material:"",color:"",max:""};
 test("each listed SKU has a local supplier image and no SKU is published twice in the preview",()=>{
   const variants=styles.flatMap(s=>s.variants);
-  assert.equal(variants.length,91);
-  assert.equal(new Set(variants.map(v=>v.sku)).size,91);
+  assert.equal(variants.length,105);
+  assert.equal(new Set(variants.map(v=>v.sku)).size,105);
   for(const v of variants) for(const image of v.photos) assert(existsSync("public"+image),image);
 });
 test("combined filters match individual SKUs, not disjoint traits in the same style",()=>{
@@ -19,8 +19,8 @@ test("combined filters match individual SKUs, not disjoint traits in the same st
 
 test("public data includes only jewelry and cosmetic bags with consumer prices",async()=>{
   const {publicJewelryStyles}=await import("../src/shared/lib/jewelry-preview");
-  assert.equal(publicJewelryStyles.length,34);
-  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,70);
+  assert.equal(publicJewelryStyles.length,41);
+  assert.equal(publicJewelryStyles.flatMap(s=>s.variants).length,84);
   for (const s of publicJewelryStyles) for (const v of s.variants) {
     assert.ok(Object.keys(v).every(k=>["color","option","photos","sku","gtin","ringSize","retailBaseCents"].includes(k)));
     assert.ok(Number.isInteger(v.retailBaseCents)&&v.retailBaseCents>0);
@@ -205,5 +205,26 @@ test("third supplier batch retains exact jewelry SKUs, prices and photo variants
     }
     const photos=style.variants.flatMap(v=>v.photos);
     assert.equal(new Set(photos).size,photos.length);
+  }
+});
+
+test("fourth supplier batch keeps ring adjustment, exact colors and offer prices", () => {
+  const expected = {
+    "79780": [[875,1],[875,2],[875,2]],
+    "80256": [[813,3]],
+    "72356": [[488,2],[488,1]],
+    "71049": [[875,2],[875,1]],
+    "80277": [[988,2]],
+    "80278": [[988,2]],
+    "76174": [[1063,1],[1063,1],[1063,1],[1063,2]],
+  };
+  for (const [id, rows] of Object.entries(expected)) {
+    const style = publicJewelryStyles.find(s => s.id === id)!;
+    assert.deepEqual(style.variants.map(v=>[v.retailBaseCents,v.photos.length]), rows);
+    for (const v of style.variants) {
+      assert.match(v.gtin!, /^\d{13}$/);
+      assert.ok(v.photos.every(path=>path.includes("yw-y"+id+"-")));
+      assert.equal(v.ringSize,undefined);
+    }
   }
 });
