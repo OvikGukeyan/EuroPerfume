@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { Link } from "@/src/i18n/navigation";
 import { type PublicJewelryStyle, type Locale } from "@/src/shared/lib/jewelry-preview";
 
-export function JewelryDetail({style,locale,initialSku,related}:{style:PublicJewelryStyle;locale:Locale;initialSku?:string;related:PublicJewelryStyle[]}) {
+export function JewelryDetail({style,locale,initialSku,related,catalogQuery}:{style:PublicJewelryStyle;locale:Locale;initialSku?:string;related:PublicJewelryStyle[];catalogQuery:Record<string,string|string[]>}) {
   const [sku,setSku]=useState(initialSku);
   const [photo,setPhoto]=useState(0);
   const touchX=useRef<number|null>(null);
@@ -18,7 +18,7 @@ export function JewelryDetail({style,locale,initialSku,related}:{style:PublicJew
     back:"Schmuck & Accessoires",recommend:"Das könnte dir auch gefallen",description:"Beschreibung",details:"Produktdetails",prev:"Vorheriges Bild",next:"Nächstes Bild",color:"Farbe",lens:"Glasfarbe",material:"Material",size:"Maße",sku:"Artikelnummer",photo:"Bild",cm:"cm",
   };
   return <main className="mx-auto max-w-[1200px] px-4 pb-16 pt-7 text-neutral-900 sm:px-8">
-    <Link href="/jewelry" className="inline-flex min-h-10 items-center text-sm text-neutral-600 underline underline-offset-4">‹ {t.back}</Link>
+    <Link href={{pathname:"/jewelry",query:catalogQuery}} className="inline-flex min-h-10 items-center text-sm text-neutral-600 underline underline-offset-4">‹ {t.back}</Link>
     <div className="mt-4 grid gap-8 lg:grid-cols-2 lg:gap-16">
       <div>
         <div className="relative aspect-square touch-pan-y overflow-hidden rounded-sm border border-[#e5e5e5] bg-white lg:max-h-[540px]"
@@ -69,7 +69,7 @@ export function JewelryDetail({style,locale,initialSku,related}:{style:PublicJew
     </div>
     {related.length>0 && <section aria-labelledby="jewelry-recommend" className="mt-10 border-t border-[#e1e1e1] pt-5">
       <h2 id="jewelry-recommend" className="mb-4 text-base font-semibold sm:text-lg">{t.recommend}</h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{related.map(item=><Link href={`/jewelry/${item.id}`} key={item.id} className="group rounded-sm border border-[#e5e5e5] bg-white">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{related.map(item=><Link href={{pathname:`/jewelry/${item.id}`,query:catalogQuery}} key={item.id} className="group rounded-sm border border-[#e5e5e5] bg-white">
         <div className="relative aspect-square overflow-hidden border-b border-[#e5e5e5] bg-white"><Image fill src={item.variants[0].photos[0]} alt={item.title[locale]} sizes="(max-width: 640px) 45vw, 250px" className={`object-contain${jewelryPhotoTone(item.variants[0].photos[0])}`}/></div>
         <p className="p-2.5 text-xs group-hover:underline sm:text-sm">{item.title[locale]}</p>
       </Link>)}</div>

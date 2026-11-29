@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { jewelrySwatches } from "@/src/shared/lib/jewelry-colors";
 import { jewelryPhotoTone } from "@/src/shared/lib/jewelry-photo-tone";
@@ -9,18 +9,27 @@ import { jewelryCategories } from "@/src/shared/lib/jewelry-catalog-draft";
 import type { Locale, PublicJewelryStyle } from "@/src/shared/lib/jewelry-preview";
 import { jewelryFilterOptions, jewelryFacetKeys, matchStyleVariants, visibleJewelryFacets, type JewelryFacetKey } from "@/src/shared/lib/jewelry-lookbook-filter";
 
+import { emptyJewelryFilters, jewelryFilterQuery, jewelryQueryKeys, type JewelryFilterState } from "@/src/shared/lib/jewelry-filter-url";
+
 const labels = {
   ru:{headline:"Бижутерия и аксессуары",home:"Главная",crumb:"Бижутерия",models:"моделей",preview:"Коллекция для просмотра · заказы пока не принимаются",all:"Все категории",tool:"Фильтры",lens:"Цвет линз",frame:"Материал оправы",diameter:"Размер серёг",applyCount:(n:number)=>`Показать (${n})`,noFacets:"У найденных моделей нет различающихся параметров.",material:"Материал",color:"Цвет",size:"Размер",price:"Цена",max:"Цена до, €",search:"Поиск по названию или артикулу",any:"Любой",reset:"Сбросить",apply:"Применить",close:"Закрыть",list:"Список",grid:"Плитки",from:"от",none:"По этим фильтрам ничего не найдено.",sort:"Сортировка",default:"По умолчанию",asc:"Сначала дешевле",desc:"Сначала дороже"},
   de:{headline:"Schmuck & Accessoires",home:"Startseite",crumb:"Schmuck",models:"Modelle",preview:"Kollektion zur Ansicht · derzeit nicht bestellbar",all:"Alle Kategorien",tool:"Filter",lens:"Glasfarbe",frame:"Gestellmaterial",diameter:"Ohrringgröße",applyCount:(n:number)=>`Anzeigen (${n})`,noFacets:"Die gefundenen Modelle haben keine unterschiedlichen Merkmale.",material:"Material",color:"Farbe",size:"Größe",price:"Preis",max:"Preis bis, €",search:"Name oder Artikelnummer suchen",any:"Alle",reset:"Zurücksetzen",apply:"Anwenden",close:"Schließen",list:"Liste",grid:"Kacheln",from:"ab",none:"Keine Artikel für diese Filter gefunden.",sort:"Sortierung",default:"Standard",asc:"Preis aufsteigend",desc:"Preis absteigend"},
 };
 const cleared={color:[] as string[],size:[] as string[],material:[] as string[]};
-const initial={q:"",category:"",max:"",...cleared};
 const control="w-full rounded border border-[#dededc] bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353b38]";
-export function JewelryCatalog({locale,styles}:{locale:Locale;styles:PublicJewelryStyle[]}) {
+export function JewelryCatalog({locale,styles,initial}:{locale:Locale;styles:PublicJewelryStyle[];initial:JewelryFilterState}) {
   const t=labels[locale];
   const [f,set]=useState(initial);
   const [draft,setDraft]=useState(initial);
   const [list,setList]=useState(false);
+  useEffect(()=>{
+    const url=new URL(window.location.href);
+    for(const k of jewelryQueryKeys)url.searchParams.delete(k);
+    for(const [key,value] of Object.entries(jewelryFilterQuery(f))){
+      for(const v of Array.isArray(value)?value:[value])url.searchParams.append(key,v);
+    }
+    if(url.href!==window.location.href) window.history.replaceState(null,"",url);
+  },[f]);
   const drawer=useRef<HTMLDialogElement>(null);
   const covers = new Map<PublicJewelryStyle["category"], string>();
   styles.forEach(style=>{
@@ -57,7 +66,7 @@ export function JewelryCatalog({locale,styles}:{locale:Locale;styles:PublicJewel
       <input type="search" aria-label={t.search} placeholder={t.search} value={f.q} onChange={e=>set({...f,q:e.target.value})} className={control}/>
     </div>
     <div className="my-3 flex items-center justify-between gap-2 border-y border-neutral-200 py-2 text-sm">
-      <button type="button" onClick={()=>set({...initial,q:f.q})} aria-pressed={!f.category} className="min-h-10 px-2 text-left aria-pressed:font-semibold">{t.all}</button>
+      <button type="button" onClick={()=>set({...emptyJewelryFilters,q:f.q})} aria-pressed={!f.category} className="min-h-10 px-2 text-left aria-pressed:font-semibold">{t.all}</button>
       <div className="flex items-center gap-1">
         <button type="button" onClick={()=>{setDraft(f);drawer.current?.showModal()}} className="min-h-10 rounded border border-[#dededc] px-3" aria-haspopup="dialog">{t.tool}{active.length>0 && ` (${active.length})`}</button>
         <button type="button" aria-label={list?t.grid:t.list} title={list?t.grid:t.list} onClick={()=>setList(v=>!v)} className="min-h-10 min-w-10 rounded border border-[#dededc] text-lg">{list?"⊞":"☰"}</button>
@@ -81,7 +90,7 @@ export function JewelryCatalog({locale,styles}:{locale:Locale;styles:PublicJewel
           {!shown.length && <p className="text-sm text-neutral-600">{draftCount?t.noFacets:t.none}</p>}
         </div>
         <footer className="flex gap-2 border-t border-[#e5e5e5] p-4">
-          <button type="button" onClick={()=>setDraft({...initial,q:f.q,category:f.category})} className="min-h-11 flex-1 rounded-full border border-[#252525] px-3 text-sm">{t.reset}</button>
+          <button type="button" onClick={()=>setDraft({...emptyJewelryFilters,q:f.q,category:f.category})} className="min-h-11 flex-1 rounded-full border border-[#252525] px-3 text-sm">{t.reset}</button>
           <button type="submit" value="apply" className="min-h-11 flex-1 rounded-full bg-[#252525] px-3 text-sm text-white">{t.applyCount(draftCount)}</button>
         </footer>
       </form>
@@ -93,7 +102,7 @@ export function JewelryCatalog({locale,styles}:{locale:Locale;styles:PublicJewel
     {active.length>0 && <div className="mb-3 flex flex-wrap gap-2">{active.map(({key,value})=><button type="button" key={`${key}:${value}`} title={t.reset} onClick={()=>set(prev=>({...prev,[key]:prev[key].filter(v=>v!==value)}))} className="min-h-9 rounded-full border border-neutral-200 bg-neutral-50 px-3 text-xs">{value}{key==="size"?(locale==="ru"?" см":" cm"):""} <span aria-hidden="true">×</span></button>)}</div>}
     {!matches.length && <p className="py-12 text-center">{t.none}</p>}
     <div className={list?"grid gap-2":"grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-[18px] xl:grid-cols-4"}>
-      {matches.map(({s,hero})=><Link href={`/jewelry/${s.id}?sku=${encodeURIComponent(hero.sku)}`} key={s.id} className={`group rounded-sm border border-[#e5e5e5] bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353b38]${list?" grid grid-cols-[100px_1fr] items-center sm:grid-cols-[140px_1fr]":""}`}>
+      {matches.map(({s,hero})=><Link href={{pathname:`/jewelry/${s.id}`,query:{...jewelryFilterQuery(f),sku:hero.sku}}} key={s.id} className={`group rounded-sm border border-[#e5e5e5] bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#353b38]${list?" grid grid-cols-[100px_1fr] items-center sm:grid-cols-[140px_1fr]":""}`}>
         <div className={`relative aspect-square overflow-hidden border-[#e5e5e5] bg-white ${list?"border-r":"border-b"}`}>
           <Image fill src={hero.photos[0]} alt={`${s.title[locale]} · ${hero.option[locale]}`} sizes="(max-width: 767px) 48vw,(max-width: 1200px) 32vw,300px" className={`object-contain transition-transform duration-300 motion-safe:group-hover:scale-105${jewelryPhotoTone(hero.photos[0])}`}/>
         </div>
