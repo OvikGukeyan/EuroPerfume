@@ -1,9 +1,11 @@
 import type { Locale, PublicJewelryStyle } from "./jewelry-preview";
 
+import { departmentOfJewelry } from "./jewelry-departments";
+
 export const jewelryFacetKeys=["color","material","size"] as const;
 export type JewelryFacetKey=typeof jewelryFacetKeys[number];
 type Values=string | readonly string[];
-type Filters={q:string;category:string;material:Values;color:Values;size:Values;max:string};
+type Filters={q:string;category:string;section?:string;material:Values;color:Values;size:Values;max:string};
 export const facetSelection=(value:Values):readonly string[]=>typeof value==="string"?(value?[value]:[]):value;
 const includesAny=(selected:Values,values:string[])=>!facetSelection(selected).length || facetSelection(selected).some(value=>values.includes(value));
 const materials=(style:PublicJewelryStyle,locale:Locale)=>style.material[locale].split(",").map(x=>x.trim()).filter(Boolean);
@@ -12,7 +14,8 @@ export function matchStyleVariants<T extends PublicJewelryStyle["variants"][numb
   const normal=(s:string)=>s.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
   const terms=normal(filters.q).trim().split(/\s+/).filter(Boolean);
   const parsedMax = Number(filters.max.replace(",","."));
-  if (filters.category && style.category!==filters.category ||
+  if (filters.section && departmentOfJewelry(style.category)!==filters.section ||
+      filters.category && style.category!==filters.category ||
       !includesAny(filters.material,materials(style,locale)) ||
       !includesAny(filters.size,style.dimensions?[style.dimensions]:[])) return [];
   return style.variants.filter(x=>

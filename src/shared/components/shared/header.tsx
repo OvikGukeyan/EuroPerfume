@@ -25,7 +25,9 @@ import { Link, useRouter } from "@/src/i18n/navigation";
 import { useFiltersStore } from "../../store/filters";
 import { SHOP_SETTINGS } from "@/src/config/shop";
 import { ProductDTO } from "../../services/dto/product.dto";
+import type { Category as AccessoryCategory } from "@/src/shared/lib/jewelry-preview";
 interface Props {
+  accessoryCategories?: readonly AccessoryCategory[];
   hasSearch?: boolean;
   hasCart?: boolean;
   className?: string;
@@ -35,6 +37,7 @@ export const Header: React.FC<Props> = ({
   className,
   hasSearch = true,
   hasCart = true,
+  accessoryCategories,
 }) => {
   const t = useTranslations("Header");
   const isGerman = useLocale() === "de";
@@ -86,14 +89,14 @@ export const Header: React.FC<Props> = ({
       </div>
       <header className={cn("", className)}>
         <Separator />
-        <div className="storefront-header-row flex items-center justify-between py-3 md:py-4 px-3 md:px-5">
-          <div className="md:hidden flex items-center">
-            <MenuDrawer />
+        <div className="storefront-header-row flex items-center justify-between py-3 lg:py-4 px-3 lg:px-5">
+          <div className="lg:hidden flex items-center">
+            <MenuDrawer accessoryCategories={accessoryCategories} />
             <ProfileButton onClickSignIn={() => setOpenAuthModal(true)} />
           </div>
           <div
             className={cn(
-              "storefront-header-logo relative flex justify-center items-center w-36 md:w-44 h-10 ",
+              "storefront-header-logo relative flex justify-center items-center w-36 lg:w-44 h-10 ",
               hasSearch && "mx-auto"
             )}
           >
@@ -110,9 +113,9 @@ export const Header: React.FC<Props> = ({
             </Link>
           </div>
 
-          <StorefrontNavigation />
+          <StorefrontNavigation accessoryCategories={accessoryCategories} />
           {hasSearch && (
-            <div className="storefront-header-search mx-10 flex-1 hidden md:flex">
+            <div className="storefront-header-search mx-10 flex-1 hidden lg:flex">
               <SearchInput
                 onProductClick={(product: ProductDTO) => router.push(`/product/${product.id}`)}
               />
@@ -126,7 +129,7 @@ export const Header: React.FC<Props> = ({
               onClose={() => setOpenAuthModal(false)}
             />
             <ProfileButton
-              className="storefront-header-profile hidden md:block"
+              className="storefront-header-profile hidden lg:block"
               onClickSignIn={() => setOpenAuthModal(true)}
             />
 

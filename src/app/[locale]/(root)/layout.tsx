@@ -1,6 +1,7 @@
 import { Footer, Header } from "@/src/shared/components";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { publicJewelryStyles } from "@/src/shared/lib/jewelry-preview";
 import { BackToTop } from "@/src/shared/components/shared/back-to-top";
 
 export const metadata: Metadata = {
@@ -16,7 +17,7 @@ export default function HomeLayout({
   return (
     <div className="flex flex-col min-h-screen">
       <Suspense fallback={<div>Loading...</div>}>
-        <Header className="sticky top-0 z-50 bg-white" />
+        <Header accessoryCategories={[...new Set(publicJewelryStyles.map(s=>s.category))]} className="sticky top-0 z-50 bg-white" />
       </Suspense>
 
       <div className="flex-grow">

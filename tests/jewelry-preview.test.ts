@@ -76,3 +76,20 @@ test("catalog URL round-trip preserves category, query and multiple filters with
   const style=publicJewelryStyles.find(s=>s.id==="66838")!;
   assert.equal(matchStyleVariants(style,"ru",parsed)[0].sku,"66838-241204");
 });
+
+test("departments partition the full lookbook, keep filters scoped and round-trip on back links", async()=>{
+  const {publicJewelryStyles}=await import("../src/shared/lib/jewelry-preview");
+  const {readJewelryFilters,jewelryFilterQuery}=await import("../src/shared/lib/jewelry-filter-url");
+  const all=readJewelryFilters({},publicJewelryStyles,"de");
+  const cards=(f:typeof all)=>publicJewelryStyles.filter(s=>matchStyleVariants(s,"de",f).length).map(s=>s.id);
+  const jewelry=readJewelryFilters({section:"jewelry"},publicJewelryStyles,"de");
+  const accessories=readJewelryFilters({section:"accessories"},publicJewelryStyles,"de");
+  assert.deepEqual(cards(all),["75769","66838","80909","16392","49996","77554"]);
+  assert.deepEqual(cards(jewelry),["75769","80909"]);
+  assert.deepEqual(cards(accessories),["66838","16392","49996","77554"]);
+  const selected=readJewelryFilters({section:"accessories",category:"sunglasses",color:["Violett","Goldfarben"]},publicJewelryStyles,"de");
+  assert.deepEqual(jewelryFilterQuery(selected),{section:"accessories",category:"sunglasses",color:["Violett"]});
+  assert.deepEqual(cards(readJewelryFilters(jewelryFilterQuery(selected),publicJewelryStyles,"de")),["66838"]);
+  assert.deepEqual(cards(readJewelryFilters({section:"jewelry",category:"sunglasses"},publicJewelryStyles,"de")),cards(jewelry));
+  assert.equal(readJewelryFilters({section:"foreign"},publicJewelryStyles,"ru").section,"");
+});

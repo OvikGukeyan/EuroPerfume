@@ -8,8 +8,11 @@ import { useLocale } from "next-intl";
 import { useCategories } from "../../hooks";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../ui/hover-card";
 
-interface Props { className?: string; items: (Category & { productGroups: ProductGroup[] })[]; }
-export const Categories: FC<Props> = ({ items, className }) => {
+import { JewelryDepartmentMenu } from "./jewelry-department-menu";
+import { jewelryDepartmentKeys } from "@/src/shared/lib/jewelry-departments";
+import type { Category as AccessoryCategory } from "@/src/shared/lib/jewelry-preview";
+interface Props { accessoryCategories?: readonly AccessoryCategory[]; className?: string; items: (Category & { productGroups: ProductGroup[] })[]; }
+export const Categories: FC<Props> = ({ items, className, accessoryCategories }) => {
   const ru = useLocale() === "ru";
   const perfume = items.find(item => item.id === 1);
   const [open, setOpen] = useState(false);
@@ -24,7 +27,7 @@ export const Categories: FC<Props> = ({ items, className }) => {
         </div>
       </HoverCardContent>
     </HoverCard>
-    <Link href="/jewelry" className={itemClass}>{ru ? "Бижутерия" : "Schmuck"}</Link>
+    {accessoryCategories && jewelryDepartmentKeys.map(department=><JewelryDepartmentMenu key={department} department={department} locale={ru?"ru":"de"} available={accessoryCategories} mode="desktop" className={itemClass}/>)}
     <Link href="/items?category=1&gender=FEMALE" className={itemClass}>{ru ? "Женские" : "Damen"}</Link>
     <Link href="/items?category=1&gender=MALE" className={itemClass}>{ru ? "Мужские" : "Herren"}</Link>
     <Link href="/items?category=1&gender=UNISEX" className={itemClass}>{ru ? "Унисекс" : "Unisex Düfte"}</Link>
@@ -32,7 +35,7 @@ export const Categories: FC<Props> = ({ items, className }) => {
     <Link href="/sale" aria-label={ru ? "SALE — Скидки" : "SALE — Reduzierte Artikel"} className="inline-flex items-center rounded-sm bg-[#923a40] px-3 py-1 text-sm font-semibold tracking-[.12em] text-white hover:bg-[#70282e]">SALE</Link>
   </nav>;
 };
-export function StorefrontNavigation() {
+export function StorefrontNavigation({accessoryCategories}:{accessoryCategories?:readonly AccessoryCategory[]}) {
   const { categories } = useCategories();
-  return <div className="storefront-header-navigation hidden md:block"><Categories items={categories} /></div>;
+  return <div className="storefront-header-navigation hidden lg:block"><Categories items={categories} accessoryCategories={accessoryCategories} /></div>;
 }
