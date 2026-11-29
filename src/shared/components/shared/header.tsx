@@ -89,14 +89,14 @@ export const Header: React.FC<Props> = ({
       </div>
       <header className={cn("", className)}>
         <Separator />
-        <div className="storefront-header-row flex items-center justify-between py-3 lg:py-4 px-3 lg:px-5">
-          <div className="lg:hidden flex items-center">
+        <div className="storefront-header-row flex items-center justify-between py-3 min-[1200px]:py-4 px-3 min-[1200px]:px-5">
+          <div className="min-[1200px]:hidden flex items-center">
             <MenuDrawer accessoryCategories={accessoryCategories} />
             <ProfileButton onClickSignIn={() => setOpenAuthModal(true)} />
           </div>
           <div
             className={cn(
-              "storefront-header-logo relative flex justify-center items-center w-36 lg:w-44 h-10 ",
+              "storefront-header-logo relative flex justify-center items-center w-36 min-[1200px]:w-44 h-10 ",
               hasSearch && "mx-auto"
             )}
           >
@@ -115,7 +115,7 @@ export const Header: React.FC<Props> = ({
 
           <StorefrontNavigation accessoryCategories={accessoryCategories} />
           {hasSearch && (
-            <div className="storefront-header-search mx-10 flex-1 hidden lg:flex">
+            <div className="storefront-header-search mx-10 flex-1 hidden min-[1200px]:flex">
               <SearchInput
                 onProductClick={(product: ProductDTO) => router.push(`/product/${product.id}`)}
               />
@@ -129,7 +129,7 @@ export const Header: React.FC<Props> = ({
               onClose={() => setOpenAuthModal(false)}
             />
             <ProfileButton
-              className="storefront-header-profile hidden lg:block"
+              className="storefront-header-profile hidden min-[1200px]:block"
               onClickSignIn={() => setOpenAuthModal(true)}
             />
 
