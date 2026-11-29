@@ -3,7 +3,7 @@ import { jewelryCategories } from "./jewelry-catalog-draft";
 export type Locale = "ru" | "de";
 type Copy = Record<Locale,string>;
 export type Category = keyof typeof jewelryCategories;
-type Variant = { sku:string; option:Copy; color:Copy; photos:string[]; exampleGrossCents:number };
+type Variant = { sku:string; option:Copy; color:Copy; photos:string[]; ringSize?:string; exampleGrossCents:number };
 export type Style = {
   id:string; category:Category; brand:string; title:Copy; description:Copy;
   material:Copy; dimensions?: string; variants:Variant[];
@@ -52,7 +52,7 @@ export type PublicJewelryStyle = Omit<Style,"variants"> & {variants:Omit<Variant
 // Never send sample prices or supplier procurement data to the public lookbook.
 export const publicJewelryStyles:PublicJewelryStyle[] = styles.map(style=>({
   ...style,
-  variants:style.variants.map(v=>({sku:v.sku,option:v.option,color:v.color,photos:v.photos})),
+  variants:style.variants.map(v=>({sku:v.sku,option:v.option,color:v.color,photos:v.photos,...(v.ringSize?{ringSize:v.ringSize}:{})})),
 }));
 export function accessoryPrice(cents:number, locale:Locale) {
   return Intl.NumberFormat(locale === "ru" ? "ru-RU" : "de-DE",{style:"currency",currency:"EUR"}).format(cents / 100);

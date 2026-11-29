@@ -12,10 +12,11 @@ export function JewelryDetail({style,locale,initialSku,related,catalogQuery}:{st
   const touchX=useRef<number|null>(null);
   const variant=style.variants.find(v=>v.sku===sku) ?? style.variants[0];
   const stepPhoto=(delta:number)=>setPhoto(i=>(i+variant.photos.length+delta)%variant.photos.length);
+  const hasRingSizes=style.category==="rings" && style.variants.some(v=>v.ringSize);
   const t=locale==="ru"?{
-    back:"Бижутерия и аксессуары",recommend:"Смотрите также",description:"Описание",details:"Характеристики",prev:"Предыдущее фото",next:"Следующее фото",color:"Цвет",lens:"Цвет линз",material:"Материал",size:"Размер",sku:"Артикул",photo:"Фото",cm:"см",
+    back:"Бижутерия и аксессуары",recommend:"Смотрите также",description:"Описание",details:"Характеристики",prev:"Предыдущее фото",next:"Следующее фото",color:"Цвет",lens:"Цвет линз",ringSize:"Размер кольца",material:"Материал",size:"Размер",sku:"Артикул",photo:"Фото",cm:"см",
   }:{
-    back:"Schmuck & Accessoires",recommend:"Das könnte dir auch gefallen",description:"Beschreibung",details:"Produktdetails",prev:"Vorheriges Bild",next:"Nächstes Bild",color:"Farbe",lens:"Glasfarbe",material:"Material",size:"Maße",sku:"Artikelnummer",photo:"Bild",cm:"cm",
+    back:"Schmuck & Accessoires",recommend:"Das könnte dir auch gefallen",description:"Beschreibung",details:"Produktdetails",prev:"Vorheriges Bild",next:"Nächstes Bild",color:"Farbe",lens:"Glasfarbe",ringSize:"Ringgröße",material:"Material",size:"Maße",sku:"Artikelnummer",photo:"Bild",cm:"cm",
   };
   return <main className="mx-auto max-w-[1200px] px-4 pb-16 pt-7 text-neutral-900 sm:px-8">
     <Link href={{pathname:"/jewelry",query:catalogQuery}} className="inline-flex min-h-10 items-center text-sm text-neutral-600 underline underline-offset-4">‹ {t.back}</Link>
@@ -37,12 +38,12 @@ export function JewelryDetail({style,locale,initialSku,related,catalogQuery}:{st
         </button>)}</div>}
         <div className="mt-4 space-y-3 border-t border-neutral-200 pt-3">
           <fieldset>
-            <legend className="text-sm font-semibold">{style.category==="sunglasses"?t.lens:t.color}</legend>
+            <legend className="text-sm font-semibold">{hasRingSizes?t.ringSize:style.category==="sunglasses"?t.lens:t.color}</legend>
             {style.variants.length>1
-              ? <div className="mt-2 flex flex-wrap gap-2">{style.variants.map(v=><button type="button" key={v.sku} onClick={()=>{setPhoto(0);setSku(v.sku)}} aria-pressed={v.sku===variant.sku} aria-label={v.option[locale]} className="inline-flex min-h-10 items-center gap-1.5 rounded-sm border border-neutral-200 bg-white px-2.5 text-sm aria-pressed:border-neutral-800 aria-pressed:bg-neutral-50">
-                  <span aria-hidden="true" className="size-3 rounded-full border border-black/10" style={{background:jewelrySwatches[v.color.de]??"#eee"}}/>{v.option[locale]}
+              ? <div className="mt-2 flex flex-wrap gap-2">{style.variants.map(v=><button type="button" key={v.sku} onClick={()=>{setPhoto(0);setSku(v.sku)}} aria-pressed={v.sku===variant.sku} aria-label={hasRingSizes&&v.ringSize?`${t.ringSize} ${v.ringSize} · ${v.color[locale]}`:v.option[locale]} className="inline-flex min-h-10 items-center gap-1.5 rounded-sm border border-neutral-200 bg-white px-2.5 text-sm aria-pressed:border-neutral-800 aria-pressed:bg-neutral-50">
+                  <span aria-hidden="true" className="size-3 rounded-full border border-black/10" style={{background:jewelrySwatches[v.color.de]??"#eee"}}/>{hasRingSizes&&v.ringSize?v.ringSize:v.option[locale]}
                 </button>)}</div>
-              : <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm text-neutral-700"><span aria-hidden="true" className="size-3 rounded-full border border-black/10" style={{background:jewelrySwatches[variant.color.de]??"#eee"}}/>{variant.color[locale]}</p>}
+              : <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm text-neutral-700"><span aria-hidden="true" className="size-3 rounded-full border border-black/10" style={{background:jewelrySwatches[variant.color.de]??"#eee"}}/>{hasRingSizes&&variant.ringSize?variant.ringSize:variant.color[locale]}</p>}
           </fieldset>
           <p className="text-sm text-neutral-700"><span className="font-semibold text-neutral-900">{t.material}: </span><span aria-live="polite">{style.material[locale]}</span></p>
         </div>
@@ -62,7 +63,7 @@ export function JewelryDetail({style,locale,initialSku,related,catalogQuery}:{st
             {t.details}<span aria-hidden="true"><span className="group-open:hidden">+</span><span className="hidden group-open:inline">−</span></span>
           </summary>
           <dl className="divide-y divide-neutral-200 pb-2 text-sm">
-          {[[t.size,style.dimensions?`${style.dimensions} ${t.cm}`:""],[t.sku,variant.sku]].filter(([,value])=>value).map(([label,value])=><div key={label} className="grid grid-cols-2 gap-2 py-3"><dt className="text-neutral-600">{label}</dt><dd>{value}</dd></div>)}
+          {[[t.ringSize,hasRingSizes?variant.ringSize:""],[t.size,style.category!=="rings"&&style.dimensions?`${style.dimensions} ${t.cm}`:""],[t.sku,variant.sku]].filter(([,value])=>value).map(([label,value])=><div key={label} className="grid grid-cols-2 gap-2 py-3"><dt className="text-neutral-600">{label}</dt><dd>{value}</dd></div>)}
           </dl>
         </details>
       </div>

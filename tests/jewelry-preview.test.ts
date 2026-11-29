@@ -76,3 +76,18 @@ test("catalog URL round-trip preserves category, query and multiple filters with
   const style=publicJewelryStyles.find(s=>s.id==="66838")!;
   assert.equal(matchStyleVariants(style,"ru",parsed)[0].sku,"66838-241204");
 });
+
+test("ring size is a per-SKU choice, never a product dimension or a price",async()=>{
+  const {publicJewelryStyles}=await import("../src/shared/lib/jewelry-preview");
+  const {jewelryFilterOptions,visibleJewelryFacets}=await import("../src/shared/lib/jewelry-lookbook-filter");
+  const {readJewelryFilters,jewelryFilterQuery}=await import("../src/shared/lib/jewelry-filter-url");
+  const base=publicJewelryStyles[0];
+  const ring={...base,id:"test-ring",category:"rings" as const,dimensions:"0 × 0 × 2",variants:["16","17","18"].map(ringSize=>({...base.variants[0],sku:`TEST-STEM ${ringSize}`,ringSize}))};
+  const data=[ring,...publicJewelryStyles];
+  const f=readJewelryFilters({category:"rings",ringSize:["17","invalid"]},data,"de");
+  assert.deepEqual(jewelryFilterQuery(f),{category:"rings",ringSize:["17"]});
+  assert.deepEqual(jewelryFilterOptions(data,"de",{...blank,category:"rings"}).ringSize,["16","17","18"]);
+  assert.deepEqual(visibleJewelryFacets(data,"de",{...blank,category:"rings"}),["ringSize"]);
+  assert.deepEqual(matchStyleVariants(ring,"de",f).map(v=>v.sku),["TEST-STEM 17"]);
+  assert.equal(matchStyleVariants(ring,"de",{...blank,size:"0 × 0 × 2"}).length,0);
+});
