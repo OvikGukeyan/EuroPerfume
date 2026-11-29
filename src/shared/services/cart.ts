@@ -2,7 +2,7 @@ import { axiosInstance } from "./instance";
 import { CartDTO, CreateCartItemValues } from "./dto/cart.dto";
 
 export const getCart = async (): Promise<CartDTO> => {
-  return (await axiosInstance.get<CartDTO>('/cart')).data;
+  return (await axiosInstance.get<CartDTO>('/cart', { timeout: 15_000 })).data;
 };
 
 export const updateItemQuantity = async (itemId: number, quantity: number): Promise<CartDTO> => {
