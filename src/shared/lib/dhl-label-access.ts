@@ -5,6 +5,25 @@ export function isDhlLabelOwner(user: LabelUser | null, ownerId?: string) {
     user?.role === "ADMIN" && String(user.id) === ownerId);
 }
 
+export function canCreateDhlShipment(user: LabelUser | null) {
+  return user?.role === "ADMIN";
+}
+
+export function getDhlOrderControls(
+  user: LabelUser | null,
+  ownerId: string | undefined,
+  shipmentId: number | undefined,
+) {
+  const canCreate = canCreateDhlShipment(user);
+  return {
+    show: canCreate,
+    hasShipment: canCreate && shipmentId !== undefined,
+    labelUrl: shipmentId !== undefined && isDhlLabelOwner(user, ownerId)
+      ? dhlLabelHref(shipmentId)
+      : undefined,
+  };
+}
+
 export function dhlLabelHref(shipmentId: number) {
   return `/api/admin/dhl-labels/${shipmentId}`;
 }
