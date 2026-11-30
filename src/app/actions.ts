@@ -49,7 +49,7 @@ import {
 import { CartItemDTO } from "../shared/services/dto/cart.dto";
 import { getUserSession } from "../shared/server-lib/get-user-session";
 import { supabase } from "../lib/supabase";
-import { decodeDhlLabel, dhlLabelHref, isDhlLabelOwner } from "@/src/shared/lib/dhl-label-access";
+import { canCreateDhlShipment, decodeDhlLabel, dhlLabelHref, isDhlLabelOwner } from "@/src/shared/lib/dhl-label-access";
 import { MetaValues } from "../shared/store";
 import { DhlCredantials } from "../shared/components/shared/dhl-button";
 import { euCountriesAlpha3 } from "../shared/lib/calc-total-amount-with-delivery";
@@ -65,15 +65,31 @@ export async function dhlCreateOrder(
   weight: number,
   small: boolean,
 ) {
-  const owner = await getUserSession();
-  if (!isDhlLabelOwner(owner, process.env.DHL_LABEL_OWNER_USER_ID)) {
+  const admin = await getUserSession();
+  if (!canCreateDhlShipment(admin)) {
     return { ok: false, status: 403, error: "FORBIDDEN" };
   }
   const orderId = body.orderId;
 
-  if (!orderId) {
-    throw new Error("orderId is required");
+  if (!orderId || !Number.isSafeInteger(orderId) || orderId < 1) {
+    return { ok: false, status: 400, error: "INVALID_ORDER" };
   }
+  if (!Number.isFinite(weight) || weight <= 0) {
+    return { ok: false, status: 400, error: "INVALID_WEIGHT" };
+  }
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: {
+      id: true,
+      shipments: {
+        where: { carrier: "DHL", status: { not: "CANCELED" } },
+        take: 1,
+        select: { id: true },
+      },
+    },
+  });
+  if (!order) return { ok: false, status: 404, error: "INVALID_ORDER" };
+  if (order.shipments.length) return { ok: false, status: 409, error: "DHL_ALREADY_CREATED" };
 
   let productCode = small ? "V62KP" : "V01PAK";
 
@@ -216,7 +232,9 @@ export async function dhlCreateOrder(
     return {
       ok: true,
       status: res.status,
-      labelUrl: labelAvailable ? dhlLabelHref(shipment.id) : null,
+      labelUrl: labelAvailable && isDhlLabelOwner(admin, process.env.DHL_LABEL_OWNER_USER_ID)
+        ? dhlLabelHref(shipment.id)
+        : null,
     };
   } catch (error: any) {
     return {

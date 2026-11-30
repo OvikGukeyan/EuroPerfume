@@ -25,6 +25,7 @@ export type DhlCredantials = {
 interface Props extends DhlCredantials {
   className?: string;
   ru: boolean;
+  hasShipment: boolean;
   labelUrl?: string;
   trackingCode?: string;
 }
@@ -32,22 +33,30 @@ interface Props extends DhlCredantials {
 export const DhlButton: FC<Props> = ({
   className,
   ru,
+  hasShipment,
   labelUrl,
   trackingCode,
   ...props
 }) => {
   const [pending, start] = useTransition();
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof dhlCreateOrder>> | null>(null);
   const [weight, setWeight] = useState(0);
   const [small, setSmall] = useState(false);
 
   const fieldId = useId();
   const savedLabel = result?.labelUrl || labelUrl;
+  const error = result?.ok === false
+    ? result.error === "INVALID_WEIGHT"
+      ? (ru ? "Укажи вес больше нуля." : "Bitte ein Gewicht über null eingeben.")
+      : result.error === "DHL_ALREADY_CREATED"
+        ? (ru ? "Этикетка уже создана. Обнови страницу заказа." : "Die Sendung wurde bereits erstellt. Bitte die Bestellung neu laden.")
+        : (ru ? "Не удалось создать отправление. Проверь данные заказа." : "Die Sendung konnte nicht erstellt werden. Bitte die Bestelldaten prüfen.")
+    : null;
 
   return (
     <section className={cn("flex min-w-0 flex-col gap-3 rounded-lg border bg-white p-4", className)}>
       <h2 className="text-sm font-semibold">{ru ? "Отправление DHL" : "DHL-Sendung"}</h2>
-      {result?.ok || labelUrl ? (
+      {result?.ok || hasShipment ? (
         <>
           <p className="text-sm">{ru ? "Отправление создано" : "Sendung erstellt"}</p>
           {trackingCode && (
@@ -55,13 +64,15 @@ export const DhlButton: FC<Props> = ({
               {ru ? "Трек-номер" : "Sendungsnummer"}: <span className="font-medium">{trackingCode}</span>
             </p>
           )}
-          {savedLabel && (
+          {savedLabel ? (
             <Button asChild className="mt-auto h-10 w-full gap-2" variant="outline">
               <a href={savedLabel} target="_blank" rel="noopener noreferrer">
                 <File size={16} aria-hidden="true" />
                 {ru ? "Скачать этикетку" : "Versandetikett herunterladen"}
               </a>
             </Button>
+          ) : (
+            <p className="text-xs text-neutral-600">{ru ? "PDF этикетки доступен только владельцу магазина." : "Das Versandetikett ist nur für den Shopinhaber zugänglich."}</p>
           )}
         </>
       ) : (
@@ -81,7 +92,7 @@ export const DhlButton: FC<Props> = ({
               id={`${fieldId}-weight`}
               inputMode="decimal"
               className="h-10 w-full"
-              onChange={(e) => setWeight(Number(e.target.value))}
+              onChange={(e) => setWeight(Number(e.target.value.replace(",", ".")))}
             />
           </div>
           <Button
@@ -89,13 +100,20 @@ export const DhlButton: FC<Props> = ({
             className="mt-auto h-10 w-full"
             disabled={pending}
             onClick={() =>
-              start(async () => setResult(await dhlCreateOrder(props, weight, small)))
+              start(async () => {
+                try {
+                  setResult(await dhlCreateOrder(props, weight, small));
+                } catch {
+                  setResult({ ok: false, status: 500, error: "DHL_CREATE_FAILED" });
+                }
+              })
             }
           >
             {pending
               ? (ru ? "Создаю…" : "Wird erstellt…")
               : (ru ? "Создать отправление DHL" : "DHL-Sendung erstellen")}
           </Button>
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         </>
       )}
     </section>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import PDFDocument from "pdfkit";
-import { decodeDhlLabel, dhlLabelHref, serveDhlLabel } from "../src/shared/lib/dhl-label-access";
+import { canCreateDhlShipment, decodeDhlLabel, dhlLabelHref, getDhlOrderControls, serveDhlLabel } from "../src/shared/lib/dhl-label-access";
 
 async function fixture() {
   const pdf = new PDFDocument({ size: "A6" });
@@ -59,4 +59,30 @@ test("rejects misbound shipments, bad payloads and invalid identifier without lo
     user: { id: 42, role: "ADMIN" }, ownerId: "42", shipmentId: "8e0",
     lookup: async () => { throw Error("invalid identifier reached lookup"); },
   })).status, 404);
+});
+
+test("the order keeps creation for dashboard admins without sharing stored label links", () => {
+  const owner = { id: 42, role: "ADMIN" };
+  const admin = { id: 25, role: "ADMIN" };
+  const customer = { id: 42, role: "USER" };
+  for (const user of [owner, admin]) {
+    assert.equal(canCreateDhlShipment(user), true);
+    assert.deepEqual(getDhlOrderControls(user, "42", undefined), {
+      show: true, hasShipment: false, labelUrl: undefined,
+    });
+  }
+  assert.deepEqual(getDhlOrderControls(owner, "42", 8), {
+    show: true, hasShipment: true, labelUrl: dhlLabelHref(8),
+  });
+  for (const ownerId of ["42", undefined]) {
+    assert.deepEqual(getDhlOrderControls(admin, ownerId, 8), {
+      show: true, hasShipment: true, labelUrl: undefined,
+    });
+  }
+  for (const user of [customer, null]) {
+    assert.equal(canCreateDhlShipment(user), false);
+    assert.deepEqual(getDhlOrderControls(user, "42", 8), {
+      show: false, hasShipment: false, labelUrl: undefined,
+    });
+  }
 });
