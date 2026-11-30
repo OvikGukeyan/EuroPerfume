@@ -9,6 +9,7 @@ export async function GET(_request: Request, props: { params: Promise<{ shipment
   return serveDhlLabel({
     user,
     ownerId: process.env.DHL_LABEL_OWNER_USER_ID,
+    trustedAdminId: process.env.DHL_LABEL_TRUSTED_ADMIN_USER_ID,
     shipmentId,
     lookup: id => prisma.shipment.findFirst({
       where: { id, carrier: "DHL", status: { not: "CANCELED" } },

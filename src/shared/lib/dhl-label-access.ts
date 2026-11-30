@@ -1,8 +1,10 @@
 type LabelUser = { id: string | number; role: string };
 
-export function isDhlLabelOwner(user: LabelUser | null, ownerId?: string) {
-  return Boolean(ownerId && /^[1-9]\d*$/.test(ownerId) &&
-    user?.role === "ADMIN" && String(user.id) === ownerId);
+export function canPrintDhlLabel(user: LabelUser | null, ownerId?: string, trustedAdminId?: string) {
+  if (user?.role !== "ADMIN" || !ownerId || !/^[1-9]\d*$/.test(ownerId)) return false;
+  const userId = String(user.id);
+  return userId === ownerId ||
+    Boolean(trustedAdminId && /^[1-9]\d*$/.test(trustedAdminId) && userId === trustedAdminId);
 }
 
 export function canCreateDhlShipment(user: LabelUser | null) {
@@ -13,12 +15,13 @@ export function getDhlOrderControls(
   user: LabelUser | null,
   ownerId: string | undefined,
   shipmentId: number | undefined,
+  trustedAdminId?: string,
 ) {
   const canCreate = canCreateDhlShipment(user);
   return {
     show: canCreate,
     hasShipment: canCreate && shipmentId !== undefined,
-    labelUrl: shipmentId !== undefined && isDhlLabelOwner(user, ownerId)
+    labelUrl: shipmentId !== undefined && canPrintDhlLabel(user, ownerId, trustedAdminId)
       ? dhlLabelHref(shipmentId)
       : undefined,
   };
@@ -48,14 +51,15 @@ export function decodeDhlLabel(payload: unknown, shipmentNo: string): Uint8Array
 const privateHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
 export async function serveDhlLabel({
-  user, ownerId, shipmentId, lookup,
+  user, ownerId, trustedAdminId, shipmentId, lookup,
 }: {
   user: LabelUser | null;
   ownerId?: string;
+  trustedAdminId?: string;
   shipmentId: string;
   lookup: (id: number) => Promise<{ shipmentNo: string; payload: unknown } | null>;
 }) {
-  if (!isDhlLabelOwner(user, ownerId)) return new Response(null, { status: 403, headers: privateHeaders });
+  if (!canPrintDhlLabel(user, ownerId, trustedAdminId)) return new Response(null, { status: 403, headers: privateHeaders });
   const id = Number(shipmentId);
   if (!/^[1-9]\d*$/.test(shipmentId) || !Number.isSafeInteger(id)) {
     return new Response(null, { status: 404, headers: privateHeaders });
