@@ -45,7 +45,12 @@ export default async function Order({
     },
   });
 
-  const dhl = getDhlOrderControls(session, process.env.DHL_LABEL_OWNER_USER_ID, order?.shipments[0]?.id);
+  const dhl = getDhlOrderControls(
+    session,
+    process.env.DHL_LABEL_OWNER_USER_ID,
+    order?.shipments[0]?.id,
+    process.env.DHL_LABEL_TRUSTED_ADMIN_USER_ID,
+  );
 
   // const safeOrder = {
   //   ...order,

@@ -86,3 +86,31 @@ test("the order keeps creation for dashboard admins without sharing stored label
     });
   }
 });
+
+test("the explicitly trusted second admin can print; guests, demoted accounts and other admins still cannot", async () => {
+  const { secret, payload } = await fixture();
+  const owner = { id: 42, role: "ADMIN" };
+  const trusted = { id: "25", role: "ADMIN" };
+  for (const user of [owner, trusted]) {
+    assert.equal(getDhlOrderControls(user, "42", 8, "25").labelUrl, dhlLabelHref(8));
+    const result = await serveDhlLabel({
+      user, ownerId: "42", trustedAdminId: "25", shipmentId: "8",
+      lookup: async () => ({ shipmentNo: "SYNTHETIC", payload }),
+    });
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get("cache-control"), "private, no-store");
+    assert.equal(result.headers.get("content-disposition"), 'inline; filename="DHL-8.pdf"');
+    assert.deepEqual(Buffer.from(await result.arrayBuffer()), secret);
+  }
+  for (const user of [null, { id: 25, role: "USER" }, { id: 26, role: "ADMIN" }]) {
+    assert.equal(getDhlOrderControls(user, "42", 8, "25").labelUrl, undefined);
+    assert.equal((await serveDhlLabel({
+      user, ownerId: "42", trustedAdminId: "25", shipmentId: "8",
+      lookup: async () => { throw Error("untrusted caller reached lookup"); },
+    })).status, 403);
+  }
+  for (const wrong of [undefined, "", "25,26", "*"]) {
+    assert.equal(getDhlOrderControls(trusted, "42", 8, wrong).labelUrl, undefined);
+  }
+  assert.equal(getDhlOrderControls(trusted, undefined, 8, "25").labelUrl, undefined);
+});

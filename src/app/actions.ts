@@ -49,7 +49,7 @@ import {
 import { CartItemDTO } from "../shared/services/dto/cart.dto";
 import { getUserSession } from "../shared/server-lib/get-user-session";
 import { supabase } from "../lib/supabase";
-import { canCreateDhlShipment, decodeDhlLabel, dhlLabelHref, isDhlLabelOwner } from "@/src/shared/lib/dhl-label-access";
+import { canCreateDhlShipment, decodeDhlLabel, dhlLabelHref, canPrintDhlLabel } from "@/src/shared/lib/dhl-label-access";
 import { MetaValues } from "../shared/store";
 import { DhlCredantials } from "../shared/components/shared/dhl-button";
 import { euCountriesAlpha3 } from "../shared/lib/calc-total-amount-with-delivery";
@@ -232,7 +232,9 @@ export async function dhlCreateOrder(
     return {
       ok: true,
       status: res.status,
-      labelUrl: labelAvailable && isDhlLabelOwner(admin, process.env.DHL_LABEL_OWNER_USER_ID)
+      labelUrl: labelAvailable && canPrintDhlLabel(
+        admin, process.env.DHL_LABEL_OWNER_USER_ID, process.env.DHL_LABEL_TRUSTED_ADMIN_USER_ID,
+      )
         ? dhlLabelHref(shipment.id)
         : null,
     };

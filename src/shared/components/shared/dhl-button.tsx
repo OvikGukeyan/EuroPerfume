@@ -72,7 +72,7 @@ export const DhlButton: FC<Props> = ({
               </a>
             </Button>
           ) : (
-            <p className="text-xs text-neutral-600">{ru ? "PDF этикетки доступен только владельцу магазина." : "Das Versandetikett ist nur für den Shopinhaber zugänglich."}</p>
+            <p className="text-xs text-neutral-600">{ru ? "PDF этикетки недоступен. Доступ к печати ограничен." : "Das Versandetikett ist nicht verfügbar. Der Druckzugriff ist eingeschränkt."}</p>
           )}
         </>
       ) : (
