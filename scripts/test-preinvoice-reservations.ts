@@ -111,3 +111,17 @@ console.log("Pre-invoice loyalty: 2-item edit, shipping threshold, coupon, 20% p
 
 import {testOrderRestoration} from "./test-order-restoration";
 void testOrderRestoration().catch(error=>{console.error(error);process.exitCode=1;});
+
+import {accountOrderStatusLabel,deliveryStage} from "../src/shared/lib/customer-account";
+const restoredUnpaid={status:"SUCCEEDED",shipmentStatus:null,paymentConfirmed:false,handoverConfirmed:false};
+for(const ru of [true,false]){
+ assert.equal(accountOrderStatusLabel(restoredUnpaid,ru),ru?"В обработке":"In Bearbeitung");
+ assert.equal(accountOrderStatusLabel({...restoredUnpaid,shipmentStatus:"CREATED"},ru),ru?"В обработке":"In Bearbeitung");
+ assert.equal(accountOrderStatusLabel({...restoredUnpaid,status:"PENDING"},ru),ru?"Ожидает оплаты":"Zahlung ausstehend");
+ assert.equal(accountOrderStatusLabel({...restoredUnpaid,paymentConfirmed:true},ru),ru?"Оплачен · готовится к отправке":"Bezahlt · wird vorbereitet");
+ assert.equal(accountOrderStatusLabel({...restoredUnpaid,handoverConfirmed:true},ru),ru?"Отправлен":"Versendet");
+ assert.equal(accountOrderStatusLabel({...restoredUnpaid,shipmentStatus:"IN_TRANSIT"},ru),ru?"Отправлен":"Versendet");
+ assert.equal(deliveryStage({...restoredUnpaid,shipmentStatus:"DELIVERED"}),3);
+ assert.equal(deliveryStage({...restoredUnpaid,status:"CENCELLED",shipmentStatus:"DELIVERED"}),-1);
+}
+console.log("Customer order status: verified payment, handover and carrier stages remain distinct in RU and DE.");
