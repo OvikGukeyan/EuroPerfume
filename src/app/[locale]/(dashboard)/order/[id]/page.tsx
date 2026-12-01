@@ -2,7 +2,7 @@ import { getDhlOrderControls } from "@/src/shared/lib/dhl-label-access";
 import { getUserSession } from "@/src/shared/server-lib/get-user-session";
 import { formatMoney } from "@/src/shared/lib/money";
 import { readPricing } from "@/src/shared/lib/tax";
-import { OrderStatuses } from "@/prisma/constants";
+import { OrderStatusSelect } from "@/src/shared/components/shared/order-status-select";
 import { prisma } from "@/prisma/prisma-client";
 import {
   DhlButton,
@@ -95,7 +95,7 @@ export default async function Order({
     ? [
         ["Товары", snapshot.subtotalGrossCents],
         ...(snapshot.discountGrossCents > 0 ? [["Скидка", -snapshot.discountGrossCents]] as const : []),
-        ...((snapshot.loyaltyDiscountCents??0)>0 ? [[order?.invoice?"Списано баллов":"Резерв баллов до Rechnung",-(snapshot.loyaltyDiscountCents??0)]] as const : []),
+        ...((snapshot.loyaltyDiscountCents??0)>0 ? [[order?.invoice?"Списано баллов":order?.status==="CENCELLED"?"Возвращено баллов при отмене":"Резерв баллов до Rechnung",-(snapshot.loyaltyDiscountCents??0)]] as const : []),
         ["Доставка", snapshot.shippingGrossCents],
       ] as const
     : [];
@@ -131,10 +131,10 @@ export default async function Order({
           <span className="font-bold mr-2 w-1/2">{order?.fullName}</span>
         </li>
         <li className="break-inside-avoid flex justify-between px-2 py-1 even:bg-gray-100 odd:bg-white">
-          Статус заказа:
-          <span className="font-bold mr-2 w-1/2">
-            {OrderStatuses[order?.status as keyof typeof OrderStatuses]}
-          </span>
+          {ru ? "Статус заказа:" : "Bestellstatus:"}
+          {order && <span className="mr-2 w-1/2">
+            <OrderStatusSelect orderId={order.id} status={order.status} ru={ru} detail />
+          </span>}
         </li>
         <li className="break-inside-avoid flex justify-between px-2 py-1 even:bg-gray-100 odd:bg-white">
           Телефон: <span className="font-bold mr-2 w-1/2">{order?.phone}</span>

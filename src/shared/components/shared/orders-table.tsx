@@ -1,4 +1,5 @@
 "use client";
+import { OrderStatusSelect } from "./order-status-select";
 import React, { FC, useState } from "react";
 import { cn } from "@/src/lib/utils";
 import {
@@ -11,14 +12,7 @@ import {
   TableRow,
 } from "../ui/table";
 import { OrderStatus } from "@prisma/client";
-import { Select } from "../ui";
 import { Search } from "lucide-react";
-import {
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui/select";
 import { useOrders } from "@/src/shared/hooks";
 import { useRouter } from "@/src/i18n/navigation";
 import { useLocale } from "use-intl";
@@ -30,16 +24,11 @@ type Props = {
 
 export const OrdersTable: FC<Props> = ({ className }) => {
   const [searchQuery, setSearchQuery] = useState("");
-  const { orders, removeOrder, changeOrderStatus, loading } = useOrders();
+  const { orders } = useOrders();
   const router = useRouter();
   const ru = useLocale() === "ru";
   const statusHeading = ru ? "Статус" : "Status";
-  const statusLabels = {
-    [OrderStatus.NEW]: ru ? "Новый" : "Neu",
-    [OrderStatus.PENDING]: ru ? "В обработке" : "In Bearbeitung",
-    [OrderStatus.SUCCEEDED]: ru ? "Отправлен" : "Versendet",
-    [OrderStatus.CENCELLED]: ru ? "Отменён" : "Storniert",
-  };
+
   return (
     <div className={cn("min-w-0", className)}>
       <div
@@ -94,26 +83,7 @@ export const OrdersTable: FC<Props> = ({ className }) => {
                 <TableCell>{order.phone}</TableCell>
                 <TableCell>{order.contactForm}</TableCell>
                 <TableCell className="w-44 min-w-44">
-                  <Select
-                    value={order.status}
-                    onValueChange={(value) => {
-                      if(value===OrderStatus.CENCELLED&&!window.confirm("Отменить заявку? Если нет Rechnung и подтверждённой оплаты, зарезервированные баллы и WELCOME10 вернутся покупателю. Действие нельзя отменить."))return;
-                      void changeOrderStatus(order.id, value as OrderStatus);
-                    }}
-                  >
-                    <SelectTrigger
-                      aria-label={`${statusHeading}: ${statusLabels[order.status]}`}
-                      className="gap-2 whitespace-nowrap [&>span]:line-clamp-none [&>svg]:shrink-0"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <SelectValue>{statusLabels[order.status]}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent onClick={(e) => e.stopPropagation()}>
-                      <SelectItem value={OrderStatus.PENDING}>{statusLabels[OrderStatus.PENDING]}</SelectItem>
-                      <SelectItem value={OrderStatus.SUCCEEDED}>{statusLabels[OrderStatus.SUCCEEDED]}</SelectItem>
-                      <SelectItem value={OrderStatus.CENCELLED}>{statusLabels[OrderStatus.CENCELLED]}</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <OrderStatusSelect orderId={order.id} status={order.status} ru={ru} />
                 </TableCell>
 
 

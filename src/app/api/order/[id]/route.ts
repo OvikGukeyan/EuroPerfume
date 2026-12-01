@@ -2,7 +2,7 @@ import { getUserSession } from "@/src/shared/server-lib/get-user-session";
 import { prisma } from "@/prisma/prisma-client";
 import { OrderStatus } from "@prisma/client";
 import {z} from "zod";
-import {cancelUnpaidEnquiry} from "@/src/shared/server-lib/preinvoice-loyalty";
+import {changeEnquiryStatus} from "@/src/shared/server-lib/preinvoice-loyalty";
 import { NextRequest, NextResponse } from "next/server";
 
 
@@ -15,20 +15,13 @@ export async function PATCH(req: NextRequest,{params}:{params:Promise<{id:string
  const parsed=z.object({status:z.nativeEnum(OrderStatus)}).safeParse(await req.json().catch(()=>null));
  if(!parsed.success)return NextResponse.json({message:"Invalid status"},{status:400});
  try{
-  const result=await prisma.$transaction(async tx=>{
-   if(parsed.data.status===OrderStatus.CENCELLED){
-    return cancelUnpaidEnquiry(tx,id);
-   }
-   await tx.$queryRaw`SELECT id FROM "Order" WHERE id=${id} FOR UPDATE`;
-   const order=await tx.order.findUnique({where:{id},select:{status:true}});
-   if(!order)throw Error("ORDER_NOT_FOUND");
-   if(order.status==="CENCELLED")throw Error("CANCELLED_CANNOT_REOPEN");
-   await tx.order.update({where:{id},data:{status:parsed.data.status}});
-   return {status:parsed.data.status};
-  },{timeout:15000});
+  const result=await prisma.$transaction(tx=>changeEnquiryStatus(tx,id,parsed.data.status),{timeout:15000});
   return NextResponse.json({message:"Order updated",...result});
  }catch(e){
-  return NextResponse.json({message:e instanceof Error?e.message:"Failed to update order"},{status:400});
+  const code=e instanceof Error?e.message:"FAILED";
+  const known=/^(?:ORDER_NOT_FOUND|INVOICE_EXISTS_USE_STORNO|PAYMENT_EXISTS_REFUND_PROCEDURE|SHIPPING_ALREADY_CONFIRMED|PRICING_SNAPSHOT_INVALID|LOYALTY_ACCOUNT_REQUIRED|LOYALTY_LEDGER_MISMATCH|COUPON_COUNTER_MISMATCH|RESTORE_COUPON_MISMATCH|RESTORE_COUPON_LIMIT|RESTORE_COUPON_REUSED|RESTORE_POINTS_UNAVAILABLE)$/.test(code);
+  if(!known)console.error("[ORDER STATUS]",e);
+  return NextResponse.json({message:known?code:"ORDER_STATUS_FAILED"},{status:!known?500:code==="ORDER_NOT_FOUND"?404:409});
  }
 }
 

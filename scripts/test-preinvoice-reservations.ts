@@ -102,9 +102,12 @@ assert.match(pre,/reservation-finalized:v1/);
 assert.match(pre,/invoice-spend:v1/);
 assert.equal((edits.match(/updatePreinvoiceOrder\(tx,order,/g)||[]).length,3);
 assert.equal((edits.match(/lockEditableOrder\(tx,/g)||[]).length,3);
-assert.match(status,/cancelUnpaidEnquiry\(tx,id\)/);
+assert.match(status,/changeEnquiryStatus\(tx,id,parsed.data.status\)/);
 assert.match(status,/Use status CENCELLED; orders cannot be hard-deleted/);
 assert.match(invoice,/settlePointsAtInvoice\(tx,order.id,order.userId,pricing\)/);
 assert.match(invoice,/Нельзя выставить счёт по отменённой заявке/);
 assert.match(refunds,/const usesNewReservation=entries.some\(e=>e.kind==="RESERVE"\)/);
 console.log("Pre-invoice loyalty: 2-item edit, shipping threshold, coupon, 20% points cap, no extra debits, repeat edit, cancellation, WELCOME10, invoice settlement, refund math and code guards PASS (pure/static; no DB writes).");
+
+import {testOrderRestoration} from "./test-order-restoration";
+void testOrderRestoration().catch(error=>{console.error(error);process.exitCode=1;});

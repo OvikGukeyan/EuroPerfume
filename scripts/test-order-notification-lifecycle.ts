@@ -15,6 +15,10 @@ assert.match(ctx,/item.kind!=="new_order"/,"Opening a notification must never ma
 assert.match(ctx,/ids:acknowledgeIds/);
 assert.match(ctx,/europerfume:order-status-changed/,"Badge should refresh after status update.");
 assert.match(store,/dispatchEvent\(new Event\("europerfume:order-status-changed"\)\)/);
-assert.match(table,/value=\{OrderStatus.PENDING\}/,"In processing must use PENDING status.");
+const select=source("src/shared/components/shared/order-status-select.tsx");
+const detail=source("src/app/[locale]/(dashboard)/order/[id]/page.tsx");
+assert.match(table,/<OrderStatusSelect /,"The order list uses the shared status selector.");
+assert.match(detail,/<OrderStatusSelect /,"Order details use the same status selector.");
+assert.match(select,/value=\{OrderStatus.PENDING\}/,"In processing must use PENDING status.");
 assert.match(bell,/Новый заказ исчезнет из счётчика после статуса/);
 console.log("New-order notification lifecycle: NEW visible on open; PENDING removes; other alerts read-on-open; immediate refresh PASS");
