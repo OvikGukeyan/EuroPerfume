@@ -6,7 +6,7 @@ import {useRouter} from 'next/navigation';
 import {signOut} from 'next-auth/react';
 import {ArrowLeft,ChevronRight,Truck,UserRound,LockKeyhole,MapPin,Globe,PackageCheck,Heart,LogOut,Check,Package,House,Plus,Trash2,Gift,TicketPercent} from 'lucide-react';
 import {Link} from '@/src/i18n/navigation';
-import {type AccountData,type AccountOrder,type AccountAddress,deliveryStage,trackingUrl} from '@/src/shared/lib/customer-account';
+import {type AccountData,type AccountOrder,type AccountAddress,deliveryStage,accountOrderStatusLabel,trackingUrl} from '@/src/shared/lib/customer-account';
 import {euCountriesAlpha3} from '@/src/shared/lib/calc-total-amount-with-delivery';
 import './customer-account.css';
 
@@ -19,8 +19,7 @@ export function CustomerAccount({initial,demo=false}:{initial:AccountData;demo?:
  const money=(n:number)=>`${n.toFixed(2)} €`;
  const date=(s:string)=>new Intl.DateTimeFormat(ru?'ru-RU':'de-DE',{timeZone:'Europe/Berlin'}).format(new Date(s));
  const labels={home:t('Личный кабинет','Mein Konto'),orders:t('Мои заказы','Meine Bestellungen'),personal:t('Личные данные','Persönliche Daten'),password:t('Изменить пароль','Passwort ändern'),addresses:t('Мои адреса','Meine Adressen'),language:t('Страна и язык','Land und Sprache'),returns:t('Возврат товаров','Ware zurücksenden'),club:t('EURO PERFUME CLUB','EURO PERFUME CLUB')};
- const status=(o:AccountOrder)=>{
- const n=deliveryStage(o);return n<0?t('Отменён','Storniert'):n===3?t('Доставлен','Zugestellt'):n===2?t('Отправлен','Versendet'):n===1?t('Оплачен · готовится к отправке','Bezahlt · wird vorbereitet'):o.status==='PENDING'?t('Ожидает оплаты','Zahlung ausstehend'):t('Заказ получен','Bestellung eingegangen');};
+ const status=(o:AccountOrder)=>accountOrderStatusLabel(o,ru);
  function open(s:Section){setSection(s);setOrder(null);setMessage('');}
  async function save(body:Record<string,unknown>,done?:()=>void){
  setBusy(true);setMessage('');

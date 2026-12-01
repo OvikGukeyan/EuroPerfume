@@ -111,3 +111,5 @@ console.log("Pre-invoice loyalty: 2-item edit, shipping threshold, coupon, 20% p
 
 import {testOrderRestoration} from "./test-order-restoration";
 void testOrderRestoration().catch(error=>{console.error(error);process.exitCode=1;});
+
+import "./test-customer-account";
