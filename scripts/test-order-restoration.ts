@@ -95,10 +95,11 @@ for(const returnTo of ["PENDING","SUCCEEDED"] as const){
  assert.equal(normal.read().redemption?.redeemedAt.toISOString(),at.toISOString());
  assert.equal(normal.read().entries.filter(e=>e.kind==="EARN").length,0);
 }
+await normal.apply(tx=>changeEnquiryStatus(tx,123,"CENCELLED"));
 await normal.apply(tx=>changeEnquiryStatus(tx,123,"PENDING"));
 await normal.apply(tx=>settlePointsAtInvoice(tx,123,8,quote));
-assert.equal(normal.read().entries.filter(e=>e.kind==="RESERVATION_CANCELLED").length,2);
-assert.equal(normal.read().entries.filter(e=>e.kind==="RESERVATION_RESTORED").length,2);
+assert.equal(normal.read().entries.filter(e=>e.kind==="RESERVATION_CANCELLED").length,3);
+assert.equal(normal.read().entries.filter(e=>e.kind==="RESERVATION_RESTORED").length,3);
 assert.equal(normal.read().entries.filter(e=>e.kind==="SPEND").reduce((n,e)=>n+e.points,0),-100);
 assert.match(normal.log[0],/Order.*FOR UPDATE/);
 
@@ -108,12 +109,18 @@ await old.apply(tx=>changeEnquiryStatus(tx,123,"PENDING"));
 assert.equal(old.read().wallet,500);
 assert.equal(old.read().policy?.usedCount,1);
 
-const blocked=fixture({order:{...order,status:"CENCELLED"},wallet:99,redemption:null,policy:{...policy,usedCount:0},entries:[]});
+const blocked=fixture({order:{...order,status:"CENCELLED"},wallet:99,redemption:null,policy:{...policy,usedCount:0},
+ entries:[{kind:"RESERVE",points:-100,userId:8,idempotencyKey:"original"},{kind:"RESERVATION_CANCELLED",points:100,userId:8,idempotencyKey:"cancelled"}]});
 await assert.rejects(blocked.apply(tx=>changeEnquiryStatus(tx,123,"PENDING")),/RESTORE_POINTS_UNAVAILABLE/);
 assert.equal(blocked.read().order.status,"CENCELLED");
 assert.equal(blocked.read().policy?.usedCount,0);
 assert.equal(blocked.read().redemption,null);
 assert.equal(blocked.read().wallet,99);
+
+const noLedger=fixture({order:{...order,status:"CENCELLED"},redemption:null,entries:[]});
+await assert.rejects(noLedger.apply(tx=>changeEnquiryStatus(tx,123,"PENDING")),/LOYALTY_LEDGER_MISMATCH/);
+assert.equal(noLedger.read().wallet,500);
+assert.equal(noLedger.read().redemption,null);
 
 const reused=fixture({order:{...order,status:"CENCELLED"},redemption:null,usedByOtherOrder:1});
 await assert.rejects(reused.apply(tx=>changeEnquiryStatus(tx,123,"PENDING")),/RESTORE_COUPON_REUSED/);
