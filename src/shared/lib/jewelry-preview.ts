@@ -1,3 +1,4 @@
+import { verifiedYehwangBatch8 } from "./jewelry-yehwang-december-more";
 import { verifiedYehwangBatch7 } from "./jewelry-yehwang-december";
 import { verifiedYehwangBatch6 } from "./jewelry-yehwang-charms-brooches";
 import { verifiedYehwangBatch5 } from "./jewelry-yehwang-more-jewelry";
@@ -148,6 +149,7 @@ export const styles:Style[] = [
   ...verifiedYehwangBatch5,
   ...verifiedYehwangBatch6,
   ...verifiedYehwangBatch7,
+  ...verifiedYehwangBatch8,
 ];
 export type PublicJewelryStyle = Style;
 // These rows contain customer-facing information only: no wholesale prices, stock or checkout.
