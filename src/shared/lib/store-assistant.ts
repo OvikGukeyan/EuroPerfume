@@ -1,3 +1,5 @@
+import {checkoutFaq} from './assistant-checkout-faq';
+import type {PersianGoldGiftState} from './persian-gold-gift';
 export type Language = 'ru' | 'de';
 export type Label = Record<Language, string>;
 export type Format = {ml: number; cents: number; kind: 'decant' | 'bottle'; physicalStock?: boolean};
@@ -94,7 +96,9 @@ const noMatch = (lang:Language):Answer => ({text:ru(lang,'По этим усло
 const unsure = (lang:Language):Answer => ({text:ru(lang,'Не хочу гадать. Напиши название, бренд или парфюмера, либо укажи 1–2 ноты, объём и бюджет. Если вопрос не о подборе, могу показать, как обратиться в поддержку.','Ich möchte nicht raten. Nenne mir einen Duft, eine Marke oder einen Parfümeur, oder beschreibe 1–2 Noten, Größe und Budget. Bei anderen Fragen helfe ich dir, den Support zu erreichen.'),support:true});
 const scentKey = (note:Label) => [norm(note.ru), norm(note.de)].join('|');
 
-export function faq(q0:string,lang:Language): Answer | null {
+export function faq(q0:string,lang:Language,giftState?:PersianGoldGiftState): Answer | null {
+  const rules=checkoutFaq(q0,lang,giftState);
+  if(rules)return rules;
   const q=fold(q0);
   const a=(x:string,y:string,path?:string):Answer=>({text:ru(lang,x,y),...(path?{link:path}:{})});
   if (/(?:посылк|трек|где мо[йия] заказ|статус заказ|отслед|bestellstatus|sendungsverfolg|mein paket|where is my order|tracking)/u.test(q)) {
@@ -108,7 +112,6 @@ export function faq(q0:string,lang:Language): Answer | null {
   if (/(?:aroma box|discovery|аромабокс|арома бокс|duftbox)/u.test(q)) return a('Discovery Box помогает попробовать 8 ароматов по 2 мл. Это подборка EURO PERFUME, не набор пробников от производителя.','Mit der Discovery Box probierst du 8 Düfte à 2 ml. Sie wird von EURO PERFUME zusammengestellt und ist kein Set des Herstellers.','/discovery/index.html');
   if (/(?:доставк|versand|lieferung|shipping)/u.test(q)) return a('Доставка по Германии стоит 4,95 €, от 100 € товаров до промокода и баллов бесплатна. По другим странам ЕС условия уточняй при оформлении. Точный срок не обещаю.','In Deutschland kostet der Versand 4,95 €. Ab 100 € Warenwert vor Gutschein und Punkten ist er kostenlos. Für andere EU-Länder gelten die Angaben im Checkout.','delivery-and-payment');
   if (/(?:оплат|zahlungs|bezahlen|payment|rechnung|счет)/u.test(q)) return a('Условия и способы оплаты смотри в разделе «Доставка и оплата». Для конкретного заказа ориентируйся на инструкции в письме магазина.','Die Zahlungsarten stehen unter „Lieferung und Zahlung“. Für eine konkrete Bestellung gelten die Hinweise in deiner Bestell-E-Mail.','delivery-and-payment');
-  if (/(?:минимальн.{0,15}заказ|mindestbestellwert|minimum order)/u.test(q)) return a('Минимальная сумма товаров на Vercel — 20 €, без учёта доставки.','Der Mindestwarenwert auf Vercel beträgt 20 €, ohne Versand.');
   if (/(?:чем отличается отливант|что такое отливант|was ist eine abfullung|unterschied.{0,30}abfullung)/u.test(q)) return a('Отливант — небольшое количество аромата в отдельном атомайзере EURO PERFUME. Оригинальный флакон — упаковка производителя. Доступные форматы отмечены на карточке.','Eine Abfüllung ist eine kleine Menge Duft im separaten EURO-PERFUME-Zerstäuber. Der Originalflakon ist die Verpackung des Herstellers. Die verfügbaren Formate stehen am Produkt.');
   return null;
 }

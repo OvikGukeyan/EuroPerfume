@@ -1,3 +1,5 @@
+import {isGiftCampaignQuestion} from '@/src/shared/lib/assistant-checkout-faq';
+import {persianGoldGiftState} from '@/src/shared/server-lib/persian-gold-gift';
 import {NextRequest, NextResponse} from 'next/server';
 import {z} from 'zod';
 import {guideFragrance} from '@/src/shared/lib/assistant-guided-selection';
@@ -20,7 +22,8 @@ export async function POST(req:NextRequest) {
   const parsed=input.safeParse(value);
   if(!parsed.success) return new NextResponse(null,{status:400,headers});
   const {question,language,previous}=parsed.data;
-  const fixed=faq(question,language);
+  const giftState=isGiftCampaignQuestion(question)?await persianGoldGiftState().catch(()=>undefined):undefined;
+  const fixed=faq(question,language,giftState);
   if(fixed) return NextResponse.json(fixed,{headers});
   try {
     const data=await storeAssistantCatalog();
