@@ -1,6 +1,6 @@
 "use client";
 import "./storefront-hero.css";
-import { PallasGiftHero } from "./pallas-gift-hero";
+import { PersianGoldHero } from "./persian-gold-hero";
 import { BlackFridayHero } from "./black-friday-hero";
 import { BLACK_FRIDAY, blackFridayBannerVisible } from "@/src/shared/lib/black-friday";
 import { PromotionHero } from "./promotion-hero";
@@ -25,14 +25,41 @@ import { useLocale } from "next-intl";
 import { Link } from "@/src/i18n/navigation";
 
 interface Props {
-  pallasGift?: boolean;
+  persianGoldGift?: boolean;
   slides: (Slide & { images: SlideImage[] })[];
   className?: string;
   promotions?: HeroPromotion[];
   dayFragrances?: FeaturedDayFragrance[];
   blackFriday?: boolean;
 }
-export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = [], blackFriday = false, pallasGift = false }) => {
+export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = [], blackFriday = false, persianGoldGift = false }) => {
+  const [giftExhausted, setGiftExhausted] = useState(false);
+  useEffect(() => {
+    if (!persianGoldGift || giftExhausted) return;
+    const controller = new AbortController();
+    let pending = false;
+    const check = async () => {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const response = await fetch("/api/persian-gold-gift", {cache:"no-store", signal:controller.signal});
+        if (!response.ok) return;
+        const {state} = await response.json();
+        if (!controller.signal.aborted && (state === "exhausted" || state === "off")) setGiftExhausted(true);
+      } catch {
+        // Keep the last known state on a transient connection failure.
+      } finally { pending = false; }
+    };
+    void check();
+    const timer = window.setInterval(check, 10_000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [persianGoldGift, giftExhausted]);
+  const showGift = persianGoldGift && !giftExhausted;
   const autoplayPlugin = useMemo(() => Autoplay({ delay: 6000, stopOnInteraction: false }), []);
   const [api,setApi] = useState<CarouselApi>();
   const [selected,setSelected] = useState(0);
@@ -44,7 +71,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   const featured=dayFragrances.find(f=>dayOfferActive({dayOfferStartsAt:f.startsAt,dayOfferEndsAt:f.endsAt},now));
   const showDay=Boolean(featured);
   const showBlackFriday = blackFriday && blackFridayBannerVisible(now);
-  const featuredCount=promotions.length+(showDay?1:0)+(showBlackFriday?1:0)+(pallasGift?1:0);
+  const featuredCount=promotions.length+(showDay?1:0)+(showBlackFriday?1:0)+(showGift?1:0);
   const slideCount = featuredCount + visibleSlides.length;
   useEffect(()=>{
     if(!api) return;
@@ -72,7 +99,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
     api.on("select",update);
     api.on("reInit",update);
     return ()=>{ observer.disconnect(); api.off("select",update);api.off("reInit",update);viewport.style.removeProperty("height");viewport.style.removeProperty("transition");viewport.style.removeProperty("--storefront-mobile-promo-height"); };
-  },[api]);
+  },[api, showGift]);
   if (!visibleSlides.length && !featuredCount) {
     return null;
   }
@@ -80,7 +107,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
     <Carousel className="storefront-carousel mx-auto w-full max-w-[1440px] px-4 md:px-8" opts={{loop:featuredCount+visibleSlides.length>1}} setApi={setApi} plugins={[autoplayPlugin]}>
       <div className="relative">
       <CarouselContent className="items-start">
-        {pallasGift && <CarouselItem className="w-full" key="pallas-gift"><PallasGiftHero/></CarouselItem>}
+        {showGift && <CarouselItem className="w-full" key="persian-gold-gift"><PersianGoldHero/></CarouselItem>}
         {showBlackFriday && <CarouselItem className="w-full" key="black-friday-2026"><BlackFridayHero/></CarouselItem>}
         {showDay && featured && <CarouselItem className="w-full" key="fragrance-week"><FragranceDayHero offer={featured}/></CarouselItem>}
         {promotions.map((promotion,index)=>(

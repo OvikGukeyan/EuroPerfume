@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { HomePriceProvider } from "@/src/shared/components/shared/home-price-note";
-import { pallasGiftState } from "@/src/shared/server-lib/pallas-gift";
+import { persianGoldGiftState } from "@/src/shared/server-lib/persian-gold-gift";
 import "./home.css";
 import { HomeCatalog } from "@/src/shared/components/shared/home-catalog";
 import { getHomeCatalog } from "@/src/shared/server-lib/get-home-catalog";
@@ -22,7 +22,7 @@ import { Slide, SlideImage } from "@prisma/client";
 import { getTranslations } from "next-intl/server";
 export const dynamic = "force-dynamic";
 export default async function Home() {
-  const [slides, stories, catalog, heroPromotions, dayFragrances, pallasState] = await Promise.all([getSlides(), getStories(), getHomeCatalog(), getHeroPromotions(), getWeekFragrances(), pallasGiftState(null).catch(() => "off")]);
+  const [slides, stories, catalog, heroPromotions, dayFragrances, persianGoldState] = await Promise.all([getSlides(), getStories(), getHomeCatalog(), getHeroPromotions(), getWeekFragrances(), persianGoldGiftState().catch(() => "off")]);
 
   const t = await getTranslations("Home");
   const topSlides = slides.filter((s) => s.location === 1) as (Slide & {
@@ -33,7 +33,7 @@ export default async function Home() {
   })[];
   return (
     <HomePriceProvider><div className="storefront-home bg-white">
-      <Carusel pallasGift={pallasState === "eligible"} blackFriday slides={topSlides} promotions={heroPromotions} dayFragrances={dayFragrances} />
+      <Carusel persianGoldGift={persianGoldState === "eligible"} blackFriday slides={topSlides} promotions={heroPromotions} dayFragrances={dayFragrances} />
       <TopBar />
       <Suspense fallback={null}>
         <ProductsSelection
