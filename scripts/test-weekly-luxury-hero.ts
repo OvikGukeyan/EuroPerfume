@@ -25,7 +25,7 @@ assert.match(artwork,/\{name\}/);
 assert.match(artwork,/\{brand\}/);
 assert.match(artwork,/\{money\(salePrice\)\}/);
 assert.match(artwork,/\{money\(regularPrice\)\}/);
-assert.match(css,/\.storefront-carousel \.weekly-luxury-artwork\{[\s\S]*?height:var\(--storefront-hero-height\)/);
+assert.match(css,/\.storefront-slide-frame\{[^}]*height:var\(--storefront-hero-height\)/);
 assert.match(css,/\.weekly-luxury-bottle\{[\s\S]*?mix-blend-mode:multiply/);
 assert.match(css,/mask-image:radial-gradient/);
 assert.match(css,/@media\(max-width:389px\)/);

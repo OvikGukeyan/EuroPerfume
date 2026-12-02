@@ -1,4 +1,4 @@
-import { Inter } from "next/font/google";
+import "../inter-font.css";
 import "../globals.css";
 import { CookieConsentModal, Providers } from "@/src/shared/components";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
@@ -6,13 +6,6 @@ import { notFound } from "next/navigation";
 import { routing } from "@/src/i18n/routing";
 import { OptionalAnalytics } from "@/src/shared/components/shared/optional-analytics";
 import { cookies } from "next/headers";
-
-const inter = Inter({
-  subsets: ["latin", "cyrillic"],
-  variable: "--font-editorial",
-  display: "swap",
-  weight: ["400", "500", "600", "700"],
-});
 
 // export const metadata: Metadata = {
 //   title: {
@@ -53,7 +46,7 @@ export default async function RootLayout({
         <link data-rh="true" rel="icon" href="/logo.png" />
       </head>
 
-      <body className={inter.className}>
+      <body className="editorial-font">
         <OptionalAnalytics />
         <NextIntlClientProvider>
           <Providers>
