@@ -1,0 +1,165 @@
+export type Language = 'ru' | 'de';
+export type Label = Record<Language, string>;
+export type Format = {ml: number; cents: number; kind: 'decant' | 'bottle'};
+export type Fragrance = {
+  id: number; name: string; brand: string; perfumer: string | null;
+  concentration: string | null; tags: Label[]; gender: string | null;
+  notes: (Label & {stage: string})[]; families: Label[]; formats: Format[];
+};
+export type Card = Omit<Fragrance, 'gender' | 'tags' | 'formats' | 'notes' | 'families'> & {
+  formats: Format[]; matches: string[]; pyramid?: {name: string; stage: string}[]; group?: string[];
+};
+export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean};
+const fold = (s: string) => s.toLowerCase().replace(/ß/g,'ss').replace(/ё/g,'е').normalize('NFD')
+  .replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const stem = (s:string) => s.replace(/(?<=[а-я]{4})(иями|ями|ами|ого|ому|ыми|ими|ый|ий|ая|ое|ые|ый|ом|ой|ою|ую|ей|ью|ий|ые|и|ы|у|е|а|я|о)$/u,'');
+const norm = (s:string) => fold(s).split(' ').map(stem).join(' ');
+const contains = (q:string,s:string) => !!s && (' '+q+' ').includes(' '+s+' ');
+const terms = [
+  ['тубероза','туберозу','туберозой','туберозы','tuberose'],
+  ['инжир','инжиром','инжира','фига','feige','fig','figs'],
+  ['ваниль','ванили','ванилью','vanille','vanilla'],
+  ['ирис','ириса','ирисом','iris','orris'],
+  ['жасмин','жасмином','жасмина','jasmin','jasmine'],
+  ['мускус','мускуса','мускусом','moschus','musk'],
+  ['бергамот','бергамота','бергамотом','bergamotte','bergamot'],
+  ['роза','розы','розой','розу','rose','rosen'],
+  ['пачули','patchouli','patschuli'],
+  ['персик','персиком','персика','pfirsich','peach'],
+  ['ветивер','ветивером','ветивера','vetiver'],
+  ['сандал','сандалом','сандала','sandelholz','sandalwood'],
+  ['уд','уда','удом','oud','agarholz','agarwood'],
+  ['амброксан','амброксаном','ambroxan'],
+  ['древесные','древесный','древесная','древесное','древесных','древесной','holzig','holzige','holziges','woody'],
+  ['цветочные','цветочный','цветочная','цветочную','цветочное','цветочных','blumig','blumige','blumiges','floral'],
+  ['фруктовые','фруктовый','фруктовая','фруктовое','фруктовых','fruchtig','fruchtige','fruity'],
+  ['цитрусовые','цитрусовый','цитрусовая','цитрусовых','zitrisch','zitrische','citrus'],
+  ['гурманские','гурманский','гурманский','gourmand','gourmandig'],
+  ['восточные','восточный','восточных','orientalisch','oriental','orientalische'],
+  ['кожаные','кожаный','кожаная','leder','ledrig','leather'],
+  ['фужерные','фужерный','фужерных','fougere'],
+  ['акватические','акватический','aquatisch','aquatic'],
+  ['сладкий','сладкая','сладкое','сладкие','suss','susse','sweet'],
+].map(l => l.map(norm));
+const nameAliases: Record<string,string[]> = {
+  'bdk parfums':['бдк','bdk'], 'tom ford':['том форд'],
+  'amouage':['амуаж','амуа́ж'], 'byredo':['байредо','биредо'], 'nishane':['нишане'],
+  'kilian (by kilian)':['килиан','киллиан','киллиана','by kilian','kilian'],
+  'frederic malle':['фредерик маль','фредерик малль'], 'guerlain':['герлен','герлана'],
+  'xerjoff':['ксерджофф','ксерджов'], 'creed':['крид'], 'diptyque':['диптик'],
+  'initio':['инитио'], 'nasomatto':['насоматто'], 'maison francis kurkdjian':['мфк','куркджан','mfk'],
+  'memo paris':['мемо','memo'], 'attar collection':['аттар','атар','attar'],
+  'clive christian':['клайв кристиан','клайв кристин'], 'dries van noten':['дрис ван нотен'],
+  'quentin bisch':['кентен биш','кентена биша','квентин биш','квентина биша'],
+  'francis kurkdjian':['франсис куркджан','франсиса куркджана'],
+  'alberto morillas':['альберто морильяс','альберто морильяса'],
+  'dominique ropion':['доминик ропьон','доминика ропьона'],
+  'delphine jelk':['дельфин джелк','дельфины джелк'],
+  'geza schoen':['геза шён','гезы шёна','geza schon'],
+  'good girl gone bad':['гуд герл гон бэд','гуд герл гон бед'],
+  'gris charnel':['гри шарнель','гри шарнел'],
+  'fleur du mal':['флер дю маль','флёр дю маль'],
+  'the persian gold':['персиан голд','persian gold'],
+};
+const aliases = (s:string) => [norm(s), ...(nameAliases[fold(s)] ?? nameAliases[s.toLowerCase()] ?? []).map(norm)];
+const scentAliases = (l: Label) => {
+  const keys = [l.ru,l.de].map(norm).filter(Boolean);
+  return [...new Set(keys.flatMap(k => terms.find(t=>t.includes(k)) ?? [k]))];
+};
+const negative = /(?:^| )(?:без|ohne|without|не хочу|не люблю|kein(?:e|en)?|not|no) (?:нот[уаы]? |нотк[иу]? |note[ns]? )?$/u;
+const negated = (q:string,key:string) => {
+  const i = (' '+q+' ').indexOf(' '+key+' ');
+  return i>=0 && negative.test((' '+q+' ').slice(0,i).trimEnd()+' ');
+};
+const ru = (lang:Language,a:string,b:string) => lang==='ru'?a:b;
+const noMatch = (lang:Language):Answer => ({text:ru(lang,'По этим условиям сейчас нет совпадений в наличии. Могу поискать в нашем каталоге, если изменить объём, бюджет или одну из нот.','Aktuell ist kein passender Duft auf Lager. Wir können mit einer anderen Größe, einem anderen Budget oder einer anderen Duftnote weitersuchen.')});
+const unsure = (lang:Language):Answer => ({text:ru(lang,'Не хочу гадать. Напиши название, бренд или парфюмера, либо укажи 1–2 ноты, объём и бюджет. Если вопрос не о подборе, могу показать, как обратиться в поддержку.','Ich möchte nicht raten. Nenne mir einen Duft, eine Marke oder einen Parfümeur, oder beschreibe 1–2 Noten, Größe und Budget. Bei anderen Fragen helfe ich dir, den Support zu erreichen.'),support:true});
+const scentKey = (note:Label) => [norm(note.ru), norm(note.de)].join('|');
+
+export function faq(q0:string,lang:Language): Answer | null {
+  const q=fold(q0);
+  const a=(x:string,y:string,path?:string):Answer=>({text:ru(lang,x,y),...(path?{link:path}:{})});
+  if (/(?:посылк|трек|где мо[йия] заказ|статус заказ|отслед|bestellstatus|sendungsverfolg|mein paket|where is my order|tracking)/u.test(q)) {
+    if (contains(q,'10026')) return a('Тестовый заказ №10026: посылка передана DHL и находится в пути. Это демонстрация, не реальный заказ.','Testbestellung Nr. 10026: an DHL übergeben und unterwegs. Dies ist keine echte Bestellung.');
+    if (contains(q,'10027')) return a('Тестовый заказ №10027: этикетка создана, но передачи DHL ещё нет. Это демонстрация, не реальный заказ.','Testbestellung Nr. 10027: Versandetikett erstellt, aber noch nicht an DHL übergeben. Dies ist keine echte Bestellung.');
+    return a('Это тест: реальные заказы не открываются. Для примера спроси «Где посылка #10026?» или «Где посылка #10027?». На витрине данные будут доступны только владельцу заказа после входа.','Diese Vorschau zeigt keine echten Bestellungen. Frage zum Test: „Wo ist mein Paket #10026?“ oder „Wo ist mein Paket #10027?“. Im Shop bleiben Daten auf das berechtigte Kundenkonto beschränkt.');
+  }
+  if (/(?:возврат|вернуть|отказ от|widerruf|ruckgab|retoure|return policy)/u.test(q)) return a('Условия зависят от товара и ситуации. Смотри действующие правила и форму на сайте. По повреждению или ошибке в заказе можно обратиться в поддержку.','Die Bedingungen hängen vom Produkt und vom Einzelfall ab. Siehe die aktuelle Widerrufsbelehrung und das Formular; bei falscher oder beschädigter Ware hilft der Support.','return-and-exchange');
+  if (/(?:поврежд|разбит|протек|не тот товар|beschadigt|defekt|falscher artikel|позвать|поддержк|написать вам|связаться|kontakt|support|mitarbeiter)/u.test(q)) return {...a('С этим поможет команда магазина. В тесте можно проверить окно обращения; письмо не отправится.','Unser Team hilft hierbei. In der Vorschau kannst du das Kontaktfenster testen; es wird keine E-Mail gesendet.'),support:true};
+  if (/(?:балл|punkte|loyalty)/u.test(q)) return a('За 1 € подходящих товаров начисляется 5 баллов после оплаты и отправки. 100 баллов = 1 € скидки. Списать можно до 20% стоимости подходящих товаров после промокода. Доставка и товары по акции не участвуют.','Pro 1 € qualifizierten Warenwert erhältst du nach Zahlung und Versand 5 Punkte. 100 Punkte = 1 € Rabatt. Einlösen kannst du bis zu 20 % des qualifizierten Warenwerts nach Gutschein. Versand und Aktionsartikel zählen nicht.','profile');
+  if (/(?:aroma box|discovery|аромабокс|арома бокс|duftbox)/u.test(q)) return a('Discovery Box помогает попробовать 8 ароматов по 2 мл. Это подборка EURO PERFUME, не набор пробников от производителя.','Mit der Discovery Box probierst du 8 Düfte à 2 ml. Sie wird von EURO PERFUME zusammengestellt und ist kein Set des Herstellers.','/discovery/index.html');
+  if (/(?:доставк|versand|lieferung|shipping)/u.test(q)) return a('Доставка по Германии стоит 4,95 €, от 100 € товаров до промокода и баллов бесплатна. По другим странам ЕС условия уточняй при оформлении. Точный срок не обещаю.','In Deutschland kostet der Versand 4,95 €. Ab 100 € Warenwert vor Gutschein und Punkten ist er kostenlos. Für andere EU-Länder gelten die Angaben im Checkout.','delivery-and-payment');
+  if (/(?:оплат|zahlungs|bezahlen|payment|rechnung|счет)/u.test(q)) return a('Условия и способы оплаты смотри в разделе «Доставка и оплата». Для конкретного заказа ориентируйся на инструкции в письме магазина.','Die Zahlungsarten stehen unter „Lieferung und Zahlung“. Für eine konkrete Bestellung gelten die Hinweise in deiner Bestell-E-Mail.','delivery-and-payment');
+  if (/(?:минимальн.{0,15}заказ|mindestbestellwert|minimum order)/u.test(q)) return a('Минимальная сумма товаров на Vercel — 20 €, без учёта доставки.','Der Mindestwarenwert auf Vercel beträgt 20 €, ohne Versand.');
+  if (/(?:чем отличается отливант|что такое отливант|was ist eine abfullung|unterschied.{0,30}abfullung)/u.test(q)) return a('Отливант — небольшое количество аромата в отдельном атомайзере EURO PERFUME. Оригинальный флакон — упаковка производителя. Доступные форматы отмечены на карточке.','Eine Abfüllung ist eine kleine Menge Duft im separaten EURO-PERFUME-Zerstäuber. Der Originalflakon ist die Verpackung des Herstellers. Die verfügbaren Formate stehen am Produkt.');
+  return null;
+}
+
+export function recommend(input:string,lang:Language,data:Fragrance[],previous?:string): Answer {
+  const current=fold(input);
+  const q0=(previous && /^(а |и |тогда |лучше |только |теперь |а$|und |statt |lieber |nur |дешевле|без |ohne |\d+\s*(ml|мл)|до \d|bis \d)/u.test(current))?previous+' '+input:input;
+  const q=norm(q0);
+  const raw=fold(q0);
+  const wantsPyramid=/(?:пирамид|какие ноты|ноты у|какой парфюмер|кто создал|wer hat|duftpyramide|kopfnoten|welche noten|what notes)/u.test(current);
+  const numeric=[...q0.matchAll(/(\d{1,4})\s*(мл|ml|milliliter|миллилитров)(?![\p{L}\p{N}])/giu)].at(-1)?.[1];
+  const budget=[...q0.matchAll(/(?:до|бюджет|не дороже|bis(?: zu)?|unter|unterhalb|up to|max(?:imal)?|under)\s*(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:€|евро|eur|euro|(?=$))/giu)].at(-1)?.[1]
+    ?? [...q0.matchAll(/(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:€|евро|eur|euro)/giu)].at(-1)?.[1];
+  const max=budget?Math.round(Number(budget.replace(',','.'))*100):Infinity;
+  const ml=numeric?Number(numeric):null;
+  const formatHits=[...raw.matchAll(/(?:оригинальн[а-я]* флакон|полноразмер[а-я]*|полный флакон|originalflakon|full bottle|отливант[а-я]*|пробник[а-я]*|abfullung[en]*|duftprobe[ns]*|decant)/gu)];
+  const kind=formatHits.length ? (/отливант|пробник|abfullung|duftprobe|decant/.test(formatHits.at(-1)![0])?'decant':'bottle') : null;
+  const concentration= /\b(extrait|parfum extrait)\b|экстракт/u.test(raw)?'extrait':/\b(eau de toilette|edt)\b/u.test(raw)?'toilette':/\b(eau de parfum|edp)\b/u.test(raw)?'eau de parfum':null;
+  const gender = /(?:унисекс|unisex)/u.test(raw)?'unisex':/(?:женски|женское|damenduft|fur frauen|for women)/u.test(raw)?'women':/(?:мужски|мужское|herrenduft|fur manner|for men)/u.test(raw)?'men':null;
+  const fragrances=data.filter(r=>r.formats.length);
+  const brandMatch=[...new Set(data.map(r=>r.brand))].flatMap(b=>aliases(b).filter(k=>contains(q,k)).map(k=>({b,k}))).sort((a,b)=>b.k.length-a.k.length)[0]?.b;
+  const perfumerMatch=[...new Set(data.map(r=>r.perfumer).filter((s):s is string=>Boolean(s)))].flatMap(p=>p.split(/[,;·/&]+/).flatMap(one=>aliases(one).filter(k=>contains(q,k)).map(k=>({p:one,k})))).sort((a,b)=>b.k.length-a.k.length)[0]?.p;
+  const exactNames=data.flatMap(r=>aliases(r.name).filter(s=>s.length>=3&&contains(q,s)).map(s=>({r,s}))).sort((a,b)=>b.s.length-a.s.length);
+  const exact=exactNames[0];
+  const noteMap = new Map<string,{key:string;labels:Label;type:'note'|'family'|'tag';term:string;exclude:boolean}>();
+  for (const [type,list] of [['note',data.flatMap(r=>r.notes)],['family',data.flatMap(r=>r.families)],['tag',data.flatMap(r=>r.tags)]] as const) {
+    for(const l of list) {
+      const term=scentAliases(l).find(k=>contains(q,k) && !exact?.s.includes(k));
+      if(term) {
+        const key=scentKey(l);
+        const tkey=type+'|'+key;
+        if(!noteMap.has(tkey)) noteMap.set(tkey,{key,labels:l,type,term,exclude:negated(q,term)});
+      }
+    }
+  }
+  // Prefer family over an identically spelled grouping; otherwise use the exact catalog term.
+  const filters=[...noteMap.values()].filter(x=>x.type!=='tag'||![...noteMap.values()].some(y=>y.type==='family'&&x.term===y.term));
+  const unknownPerfumer=!perfumerMatch && !exact && /(?:парфюмер[а-я]* |kreiert von |parfumeur |parfumer |perfumer )/u.test(raw);
+  if(unknownPerfumer) return {...noMatch(lang),followup:q0};
+  const availabilityQuestion=/(?:есть ли|у вас есть|в наличии ли|habt ihr|gibt es|is .*available|do you have)/u.test(raw);
+  if(availabilityQuestion && !exact && !perfumerMatch && !filters.length && (!brandMatch || q
+    .split(' ').filter(Boolean).some(word=>!aliases(brandMatch).some(k=>k.split(' ').includes(word)) &&
+    !/^(?:есть|ли|у|вас|в|налич|наличии|от|что|аромат|духи|парфюм|бренд|отливант|пробник|флакон|оригинальн|мл|ml|\d+|habt|ihr|gibt|es|auf|lager|von|duft|parfum|do|you|have|any|from|is|available|the|brand|abfullung)$/u.test(word)))) return {...noMatch(lang),followup:q0};
+  if(wantsPyramid&&!exact&&!perfumerMatch&&!filters.length) return noMatch(lang);
+  if(!exact&&!brandMatch&&!perfumerMatch&&!filters.length&&!gender&&!kind&&!ml&&max===Infinity) return unsure(lang);
+  if (!exact && !brandMatch && !perfumerMatch && !filters.length && /(?:[\p{L}] с нот|с ароматом |mit duftnoten |ohne |без )/u.test(raw)) return unsure(lang);
+  const rows=fragrances
+    .filter(r=>(!exact||exactNames.some(x=>x.s===exact.s&&x.r.id===r.id)) && (!brandMatch||r.brand===brandMatch)
+      &&(!perfumerMatch||r.perfumer?.split(/[,;·/&]+/).some(p=>fold(p)===fold(perfumerMatch)))
+      &&(!concentration||(r.concentration&&fold(r.concentration).includes(concentration)))
+      &&(!gender||(r.gender&&((gender==='women'&&/female|women|woman|femme/.test(fold(r.gender)))||(gender==='men'&&/^(male|men|man|homme)$/.test(fold(r.gender)))||fold(r.gender)===gender))))
+    .filter(r=>filters.every(f=>{
+      const list=f.type==='note'?r.notes:f.type==='family'?r.families:r.tags;
+      const has=list.some(l=>scentKey(l)===f.key||scentAliases(l).includes(f.term));
+      // A product with no pyramid cannot be described as definitely free of a note.
+      return f.exclude?Boolean(list.length)&&!has:has;
+    }))
+    .map(r=>({r,formats:r.formats.filter(o=>(!kind||o.kind===kind)&&(!ml||o.ml===ml)&&o.cents<=max).sort((a,b)=>a.cents-b.cents||a.ml-b.ml)}))
+    .filter(x=>x.formats.length)
+    .sort((a,b)=>a.formats[0].cents-b.formats[0].cents||a.r.id-b.r.id);
+  if(!rows.length) return {...noMatch(lang),followup:q0};
+  return {
+    text: exact?ru(lang,'Вот что есть в наличии по этому названию.','Das ist unter diesem Namen auf Lager.')
+    :ru(lang,'Вот подходящие варианты из наличия. Цены указаны за выбранный объём, без доставки.','Diese passenden Düfte sind auf Lager. Die Preise gelten für die angezeigte Größe, ohne Versand.'),
+    cards:rows.slice(0,3).map(({r,formats})=>({
+      id:r.id,name:r.name,brand:r.brand,perfumer:r.perfumer,concentration:r.concentration,
+      formats:formats.slice(0,exact?8:3),
+      matches:[...new Set(filters.filter(f=>!f.exclude).map(f=>f.labels[lang]||f.labels.ru))],
+      ...(exact || wantsPyramid?{pyramid:r.notes.map(n=>({name:n[lang]||n.ru,stage:n.stage})),group:r.families.map(f=>f[lang]||f.ru)}:{})
+    })),followup:q0.slice(-450)
+  };
+}
