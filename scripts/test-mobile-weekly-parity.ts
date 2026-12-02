@@ -13,5 +13,8 @@ assert.equal((carusel.match(/<CarouselItem\b/g) ?? []).length, 1, "Only the shar
 assert.equal((carusel.match(/<StorefrontSlide\b/g) ?? []).length, 5, "All current slide types use the shared frame");
 assert.doesNotMatch(carusel, /ResizeObserver|viewport\.style\.height|storefront-mobile-promo-height/);
 assert.doesNotMatch(gift, /aspect-ratio|height:var\(--storefront-hero-height\)/);
+assert.match(carusel, /<PersianGoldHero active=\{selected === 0\}/);
+assert.match(gift, /@media\(prefers-reduced-motion:no-preference\)/);
+assert.match(gift, /\[data-active="true"\]/);
 assert.match(hero, /WeeklyLuxuryArtwork/);
 console.log("Shared carousel frame: mobile, desktop, weekly, gift, promo and image variants PASS");

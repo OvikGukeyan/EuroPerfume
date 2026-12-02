@@ -93,7 +93,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
     <Carousel className="storefront-carousel mx-auto w-full max-w-[1440px] px-4 md:px-8" opts={{loop:featuredCount+visibleSlides.length>1}} setApi={setApi} plugins={[autoplayPlugin]}>
       <div className="relative">
       <CarouselContent className="storefront-slide-track items-stretch">
-        {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero/></StorefrontSlide>}
+        {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero active={selected === 0}/></StorefrontSlide>}
         {showBlackFriday && <StorefrontSlide key="black-friday-2026"><BlackFridayHero/></StorefrontSlide>}
         {showDay && featured && <StorefrontSlide key="fragrance-week"><FragranceDayHero offer={featured}/></StorefrontSlide>}
         {promotions.map((promotion)=>(

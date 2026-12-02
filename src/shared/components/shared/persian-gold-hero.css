@@ -1,28 +1,78 @@
+/* The shared carousel shell owns dimensions, rounding and clipping. */
 .persian-gold-hero {
-  container-type: size; display:grid; grid-template-columns: 58% 42%;
-  grid-template-areas:"copy bottle" "action bottle"; align-items:center;
-  min-height:0; overflow:hidden;
-  border-radius:20px; color:#fff1d2;
-  background:radial-gradient(ellipse at 79% 49%, #7a5127 0%, #352719 37%, #191713 69%);
-  text-align:center; padding:16px 3%;
+  container-type:size;
+  display:grid;
+  grid-template-columns:minmax(0, 57fr) minmax(0, 43fr);
+  grid-template-areas:"copy art" "action art";
+  grid-template-rows:1fr auto;
+  align-items:center;
+  gap:0 2%;
+  min-height:0;
+  padding:clamp(16px,3vw,34px) clamp(26px,5.8vw,82px);
+  color:#262623;
+  background:radial-gradient(ellipse at 74% 48%,#fffdfa 4%,#f3ede1 57%,transparent 77%),#f7f4ed;
 }
-.persian-gold-hero-copy {grid-area:copy;align-self:end}
-.persian-gold-hero p {margin-block:5px;font-size:clamp(13px,5.4cqh,22px)}
-.persian-gold-hero .persian-gold-hero-brand {letter-spacing:.29em;font-size:clamp(9px,3.8cqh,14px);color:#e7c479;margin-bottom:clamp(6px,3cqh,12px)}
-.persian-gold-hero h2 {font:normal clamp(27px,14cqh,62px)/1.07 Georgia,serif;margin:3px 0}
-.persian-gold-hero .persian-gold-hero-name {color:#efcc7f}
-.persian-gold-hero .persian-gold-hero-limit {font-size:clamp(11px,4.7cqh,17px)}
-.persian-gold-hero-bottle {grid-area:bottle;justify-self:center;width:auto;height:clamp(110px,88cqh,420px);object-fit:contain;filter:drop-shadow(0 10px 24px #170e08a8)}
-.persian-gold-hero a {grid-area:action;align-self:start;justify-self:center;margin-top:clamp(4px,2.4cqh,12px);padding:8px 18px;font-size:clamp(11px,4.7cqh,17px);border:1px solid #d5b476;border-radius:999px;color:#fff1d2}
-.persian-gold-hero a:focus-visible {outline:2px solid #fff;outline-offset:3px}
+.persian-gold-hero-copy {grid-area:copy;align-self:end;min-width:0}
+.persian-gold-hero-brand {font-size:clamp(9px,3.8cqh,13px);font-weight:600;letter-spacing:.18em;color:#554b36}
+.persian-gold-hero-brand span {color:#806330;padding-inline:.35em}
+.persian-gold-hero h2 {margin:clamp(8px,3.7cqh,15px) 0 0;font:normal clamp(31px,18cqh,74px)/.99 Georgia,serif;letter-spacing:-.06em}
+.persian-gold-hero-gift {margin-top:clamp(7px,3.6cqh,14px);font:normal clamp(19px,9cqh,35px)/1.08 Georgia,serif;color:#514322;letter-spacing:-.025em}
+.persian-gold-hero-threshold {margin-top:clamp(4px,1.8cqh,9px);font-size:clamp(12px,4.7cqh,17px)}
+.persian-gold-hero-bottom {grid-area:action;min-width:0;margin-top:clamp(9px,4cqh,17px);padding-bottom:clamp(2px,3cqh,12px)}
+.persian-gold-hero-bottom p {color:#5d574b;font-size:clamp(11px,4.2cqh,15px);line-height:1.35}
+.persian-gold-hero a {
+  display:inline-flex;align-items:center;gap:12px;
+  min-height:38px;margin-top:clamp(5px,3.2cqh,12px);padding:6px 15px;
+  border:1px solid #918775;border-radius:999px;
+  color:#262623;background:#fcfaf5;
+  font-size:clamp(11px,4.2cqh,15px);font-weight:500;
+}
+.persian-gold-hero a:hover {background:#fff;border-color:#554937}
+.persian-gold-hero a:focus-visible {outline:2px solid #5b4926;outline-offset:3px}
+.persian-gold-hero-art {grid-area:art;position:relative;isolation:isolate;display:grid;place-items:center;align-self:stretch;min-height:0;min-width:0}
+.persian-gold-hero-halo {
+  position:absolute;z-index:-1;
+  width:clamp(116px,73%,340px);height:94%;
+  border:1px solid #9c7e433d;border-radius:49% 49% 6% 6% / 43% 43% 5% 5%;
+  background:linear-gradient(150deg,#fffdfa86,transparent 58%,#e0cba535);
+  transform:rotate(8deg);
+}
+.persian-gold-hero-art::after {
+  content:"";position:absolute;z-index:-1;bottom:2%;left:23%;
+  width:54%;height:13%;border-radius:50%;
+  background:radial-gradient(ellipse,#77613945,transparent 70%);
+}
+.persian-gold-hero-light {
+  position:absolute;z-index:-1;inset:8% 8%;border-radius:50%;opacity:0;
+  background:radial-gradient(ellipse at center,#fff 0%,#fff9e2c2 33%,transparent 68%);
+  pointer-events:none;
+}
+.persian-gold-hero-bottle {width:auto;height:clamp(105px,79cqh,340px);max-width:85%;max-height:92%;object-fit:contain;filter:drop-shadow(6px 13px 15px #7052233b)}
 @media(max-width:767px){
- .persian-gold-hero {grid-template-columns:1fr;grid-template-areas:"copy" "bottle" "action";
- grid-template-rows:auto minmax(0,1fr) auto;gap:7px;min-height:0;padding:11px 8px;container-type:normal;
- background:radial-gradient(ellipse at 50% 63%, #75502b 0%, #2d2117 50%, #181612 85%)}
- .persian-gold-hero h2 {font-size:clamp(26px,8vw,48px)}
- .persian-gold-hero p {font-size:clamp(12px,3.7vw,17px);margin-block:2px}
- .persian-gold-hero .persian-gold-hero-brand {font-size:10px;margin-bottom:3px}
- .persian-gold-hero .persian-gold-hero-limit {font-size:clamp(10px,2.8vw,13px)}
- .persian-gold-hero-bottle {height:100%;min-height:0;max-height:clamp(140px,65vw,355px);align-self:center}
- .persian-gold-hero a {font-size:12px;margin:0;padding:7px 15px}
+ .persian-gold-hero {
+   container-type:normal;grid-template-columns:minmax(0,1fr);
+   grid-template-areas:"copy" "art" "action";grid-template-rows:auto minmax(0,1fr) auto;
+   gap:10px;padding:20px 11px 15px;text-align:center;
+   background:radial-gradient(ellipse at 50% 62%,#fffdfa 1%,#f2ebdd 67%,transparent 93%),#f8f5ef;
+ }
+ .persian-gold-hero-brand {font-size:9px;letter-spacing:.15em}
+ .persian-gold-hero h2 {font-size:clamp(32px,10.2vw,58px);margin-top:9px}
+ .persian-gold-hero-gift {font-size:clamp(20px,6.3vw,32px);margin-top:5px}
+ .persian-gold-hero-threshold {font-size:13px;margin-top:4px}
+ .persian-gold-hero-halo {width:min(54%,225px);height:90%}
+ .persian-gold-hero-art::after {width:50%;left:25%}
+ .persian-gold-hero-bottle {height:100%;max-height:clamp(115px,68vw,355px)}
+ .persian-gold-hero-bottom {margin:0;padding:0}
+ .persian-gold-hero-bottom p {font-size:11px}
+ .persian-gold-hero a {min-height:36px;margin-top:6px;font-size:12px}
 }
+@media(prefers-reduced-motion:no-preference){
+ .persian-gold-hero[data-active="true"] .persian-gold-hero-bottle {animation:persian-gold-enter .95s cubic-bezier(.16,.7,.25,1) both}
+ .persian-gold-hero[data-active="true"] .persian-gold-hero-light {animation:persian-gold-glow 1.65s ease-out both}
+}
+@keyframes persian-gold-enter {from{opacity:.52;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes persian-gold-glow {0%{opacity:0;transform:translateX(-14%)}35%{opacity:.75}100%{opacity:0;transform:translateX(15%)}}
+/* The shared arrows normally sit on dark art; keep them legible on ivory. */
+.storefront-carousel:has(.persian-gold-hero[data-active="true"]) .storefront-slide-arrow {color:#625844}
+.storefront-carousel:has(.persian-gold-hero[data-active="true"]) .storefront-slide-arrow svg {filter:none}
+.storefront-carousel:has(.persian-gold-hero[data-active="true"]) .storefront-slide-arrow:focus-visible {outline-color:#625844}

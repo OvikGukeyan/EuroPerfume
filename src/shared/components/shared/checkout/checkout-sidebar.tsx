@@ -56,7 +56,7 @@ export const CheckoutSidebar:FC<Props>=({className,loading,itemLoading,totalAmou
     </label>
     <p id={bonusDescriptionId} className="mt-2 border-t border-[#e8e0d8] pt-2 text-[13px] leading-5 text-[#514843]">{bonusCopy.limit} {bonusCopy.exclusions}</p>
    </div>}
-   {redeemPoints>0&&<div className="flex justify-between gap-2 text-sm text-[#26694a]"><span>{ru?"Резерв баллов до выставления счёта":"Punkte bis zur Rechnung reserviert"}</span><strong>−{formatMoney(redeemPoints/100)} €</strong></div>}
+   {redeemPoints>0&&<div className="flex justify-between gap-2 text-sm text-[#26694a]"><span>{ru?"Резерв баллов до выставления счёта":"Punkte bis zur Rechnung reserviert"}</span><strong className="shrink-0 whitespace-nowrap tabular-nums">−{formatMoney(redeemPoints/100)} €</strong></div>}
    <div className="border-t border-[#e5e5e5] pt-4">
     <div className="flex items-baseline justify-between gap-3">
      <strong className="text-[16px]">{ru?"Итого":"Gesamt"}</strong>
