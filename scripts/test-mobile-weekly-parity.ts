@@ -4,6 +4,7 @@ const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf
 const css = read("../src/shared/components/shared/storefront-hero.css");
 const carusel = read("../src/shared/components/shared/carusel.tsx");
 const gift = read("../src/shared/components/shared/persian-gold-hero.css");
+const persian = read("../src/shared/components/shared/persian-gold-hero.tsx");
 const hero = read("../src/shared/components/shared/fragrance-day-hero.tsx");
 assert.match(css, /\.storefront-slide-track\{align-items:stretch\}/);
 assert.match(css, /\.storefront-slide-frame::before\{[^}]*aspect-ratio:3\.6 \/ 4/);
@@ -15,6 +16,9 @@ assert.doesNotMatch(carusel, /ResizeObserver|viewport\.style\.height|storefront-
 assert.doesNotMatch(gift, /aspect-ratio|height:var\(--storefront-hero-height\)/);
 assert.match(carusel, /<PersianGoldHero active=\{selected === 0\}/);
 assert.match(gift, /@media\(prefers-reduced-motion:no-preference\)/);
-assert.match(gift, /\[data-active="true"\]/);
+assert.match(gift, /\[data-playing="true"\].*animation:persian-gold-enter/);
+assert.match(persian, /active && imageReady && onScreen && pageVisible/);
+assert.match(persian, /bottle\?\.complete && bottle\.naturalWidth > 0/);
+assert.match(persian, /onLoad=\{\(\) => setImageReady\(true\)\}/);
 assert.match(hero, /WeeklyLuxuryArtwork/);
 console.log("Shared carousel frame: mobile, desktop, weekly, gift, promo and image variants PASS");
