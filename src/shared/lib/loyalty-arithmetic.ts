@@ -1,10 +1,12 @@
 /** Deterministic loyalty arithmetic. These helpers do NOT mutate invoices, orders or wallets.
  * All amounts are integer cents, and 100 points = EUR 1.
  */
+export const POINT_REDEMPTION_MAX_PERCENT = 20;
+
 export function pointRedemptionQuote(args:{
  balancePoints:number; eligibleAfterCouponCents:number; maxPercent?:number;
 }):{spendPoints:number;discountCents:number}{
- const {balancePoints,eligibleAfterCouponCents,maxPercent=20}=args;
+ const {balancePoints,eligibleAfterCouponCents,maxPercent=POINT_REDEMPTION_MAX_PERCENT}=args;
  if(!Number.isSafeInteger(balancePoints)||balancePoints<0||!Number.isSafeInteger(eligibleAfterCouponCents)||eligibleAfterCouponCents<0||!Number.isInteger(maxPercent)||maxPercent<0||maxPercent>100)throw Error("INVALID_REDEMPTION");
  // One point is one cent. No shipping, gift products or promotional merchandise is eligible.
  const cap=Math.floor(eligibleAfterCouponCents*maxPercent/100);
