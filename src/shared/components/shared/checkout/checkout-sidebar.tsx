@@ -1,5 +1,6 @@
 "use client";
-import React, { FC } from "react";
+import React, { FC, useId } from "react";
+import { loyaltyRedemptionCopy } from "@/src/shared/lib/loyalty-copy";
 import { formatMoney } from "@/src/shared/lib/money";
 import { deliveryCountryForCheckout } from "@/src/shared/lib/tax";
 import { TaxPriceNotice } from "../tax-price-notice";
@@ -27,6 +28,8 @@ export const CheckoutSidebar:FC<Props>=({className,loading,itemLoading,totalAmou
  const country=deliveryCountryForCheckout({shippingMethod,deliveryCountry,country:billingCountry||"DEU"});
  const ru=useLocale()==="ru";
  const t=useTranslations("Checkout.sidebar");
+ const bonusDescriptionId=useId();
+ const bonusCopy=loyaltyRedemptionCopy(ru);
  return <WhiteBlock className={`overflow-hidden rounded-md border-[#e5e5e5] shadow-none ${className||""}`} contentClassName="p-0">
   <div className="border-b border-[#e9e9e9] bg-[#f7f8f8] px-5 py-5 md:px-6">
    <h2 className="text-[17px] font-semibold tracking-tight text-[#252525]">{ru?"Ваш заказ":"Deine Bestellung"}</h2>
@@ -43,12 +46,16 @@ export const CheckoutSidebar:FC<Props>=({className,loading,itemLoading,totalAmou
    {!!discount&&discount>0&&!!discountAmount&&discountAmount>0&&<div className="flex items-center justify-between gap-3 text-[13px] text-[#26694a]">
     <span className="flex items-center gap-1.5"><TicketPercent size={15}/>{t("discount")} ({discount}%)</span><strong className="tabular-nums">−{formatMoney(discountAmount)} €</strong>
    </div>}
-   {redemptionEnabled&&walletBalance>0&&<label className="flex cursor-pointer items-start gap-3 rounded-md border border-[#e8e0d8] bg-[#faf8f6] px-4 py-3 text-sm">
-    <input type="checkbox" checked={applyPoints} onChange={e=>onApplyPointsChange(e.target.checked)} className="mt-1 h-4 w-4 accent-[#725b53]"/>
-    <span><strong className="block font-medium">{ru?"Использовать бонусы EURO PERFUME CLUB":"EURO PERFUME CLUB Punkte nutzen"}</strong>
-      <span className="block text-xs text-neutral-600">{walletBalance} {ru?"баллов доступно":"Punkte verfügbar"} · {ru?"до 20% подходящих товаров":"bis zu 20% geeigneter Waren"}</span>
-    </span>
-   </label>}
+   {redemptionEnabled&&walletBalance>0&&<div data-loyalty-rules="checkout" className="rounded-md border border-[#e8e0d8] bg-[#faf8f6] p-3.5">
+    <label className="flex cursor-pointer items-start gap-3 text-sm">
+      <input type="checkbox" checked={applyPoints} onChange={e=>onApplyPointsChange(e.target.checked)} aria-describedby={bonusDescriptionId} className="mt-1 h-4 w-4 shrink-0 accent-[#725b53]"/>
+      <span className="min-w-0">
+        <strong className="block font-medium">{ru?"Использовать баллы EURO PERFUME CLUB":"EURO PERFUME CLUB Punkte einlösen"}</strong>
+        <span className="mt-0.5 block text-[13px] leading-5 text-[#514843]">{walletBalance} {ru?"баллов доступно":"Punkte verfügbar"}</span>
+      </span>
+    </label>
+    <p id={bonusDescriptionId} className="mt-2 border-t border-[#e8e0d8] pt-2 text-[13px] leading-5 text-[#514843]">{bonusCopy.limit} {bonusCopy.exclusions}</p>
+   </div>}
    {redeemPoints>0&&<div className="flex justify-between gap-2 text-sm text-[#26694a]"><span>{ru?"Резерв баллов до выставления счёта":"Punkte bis zur Rechnung reserviert"}</span><strong>−{formatMoney(redeemPoints/100)} €</strong></div>}
    <div className="border-t border-[#e5e5e5] pt-4">
     <div className="flex items-baseline justify-between gap-3">
