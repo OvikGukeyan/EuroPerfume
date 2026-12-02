@@ -1,4 +1,4 @@
-import {aliases,contains,fold,norm,recommend,type Answer,type Fragrance,type Label,type Language} from './store-assistant';
+import {aliases,contains,fold,norm,recommend,requiresConfirmedStock,type Answer,type Fragrance,type Label,type Language} from './store-assistant';
 import {externalReferences} from './assistant-fragrance-references';
 
 type Ref={name:string; notes:Label[]; families:Label[]; ids:number[]; source?:string; key:string; variant:string};
@@ -27,12 +27,13 @@ const refs=(data:Fragrance[])=>[
 
 function variant(input:string) {
  const str=fold(input);
+ if(/(?:^| )(?:l ?exclusif|exclusif)(?: |$)/u.test(str))return 'L’Exclusif';
  if(/(?:\bintense\b|\bintensiv\b|интенс|\bl absolu\b|\ble parfum\b)/u.test(str))return 'Other edition';
  if(/(?:\beau de parfum\b|\bedp\b|парфюмированная вода|парфюмерная вода)/u.test(str))return 'Eau de Parfum';
  if(/(?:\beau de toilette\b|\bedt\b|туалетная вода)/u.test(str))return 'Eau de Toilette';
  if(/(?:\bextrait\b|экстракт)/u.test(str))return 'Extrait';
  if(/(?:\belixir\b|эликсир)/u.test(str))return 'Elixir';
- if(/(?:\bparfum$|^духи$)/u.test(str))return 'Parfum';
+ if(/(?:\bparfum(?:$| (?=\d+ (?:ml|мл)))|^духи$)/u.test(str))return 'Parfum';
  return null;
 }
 function readLimit(previous:string,q:string){
@@ -40,7 +41,7 @@ function readLimit(previous:string,q:string){
  const volume=[...s.matchAll(/(?:^|\s)(\d{1,3})\s*(?:мл|ml)(?![\p{L}\p{N}])/giu)].at(-1)?.[1];
  const budget=[...s.matchAll(/(?:до\s*|bis(?: zu)?\s*|не дороже\s*|unter\s*|\b)(\d{1,4}(?:[,.]\d{1,2})?)\s*(?:€|евро|eur\b|euro\b)/giu)].at(-1)?.[1];
  const bottle=[...fold(s).matchAll(/оригинальн\S* флакон|originalflakon|полноразмер\S*|отливант\S*|abfullung\S*/gu)].at(-1)?.[0];
- return [volume&&volume+' ml',budget&&'bis '+budget+' €',bottle].filter(Boolean).join(' ');
+ return [volume&&volume+' ml',budget&&'bis '+budget+' €',bottle,requiresConfirmedStock(s)&&'sofort lieferbar'].filter(Boolean).join(' ');
 }
 const unsure=/^(?:(?:я )?(?:пока не знаю|не знаю|не уверен[а]?|без понятия|затрудняюсь|нет предпочтений|нет любимого)(?: что (?:хочу|люблю))?|(?:ich )?weiss nicht(?: genau)?|weiss ich noch nicht|keine ahnung|keine vorlieben|weiss ich nicht|нет|nein|keins)$/u;
 const start=/(?:хочу.{0,12}(?:аромат|духи|парфюм)|подбери(?:те)?.{0,12}(?:аромат|духи|парфюм)|помо(?:ги|гите).{0,30}(?:выбра|подобра)|не знаю.{0,22}(?:аромат|какой|что выбрать)|ищу.{0,10}(?:аромат|духи|парфюм)|(?:suche|mochte|will).{0,18}(?:duft|parfum)|(?:hilf|hilfe).{0,30}(?:duft|wahl))/u;
@@ -93,7 +94,7 @@ export function guideFragrance(question:string,lang:Language,data:Fragrance[],pr
   if(ref&&(similar.test(q)||/^(?:да|ja|gern|gerne)$/u.test(q)||/(?:^| )(?:без|ohne) /u.test(q)||limit!==(ctx.limit??''))) {
    const screen=/(?:^| )(?:без|ohne) /u.test(q)?question:'';
    const result=recommend([limit,screen].filter(Boolean).join(' '),lang,data,undefined,{notes:ref.notes,families:ref.families,excludeIds:ref.ids});
-   if(!result.cards?.length)return askStyle('pick',t('Близких совпадений по этим условиям не нашлось. Можем сменить направление или попробовать другой объём и бюджет. Что предпочтёте?','Unter diesen Bedingungen finde ich nichts Ähnliches. Wir können die Duftrichtung, Größe oder das Budget ändern. Was möchten Sie versuchen?'));
+   if(!result.cards?.length)return askStyle('pick',requiresConfirmedStock(limit)?result.text:t('Близких совпадений по этим условиям не нашлось. Можем сменить направление или попробовать другой объём и бюджет. Что предпочтёте?','Unter diesen Bedingungen finde ich nichts Ähnliches. Wir können die Duftrichtung, Größe oder das Budget ändern. Was möchten Sie versuchen?'));
    return {...result,text:t('Из нашего каталога я бы начал с этих вариантов. Под каждым указано, что совпадает с вашим ориентиром.','Ich würde diese Düfte aus unserem Sortiment zuerst probieren. Unter jedem sehen Sie, was mit Ihrem Referenzduft übereinstimmt.'),followup:marker+JSON.stringify({stage:'direction',key:ref.key,limit})};
   }
   if(unsure.test(q))return askStyle('pick');

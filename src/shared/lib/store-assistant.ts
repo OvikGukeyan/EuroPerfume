@@ -113,6 +113,7 @@ export function faq(q0:string,lang:Language): Answer | null {
   return null;
 }
 
+export const requiresConfirmedStock=(text:string)=>/(?:точно в налич|только в налич|на складе|точно можно отправить|можно сразу отправить|готов[а-я]* к отправке|подтвержденн[а-я]* остат|sofort verfugbar|bestand bestatigt|sofort lieferbar|sofort versandfertig|physisch auf lager|tatsachlich auf lager)/u.test(fold(text));
 export type Similarity = {notes:Label[]; families:Label[]; excludeIds:number[]};
 export function recommend(input:string,lang:Language,data:Fragrance[],previous?:string,similarity?:Similarity): Answer {
   const current=fold(input);
@@ -129,7 +130,7 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
   const kind=formatHits.length ? (/отливант|пробник|abfullung|duftprobe|decant/.test(formatHits.at(-1)![0])?'decant':'bottle') : null;
   const concentration= /\b(extrait|parfum extrait)\b|экстракт/u.test(raw)?'extrait':/\b(eau de toilette|edt)\b/u.test(raw)?'toilette':/\b(eau de parfum|edp)\b/u.test(raw)?'eau de parfum':null;
   const gender = /(?:унисекс|unisex)/u.test(raw)?'unisex':/(?:женски|женское|damenduft|fur frauen|for women)/u.test(raw)?'women':/(?:мужски|мужское|herrenduft|fur manner|for men)/u.test(raw)?'men':null;
-  const confirmedOnly=/(?:точно в налич|только в налич|на складе|точно можно отправить|можно сразу отправить|готов[а-я]* к отправке|sofort lieferbar|sofort versandfertig|physisch auf lager|tatsachlich auf lager)/u.test(raw);
+  const confirmedOnly=requiresConfirmedStock(raw);
   const fragrances=data.filter(r=>r.formats.length);
   const brandMatch=[...new Set(data.map(r=>r.brand))].flatMap(b=>aliases(b).filter(k=>contains(q,k)).map(k=>({b,k}))).sort((a,b)=>b.k.length-a.k.length)[0]?.b;
   const perfumerMatch=[...new Set(data.map(r=>r.perfumer).filter((s):s is string=>Boolean(s)))].flatMap(p=>p.split(/[,;·/&]+/).flatMap(one=>aliases(one).filter(k=>contains(q,k)).map(k=>({p:one,k})))).sort((a,b)=>b.k.length-a.k.length)[0]?.p;

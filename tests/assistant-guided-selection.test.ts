@@ -54,3 +54,36 @@ test('an in-catalog favorite is not recommended to itself; exact checks still wo
  a.deepEqual(same.cards?.map(c=>c.id),[1]);
  a.deepEqual(guideFragrance('Есть ли Synthetic Favorite?','ru',catalog).cards?.map(c=>c.id),[6]);
 });
+for(const lang of ['ru','de'] as const){
+ const ru=lang==='ru';
+ test(lang+': confirmed dispatch survives both consultation paths and excludes unconfirmed stock',()=>{
+  const inStock=(item:Fragrance):Fragrance=>({...item,formats:item.formats.map(f=>({...f,physicalStock:true}))});
+  const sample=[...catalog,inStock({...catalog[0],id:8,name:'Synthetic Confirmed Wood'}),inStock({...catalog[1],id:9,name:'Synthetic Confirmed Citrus'})];
+  const ask=(q:string,p?:string,data=sample)=>guideFragrance(q,lang,data,p);
+  const intro=ask(ru?'Хочу аромат, только то, что можно сразу отправить. 5 мл до 25 €':'Ich suche ein Parfum, nur sofort lieferbar. 5 ml bis 25 €');
+  const recent=ask(intro.choices!.at(-1)!,intro.followup);
+  const reference=ask('Bleu de Chanel EDP',recent.followup);
+  const same=ask(reference.choices![0],reference.followup);
+  a.deepEqual(same.cards?.map(c=>c.id),[8]);
+  const missing=ask(reference.choices![0],reference.followup,catalog);
+  a.equal(missing.cards,undefined);
+  a.match(missing.text,ru?/подтверждённым складским остатком/:/bestätigtem Lagerbestand/);
+  const other=ask(reference.choices![1],reference.followup);
+  a.deepEqual(ask(other.choices![0],other.followup).cards?.map(c=>c.id),[9]);
+  a.equal(ask(other.choices![0],other.followup,catalog).cards,undefined);
+ });
+}
+test('Bleu de Chanel requires the exact edition and can identify a directly stated version',()=>{
+ const intro=guideFragrance('Хочу аромат','ru',catalog);
+ const recent=guideFragrance('Не знаю','ru',catalog,intro.followup);
+ const line=guideFragrance('Bleu de Chanel','ru',catalog,recent.followup);
+ a.equal(line.referenceSource,undefined);
+ a.deepEqual(new Set(line.choices),new Set(['Eau de Toilette','Eau de Parfum','Parfum','L’Exclusif']));
+ for(const [variant,sku] of [['EDT','107460'],['EDP','107360'],['Parfum','107180'],['L’Exclusif','107220']] as const){
+  const picked=guideFragrance(variant,'ru',catalog,line.followup);
+  const exact=guideFragrance('Bleu de Chanel '+variant,'ru',catalog,recent.followup);
+  a.ok(picked.referenceSource?.includes(sku),variant);
+  a.equal(exact.referenceSource,picked.referenceSource,variant);
+  a.equal(exact.cards,undefined);
+ }
+});
