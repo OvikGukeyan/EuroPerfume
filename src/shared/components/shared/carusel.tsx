@@ -24,6 +24,11 @@ import { Languages, Slide, SlideImage } from "@prisma/client";
 import { useLocale } from "next-intl";
 import { Link } from "@/src/i18n/navigation";
 
+// Every homepage slide, including future campaigns, gets the same outer geometry.
+function StorefrontSlide({children}: {children: React.ReactNode}) {
+  return <CarouselItem className="storefront-slide w-full"><div className="storefront-slide-frame">{children}</div></CarouselItem>;
+}
+
 interface Props {
   persianGoldGift?: boolean;
   slides: (Slide & { images: SlideImage[] })[];
@@ -75,50 +80,31 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   const slideCount = featuredCount + visibleSlides.length;
   useEffect(()=>{
     if(!api) return;
-    const viewport = api.rootNode();
-    const update=()=>{
-      // On phones the weekly hero uses the ACTUAL height of a promotion card,
-      // not viewport width. This keeps both featured slides identical on iPhones.
-      if(window.matchMedia("(max-width: 767px)").matches){
-        const campaignSlides=api.slideNodes().filter(node=>node.querySelector(".desktop-promotion"));
-        const heights=campaignSlides.map(node=>node.querySelector("section")?.getBoundingClientRect().height||0).filter(h=>h>0);
-        if(heights.length){
-          const height=Math.ceil(Math.max(...heights));
-          viewport.style.setProperty("--storefront-mobile-promo-height",`${height}px`);
-        }else viewport.style.removeProperty("--storefront-mobile-promo-height");
-      }else viewport.style.removeProperty("--storefront-mobile-promo-height");
-      const index = api.selectedScrollSnap();
-      setSelected(index);
-      const slide = api.slideNodes()[index];
-      if (slide) viewport.style.height = `${Math.ceil(slide.getBoundingClientRect().height)}px`;
-    };
-    viewport.style.transition = "height 220ms ease";
-    const observer = new ResizeObserver(update);
-    api.slideNodes().forEach(slide => observer.observe(slide));
+    const update = () => setSelected(api.selectedScrollSnap());
     update();
-    api.on("select",update);
-    api.on("reInit",update);
-    return ()=>{ observer.disconnect(); api.off("select",update);api.off("reInit",update);viewport.style.removeProperty("height");viewport.style.removeProperty("transition");viewport.style.removeProperty("--storefront-mobile-promo-height"); };
-  },[api, showGift]);
+    api.on("select", update);
+    api.on("reInit", update);
+    return () => { api.off("select", update); api.off("reInit", update); };
+  },[api]);
   if (!visibleSlides.length && !featuredCount) {
     return null;
   }
   return (
     <Carousel className="storefront-carousel mx-auto w-full max-w-[1440px] px-4 md:px-8" opts={{loop:featuredCount+visibleSlides.length>1}} setApi={setApi} plugins={[autoplayPlugin]}>
       <div className="relative">
-      <CarouselContent className="items-start">
-        {showGift && <CarouselItem className="w-full" key="persian-gold-gift"><PersianGoldHero/></CarouselItem>}
-        {showBlackFriday && <CarouselItem className="w-full" key="black-friday-2026"><BlackFridayHero/></CarouselItem>}
-        {showDay && featured && <CarouselItem className="w-full" key="fragrance-week"><FragranceDayHero offer={featured}/></CarouselItem>}
-        {promotions.map((promotion,index)=>(
-          <CarouselItem className="w-full" key={promotion.slug}>
+      <CarouselContent className="storefront-slide-track items-stretch">
+        {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero/></StorefrontSlide>}
+        {showBlackFriday && <StorefrontSlide key="black-friday-2026"><BlackFridayHero/></StorefrontSlide>}
+        {showDay && featured && <StorefrontSlide key="fragrance-week"><FragranceDayHero offer={featured}/></StorefrontSlide>}
+        {promotions.map((promotion)=>(
+          <StorefrontSlide key={promotion.slug}>
             <PromotionHero promotion={promotion}/>
-          </CarouselItem>
+          </StorefrontSlide>
         ))}
-        {visibleSlides.map((slide, index) => (
-          <CarouselItem key={index} className="w-full">
-            <Link href={slide.href}>
-              <div className="legacy-slide-frame relative w-full aspect-[3.6/4] md:aspect-[10/3.5]">
+        {visibleSlides.map((slide) => (
+          <StorefrontSlide key={slide.id}>
+            <Link href={slide.href} className="storefront-legacy-link">
+              <div className="legacy-slide-frame relative w-full">
                 <picture className="w-full h-full">
                   <source media="(max-width: 767px)" srcSet={slide.images.find((img) => img.language === language)?.mobileImg} />
                   <source
@@ -135,7 +121,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
                 </picture>
               </div>
             </Link>
-          </CarouselItem>
+          </StorefrontSlide>
         ))}
       </CarouselContent>
       {slideCount > 1 && <>

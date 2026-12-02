@@ -1,8 +1,29 @@
+/* One frame for all carousel variants. Mobile stretches the whole track to the
+   tallest content at this width, without per-slide JS measurements or clipping
+   a longer translated offer. Desktop keeps the existing viewport-aware height. */
+.storefront-slide-track{align-items:stretch}
+.storefront-slide{display:flex}
+.storefront-slide-frame{
+ display:grid;grid-template-columns:minmax(0,1fr);flex:1;min-width:0;
+ width:100%;border-radius:22px;overflow:hidden;
+}
+/* Shared sizing spacer, sharing the same cell as the content, not a crop. */
+.storefront-slide-frame::before{content:"";grid-area:1/1;aspect-ratio:3.6 / 4;width:100%;align-self:start;pointer-events:none}
+.storefront-slide-frame>*{grid-area:1/1;min-width:0}
+.storefront-slide-frame>section,.storefront-slide-frame>.storefront-legacy-link{
+ width:100%;border-radius:0;
+}
+.storefront-legacy-link{display:grid;grid-template-columns:minmax(0,1fr)}
+.storefront-legacy-link .legacy-slide-frame{min-height:0}
+@media(min-width:768px){
+ .storefront-slide-frame{height:var(--storefront-hero-height);min-height:0;border-radius:32px}
+ .storefront-slide-frame::before{display:none}
+ .storefront-slide-frame>section{min-height:0}
+}
 @media (min-width:768px){
  .storefront-carousel{--storefront-hero-height:clamp(240px,calc(100svh - 240px),380px)}
  .storefront-desktop-hero{height:var(--storefront-hero-height);min-height:0;overflow:hidden}
  .storefront-desktop-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
- .storefront-carousel .legacy-slide-frame{height:var(--storefront-hero-height);aspect-ratio:auto}
  .storefront-carousel>nav{margin-top:10px;min-height:26px}
  .desktop-fragrance-copy{position:relative;z-index:2;display:flex;height:100%;width:53%;flex-direction:column;align-items:flex-start;justify-content:center;gap:9px;padding:20px clamp(26px,4vw,60px)}
  .desktop-fragrance-copy h2{font-size:clamp(28px,4.8vh,43px);line-height:1.02;letter-spacing:-.04em;max-width:440px}
@@ -131,9 +152,6 @@
 }
 .weekly-luxury-placeholder{height:75%;width:48%;border-radius:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18)}
 @media(min-width:768px){
- .storefront-carousel .weekly-luxury-artwork{
-  height:var(--storefront-hero-height);min-height:0;aspect-ratio:auto;
- }
  .weekly-luxury-artwork{
   height:var(--storefront-hero-height,380px);
   min-height:0;
@@ -190,28 +208,21 @@
 .weekly-luxury-bottle{mix-blend-mode:normal;-webkit-mask-image:none;mask-image:none}
 
 
-/* Mobile week-of-the-fragrance parity: all image slides use 3.6:4.
-   Use the carousel ITEM width, never 113vw (screen width differs from
-   the padded slide width and was causing a taller, partially clipped panel).
-   Desktop campaign height and admin preview are intentionally untouched. */
+/* The weekly slide content fills the shared frame; admin preview is separate. */
+.storefront-slide-frame .weekly-luxury-hero,
+.storefront-slide-frame .weekly-luxury-link{
+ display:grid;
+ grid-template-rows:minmax(0,1fr);
+ width:100%;
+ min-width:0;
+}
+.storefront-slide-frame .weekly-luxury-artwork:not(.weekly-luxury-preview){
+ width:100%;
+ min-width:0;
+ min-height:0;
+ height:auto;
+}
 @media(max-width:767px){
- .storefront-carousel .weekly-luxury-hero,
- .storefront-carousel .weekly-luxury-link{
-  display:block;
-  width:100%;
-  max-width:100%;
-  min-width:0;
- }
- .storefront-carousel .weekly-luxury-artwork:not(.weekly-luxury-preview){
-  width:100%;
-  max-width:100%;
-  min-width:0;
-  /* Match the measured promotion card when one is present.
-     Fall back to regular carousel imagery sizing when there is no promo. */
-  height:var(--storefront-mobile-promo-height,auto);
-  min-height:0;
-  aspect-ratio:3.6 / 4;
- }
  .storefront-carousel .weekly-luxury-artwork:not(.weekly-luxury-preview) .weekly-luxury-copy{
   box-sizing:border-box;
   width:62%;
