@@ -43,3 +43,16 @@ test('confirmed stock is distinct from eligible catalog decants',()=>{
  a.deepEqual(ids(recommend('Sample Violet','ru',rows)),[7]);
  a.deepEqual(ids(recommend('Sample Violet только в наличии','ru',rows)),[]);
 });
+test('a short dedicated purchase query cannot fall through to unrelated catalog matches',()=>{
+ const rows=db.filter(p=>p.id!==4);
+ a.deepEqual(ids(recommend('Есть The Persian Gold 5 мл купить отдельно, не подарок?','ru',rows)),[]);
+ a.deepEqual(ids(recommend('Есть вымышленное название 5 мл?','ru',rows)),[]);
+ a.deepEqual(ids(recommend('Kann ich The Persian Gold 5 ml separat kaufen?','de',rows)),[]);
+ a.deepEqual(ids(recommend('Есть Fleur du Mal 5 мл?','ru',rows)),[3]);
+});
+test('dispatch readiness does not fall back to unconfirmed quantities',()=>{
+ const rows=db.map(r=>({...r,formats:r.formats.map(f=>({...f,physicalStock:false}))}));
+ const result=recommend('Только то, что точно можно отправить: 5 мл до 25 €, инжир, без ванили','ru',rows);
+ a.deepEqual(ids(result),[]);
+ a.match(result.text,/подтверждённ/);
+});

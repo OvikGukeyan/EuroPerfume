@@ -110,7 +110,7 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
   const kind=formatHits.length ? (/отливант|пробник|abfullung|duftprobe|decant/.test(formatHits.at(-1)![0])?'decant':'bottle') : null;
   const concentration= /\b(extrait|parfum extrait)\b|экстракт/u.test(raw)?'extrait':/\b(eau de toilette|edt)\b/u.test(raw)?'toilette':/\b(eau de parfum|edp)\b/u.test(raw)?'eau de parfum':null;
   const gender = /(?:унисекс|unisex)/u.test(raw)?'unisex':/(?:женски|женское|damenduft|fur frauen|for women)/u.test(raw)?'women':/(?:мужски|мужское|herrenduft|fur manner|for men)/u.test(raw)?'men':null;
-  const confirmedOnly=/(?:точно в налич|только в налич|на складе|sofort lieferbar|physisch auf lager|tatsachlich auf lager)/u.test(raw);
+  const confirmedOnly=/(?:точно в налич|только в налич|на складе|точно можно отправить|можно сразу отправить|готов[а-я]* к отправке|sofort lieferbar|sofort versandfertig|physisch auf lager|tatsachlich auf lager)/u.test(raw);
   const fragrances=data.filter(r=>r.formats.length);
   const brandMatch=[...new Set(data.map(r=>r.brand))].flatMap(b=>aliases(b).filter(k=>contains(q,k)).map(k=>({b,k}))).sort((a,b)=>b.k.length-a.k.length)[0]?.b;
   const perfumerMatch=[...new Set(data.map(r=>r.perfumer).filter((s):s is string=>Boolean(s)))].flatMap(p=>p.split(/[,;·/&]+/).flatMap(one=>aliases(one).filter(k=>contains(q,k)).map(k=>({p:one,k})))).sort((a,b)=>b.k.length-a.k.length)[0]?.p;
@@ -131,7 +131,7 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
   const filters=[...noteMap.values()].filter(x=>x.type!=='tag'||![...noteMap.values()].some(y=>y.type==='family'&&x.term===y.term));
   const unknownPerfumer=!perfumerMatch && !exact && /(?:парфюмер[а-я]* |kreiert von |parfumeur |parfumer |perfumer )/u.test(raw);
   if(unknownPerfumer) return {...noMatch(lang),followup:q0};
-  const availabilityQuestion=/(?:есть ли|у вас есть|в наличии ли|habt ihr|gibt es|is .*available|do you have)/u.test(raw);
+  const availabilityQuestion=/(?:^(?:есть|имеется) |есть ли|у вас есть|в наличии ли|купить отдельно|habt ihr|gibt es|separat kaufen|einzeln kaufen|is .*available|do you have)/u.test(raw);
   if(availabilityQuestion && !exact && !perfumerMatch && !filters.length && (!brandMatch || q
     .split(' ').filter(Boolean).some(word=>!aliases(brandMatch).some(k=>k.split(' ').includes(word)) &&
     !/^(?:есть|ли|у|вас|в|налич|наличии|от|что|аромат|духи|парфюм|бренд|отливант|пробник|флакон|оригинальн|мл|ml|\d+|habt|ihr|gibt|es|auf|lager|von|duft|parfum|do|you|have|any|from|is|available|the|brand|abfullung)$/u.test(word)))) return {...noMatch(lang),followup:q0};
@@ -152,7 +152,10 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
     .map(r=>({r,formats:r.formats.filter(o=>(!kind||o.kind===kind)&&(!ml||o.ml===ml)&&o.cents<=max&&(!confirmedOnly||o.physicalStock===true)).sort((a,b)=>a.cents-b.cents||a.ml-b.ml)}))
     .filter(x=>x.formats.length)
     .sort((a,b)=>a.formats[0].cents-b.formats[0].cents||a.r.id-b.r.id);
-  if(!rows.length) return {...noMatch(lang),followup:q0};
+  if(!rows.length) return confirmedOnly ? {
+    text:ru(lang,'По этим условиям не нашёл ароматов с подтверждённым складским остатком. Можешь уточнить наличие у команды магазина.','Zu diesen Filtern finde ich keinen Duft mit bestätigtem Lagerbestand. Unser Team kann den Bestand prüfen.'),
+    followup:q0.slice(-450),support:true,
+  } : {...noMatch(lang),followup:q0.slice(-450)};
   return {
     text: exact?ru(lang,'Вот доступные варианты по этому названию.','Diese Varianten sind unter diesem Namen verfügbar.')
     :ru(lang,'Вот подходящие варианты из нашего каталога. Цены за указанный объём, без доставки.','Diese verfügbaren Düfte passen zu deiner Suche. Die Preise gelten für die angezeigte Größe, ohne Versand.'),

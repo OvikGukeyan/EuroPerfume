@@ -47,6 +47,8 @@ export async function GET() {
       withPerfumers:stocked.filter(r=>r.perfumer?.trim()).length,withNotes:stocked.filter(r=>r.notes.length).length,
       exactMatchRu:verify('ru'),exactMatchDe:verify('de'),unknownExcluded:
         !(recommend('У вас есть BDK Пример несущестующего названия?','ru',data).cards?.length),
+      giftPurchaseExcluded: !(recommend('Есть The Persian Gold 5 мл купить отдельно, не подарок?','ru',data).cards?.length),
+      dispatchOnly: !(recommend('Только то, что точно можно отправить: 5 мл до 25 €, инжир, без ванили','ru',data).cards?.some(card=>card.formats.some(f=>!f.physicalStock))),
       syntheticOrderOnly: true,emailDisabled: true},{headers});
   } catch {
     return NextResponse.json({catalogConnected:false},{status:503,headers});
