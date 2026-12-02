@@ -38,3 +38,8 @@ test('test shipments and support are simulated',()=>{
  a.equal(faq('Написать в поддержку','ru')!.support,true);
  a.match(faq('Что с доставкой DHL?','ru')!.text,/4,95/);
 });
+test('confirmed stock is distinct from eligible catalog decants',()=>{
+ const rows=[row(7,'Sample Violet','Test Brand',{formats:[{kind:'decant',ml:5,cents:1500,physicalStock:false}]})];
+ a.deepEqual(ids(recommend('Sample Violet','ru',rows)),[7]);
+ a.deepEqual(ids(recommend('Sample Violet только в наличии','ru',rows)),[]);
+});

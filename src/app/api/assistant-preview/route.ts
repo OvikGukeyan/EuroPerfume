@@ -42,7 +42,8 @@ export async function GET() {
       const {ml,cents}=sample.formats[0];
       return recommend(`${sample.name} ${ml} ml`,language,data).cards?.some(c=>c.id===sample.id&&c.formats.some(f=>f.cents===cents&&f.ml===ml))??false;
     };
-    return NextResponse.json({catalogConnected:stocked.length>0,stocked:stocked.length,
+    return NextResponse.json({catalogConnected:stocked.length>0,selectable:stocked.length,
+      hasConfirmedInventory:stocked.filter(r=>r.formats.some(f=>f.physicalStock)).length,
       withPerfumers:stocked.filter(r=>r.perfumer?.trim()).length,withNotes:stocked.filter(r=>r.notes.length).length,
       exactMatchRu:verify('ru'),exactMatchDe:verify('de'),unknownExcluded:
         !(recommend('У вас есть BDK Пример несущестующего названия?','ru',data).cards?.length),

@@ -30,14 +30,16 @@ export async function storeAssistantCatalog():Promise<Fragrance[]> {
   const labels=(x:{labelRu:string;labelDe:string})=>({ru:x.labelRu,de:x.labelDe});
   return rows.map(p=>{
     const formats:Format[]=[];
-    const append=(kind:Format['kind'], ml:number, source: Parameters<typeof offerPrices>[0], quantity:number)=>{
+    const append=(kind:Format['kind'], ml:number, source: Parameters<typeof offerPrices>[0], quantity:number, physicalStock:boolean)=>{
       if(!Number.isInteger(ml)||ml<=0 || !Number.isFinite(Number(source.price)) || Number(source.price)<=0)return;
       const cents=Math.round(offerPrices(source,quantity,kind==='decant',now).effective*100);
-      if(cents>0) formats.push({kind,ml,cents});
+      if(cents>0) formats.push({kind,ml,cents,physicalStock});
     };
-    if(p.available&&p.productGroup.onTap) for(const ml of volumes) if(p.stockMl>=ml) append('decant',ml,p,ml);
+    // The storefront authorizes decants by published availability, not stockMl.
+    // In particular, zero here is not a reliable out-of-stock signal for decants.
+    if(p.available&&p.productGroup.onTap) for(const ml of volumes) append('decant',ml,p,ml,p.stockMl>=ml);
     for(const bottle of [...(p.productGroupId===31?[p]:[]),...p.fullBottles]) {
-      if(bottle.available && bottle.stockPieces>0) append('bottle',Number(bottle.volume),bottle,1);
+      if(bottle.available && bottle.stockPieces>0) append('bottle',Number(bottle.volume),bottle,1,true);
     }
     return {id:p.id,name:fragranceName(p.name),brand:p.brand.name,perfumer:p.perfumer,
       concentration:p.concentration,gender:p.gender,formats,

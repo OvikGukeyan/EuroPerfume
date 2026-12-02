@@ -47,7 +47,7 @@ export function AssistantPreview({language}:{language:Language}) {
       <div className="ep-assistant-log" role="log" aria-label={t('Переписка','Unterhaltung')} aria-live="polite">
         <div className="ep-assistant-welcome">
           <Sparkles size={20} aria-hidden="true"/>
-          <p>{t('Подберу аромат из наличия EURO PERFUME. Назови любимую ноту, бренд или парфюмера, а ещё можешь указать объём и бюджет.','Ich finde Düfte, die bei EURO PERFUME auf Lager sind. Nenne eine Note, Marke oder einen Parfümeur und gerne auch Größe und Budget.')}</p>
+          <p>{t('Подберу аромат из доступного ассортимента EURO PERFUME. Назови любимую ноту, бренд или парфюмера, а ещё можешь указать объём и бюджет.','Ich finde Düfte aus dem verfügbaren Sortiment von EURO PERFUME. Nenne eine Note, Marke oder einen Parfümeur und gerne auch Größe und Budget.')}</p>
         </div>
         {!lines.length && <div className="ep-assistant-ideas">{ideas.map(i=><button type="button" key={i} onClick={()=>void ask(i)}>{i}</button>)}</div>}
         {lines.map((l,i)=>'user' in l?<div key={i} className="ep-msg-user">{l.user}</div>:<div key={i} className="ep-msg-bot">
@@ -62,7 +62,7 @@ export function AssistantPreview({language}:{language:Language}) {
               const names=c.pyramid?.filter(x=>x.stage===stage).map(x=>x.name);
               return names?.length?<p key={stage}>{label}: {names.join(', ')}</p>:null;
             })}</details>:null}
-            <ul>{c.formats.map((f,j)=><li key={j}>{f.kind==='decant'?t('Отливант','Abfüllung'):t('Флакон','Flakon')} · {f.ml} {t('мл','ml')} · <strong>{price(f.cents)}</strong></li>)}</ul>
+            <ul>{c.formats.map((f,j)=><li key={j}>{f.kind==='decant'?t('Отливант','Abfüllung'):t('Флакон','Flakon')} · {f.ml} {t('мл','ml')} · <strong>{price(f.cents)}</strong>{f.physicalStock===false && <small className="ep-stock-note"> · {t('остаток не подтверждён','Lagerbestand nicht bestätigt')}</small>}</li>)}</ul>
           </article>)}
           {l.bot.link&&<a className="ep-answer-link" href={href(l.bot.link)} target="_blank" rel="noreferrer">{t('Открыть на сайте','Im Shop ansehen')} <ArrowUpRight size={13}/></a>}
           {l.bot.support&&<button className="ep-answer-link" type="button" onClick={()=>{setSupport(!support);setSimulated(false);}}>{t('Открыть форму обращения','Kontaktformular öffnen')} <ArrowUpRight size={13}/></button>}

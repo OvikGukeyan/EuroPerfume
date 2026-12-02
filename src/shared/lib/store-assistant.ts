@@ -1,6 +1,6 @@
 export type Language = 'ru' | 'de';
 export type Label = Record<Language, string>;
-export type Format = {ml: number; cents: number; kind: 'decant' | 'bottle'};
+export type Format = {ml: number; cents: number; kind: 'decant' | 'bottle'; physicalStock?: boolean};
 export type Fragrance = {
   id: number; name: string; brand: string; perfumer: string | null;
   concentration: string | null; tags: Label[]; gender: string | null;
@@ -72,7 +72,7 @@ const negated = (q:string,key:string) => {
   return i>=0 && negative.test((' '+q+' ').slice(0,i).trimEnd()+' ');
 };
 const ru = (lang:Language,a:string,b:string) => lang==='ru'?a:b;
-const noMatch = (lang:Language):Answer => ({text:ru(lang,'По этим условиям сейчас нет совпадений в наличии. Могу поискать в нашем каталоге, если изменить объём, бюджет или одну из нот.','Aktuell ist kein passender Duft auf Lager. Wir können mit einer anderen Größe, einem anderen Budget oder einer anderen Duftnote weitersuchen.')});
+const noMatch = (lang:Language):Answer => ({text:ru(lang,'По этим условиям сейчас нет доступных совпадений в нашем каталоге. Могу поискать в нашем каталоге, если изменить объём, бюджет или одну из нот.','Aktuell ist kein passender Duft in unserem Sortiment verfügbar. Wir können mit einer anderen Größe, einem anderen Budget oder einer anderen Duftnote weitersuchen.')});
 const unsure = (lang:Language):Answer => ({text:ru(lang,'Не хочу гадать. Напиши название, бренд или парфюмера, либо укажи 1–2 ноты, объём и бюджет. Если вопрос не о подборе, могу показать, как обратиться в поддержку.','Ich möchte nicht raten. Nenne mir einen Duft, eine Marke oder einen Parfümeur, oder beschreibe 1–2 Noten, Größe und Budget. Bei anderen Fragen helfe ich dir, den Support zu erreichen.'),support:true});
 const scentKey = (note:Label) => [norm(note.ru), norm(note.de)].join('|');
 
@@ -110,6 +110,7 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
   const kind=formatHits.length ? (/отливант|пробник|abfullung|duftprobe|decant/.test(formatHits.at(-1)![0])?'decant':'bottle') : null;
   const concentration= /\b(extrait|parfum extrait)\b|экстракт/u.test(raw)?'extrait':/\b(eau de toilette|edt)\b/u.test(raw)?'toilette':/\b(eau de parfum|edp)\b/u.test(raw)?'eau de parfum':null;
   const gender = /(?:унисекс|unisex)/u.test(raw)?'unisex':/(?:женски|женское|damenduft|fur frauen|for women)/u.test(raw)?'women':/(?:мужски|мужское|herrenduft|fur manner|for men)/u.test(raw)?'men':null;
+  const confirmedOnly=/(?:точно в налич|только в налич|на складе|sofort lieferbar|physisch auf lager|tatsachlich auf lager)/u.test(raw);
   const fragrances=data.filter(r=>r.formats.length);
   const brandMatch=[...new Set(data.map(r=>r.brand))].flatMap(b=>aliases(b).filter(k=>contains(q,k)).map(k=>({b,k}))).sort((a,b)=>b.k.length-a.k.length)[0]?.b;
   const perfumerMatch=[...new Set(data.map(r=>r.perfumer).filter((s):s is string=>Boolean(s)))].flatMap(p=>p.split(/[,;·/&]+/).flatMap(one=>aliases(one).filter(k=>contains(q,k)).map(k=>({p:one,k})))).sort((a,b)=>b.k.length-a.k.length)[0]?.p;
@@ -148,13 +149,13 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
       // A product with no pyramid cannot be described as definitely free of a note.
       return f.exclude?Boolean(list.length)&&!has:has;
     }))
-    .map(r=>({r,formats:r.formats.filter(o=>(!kind||o.kind===kind)&&(!ml||o.ml===ml)&&o.cents<=max).sort((a,b)=>a.cents-b.cents||a.ml-b.ml)}))
+    .map(r=>({r,formats:r.formats.filter(o=>(!kind||o.kind===kind)&&(!ml||o.ml===ml)&&o.cents<=max&&(!confirmedOnly||o.physicalStock===true)).sort((a,b)=>a.cents-b.cents||a.ml-b.ml)}))
     .filter(x=>x.formats.length)
     .sort((a,b)=>a.formats[0].cents-b.formats[0].cents||a.r.id-b.r.id);
   if(!rows.length) return {...noMatch(lang),followup:q0};
   return {
-    text: exact?ru(lang,'Вот что есть в наличии по этому названию.','Das ist unter diesem Namen auf Lager.')
-    :ru(lang,'Вот подходящие варианты из наличия. Цены указаны за выбранный объём, без доставки.','Diese passenden Düfte sind auf Lager. Die Preise gelten für die angezeigte Größe, ohne Versand.'),
+    text: exact?ru(lang,'Вот доступные варианты по этому названию.','Diese Varianten sind unter diesem Namen verfügbar.')
+    :ru(lang,'Вот подходящие варианты из нашего каталога. Цены за указанный объём, без доставки.','Diese verfügbaren Düfte passen zu deiner Suche. Die Preise gelten für die angezeigte Größe, ohne Versand.'),
     cards:rows.slice(0,3).map(({r,formats})=>({
       id:r.id,name:r.name,brand:r.brand,perfumer:r.perfumer,concentration:r.concentration,
       formats:formats.slice(0,exact?8:3),
