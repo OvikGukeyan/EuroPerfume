@@ -29,3 +29,25 @@ export async function POST(req:NextRequest) {
     return NextResponse.json({text:language==='ru'?'Каталог сейчас недоступен. Я не буду гадать. Попробуй ещё раз.':'Der Katalog ist gerade nicht erreichbar. Bitte versuche es erneut.',support:true},{status:503,headers});
   }
 }
+
+// Read-only preview smoke check. No customer data or catalog records in the response.
+export async function GET() {
+  if(!storeAssistantPreviewAllowed()) return new NextResponse(null,{status:404,headers});
+  try {
+    const data=await storeAssistantCatalog();
+    const stocked=data.filter(r=>r.formats.length);
+    const sample=stocked.find(r=>r.id===709)??stocked[0];
+    const verify=(language:'ru'|'de')=> {
+      if(!sample) return false;
+      const {ml,cents}=sample.formats[0];
+      return recommend(`${sample.name} ${ml} ml`,language,data).cards?.some(c=>c.id===sample.id&&c.formats.some(f=>f.cents===cents&&f.ml===ml))??false;
+    };
+    return NextResponse.json({catalogConnected:stocked.length>0,stocked:stocked.length,
+      withPerfumers:stocked.filter(r=>r.perfumer?.trim()).length,withNotes:stocked.filter(r=>r.notes.length).length,
+      exactMatchRu:verify('ru'),exactMatchDe:verify('de'),unknownExcluded:
+        !(recommend('У вас есть BDK Пример несущестующего названия?','ru',data).cards?.length),
+      syntheticOrderOnly: true,emailDisabled: true},{headers});
+  } catch {
+    return NextResponse.json({catalogConnected:false},{status:503,headers});
+  }
+}

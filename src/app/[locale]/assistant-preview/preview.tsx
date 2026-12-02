@@ -1,5 +1,6 @@
 'use client';
 import {FormEvent,useEffect,useRef,useState} from 'react';
+import Link from 'next/link';
 import {ArrowUp,ArrowUpRight, MessageCircle, RotateCcw, Sparkles} from 'lucide-react';
 import type {Answer,Language} from '@/src/shared/lib/store-assistant';
 
@@ -40,7 +41,7 @@ export function AssistantPreview({language}:{language:Language}) {
     <article className="ep-assistant-shell">
       <header className="ep-assistant-header">
         <div><p>EURO PERFUME</p><h1>{t('Парфюмерный помощник','Duftassistent')}</h1></div>
-        <div className="ep-assistant-lang" aria-label="Language"><a href="/ru/assistant-preview" aria-current={language==='ru'?'page':undefined}>RU</a><a href="/de/assistant-preview" aria-current={language==='de'?'page':undefined}>DE</a></div>
+        <div className="ep-assistant-lang" aria-label="Language"><Link href="/ru/assistant-preview" aria-current={language==='ru'?'page':undefined}>RU</Link><Link href="/de/assistant-preview" aria-current={language==='de'?'page':undefined}>DE</Link></div>
       </header>
       <div className="ep-assistant-meta"><span>{t('Закрытый тест · живой каталог','Private Vorschau · Live-Katalog')}</span><button type="button" disabled={busy} onClick={()=>{setLines([]);setQuestion('');history.current='';setSupport(false);setSupportNote('');setSimulated(false);}}><RotateCcw size={14}/>{t('Новый чат','Neuer Chat')}</button></div>
       <div className="ep-assistant-log" role="log" aria-label={t('Переписка','Unterhaltung')} aria-live="polite">
