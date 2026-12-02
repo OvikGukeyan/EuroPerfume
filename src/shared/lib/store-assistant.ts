@@ -67,9 +67,17 @@ const scentAliases = (l: Label) => {
   return [...new Set(keys.flatMap(k => terms.find(t=>t.includes(k)) ?? [k]))];
 };
 const negative = /(?:^| )(?:без|ohne|without|не хочу|не люблю|kein(?:e|en)?|not|no) (?:нот[уаы]? |нотк[иу]? |note[ns]? )?$/u;
-const negated = (q:string,key:string) => {
-  const i = (' '+q+' ').indexOf(' '+key+' ');
-  return i>=0 && negative.test((' '+q+' ').slice(0,i).trimEnd()+' ');
+// Follow-ups append to the query; the most recent mention wins across aliases.
+const lastScentMention = (q:string, keys:string[]) => {
+  const padded = ' '+q+' ';
+  let latest: {term:string; end:number; exclude:boolean} | undefined;
+  for (const term of keys) {
+    const i = padded.lastIndexOf(' '+term+' ');
+    const end = i+term.length;
+    if (i<0 || (latest && (end<latest.end || (end===latest.end && term.length<=latest.term.length)))) continue;
+    latest = {term,end,exclude:negative.test(padded.slice(0,i).trimEnd()+' ')};
+  }
+  return latest;
 };
 const ru = (lang:Language,a:string,b:string) => lang==='ru'?a:b;
 const noMatch = (lang:Language):Answer => ({text:ru(lang,'По этим условиям сейчас нет доступных совпадений в нашем каталоге. Могу поискать в нашем каталоге, если изменить объём, бюджет или одну из нот.','Aktuell ist kein passender Duft in unserem Sortiment verfügbar. Wir können mit einer anderen Größe, einem anderen Budget oder einer anderen Duftnote weitersuchen.')});
@@ -119,11 +127,11 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
   const noteMap = new Map<string,{key:string;labels:Label;type:'note'|'family'|'tag';term:string;exclude:boolean}>();
   for (const [type,list] of [['note',data.flatMap(r=>r.notes)],['family',data.flatMap(r=>r.families)],['tag',data.flatMap(r=>r.tags)]] as const) {
     for(const l of list) {
-      const term=scentAliases(l).find(k=>contains(q,k) && !exact?.s.includes(k));
-      if(term) {
+      const mention=lastScentMention(q,scentAliases(l).filter(k=>!exact?.s.includes(k)));
+      if(mention) {
         const key=scentKey(l);
         const tkey=type+'|'+key;
-        if(!noteMap.has(tkey)) noteMap.set(tkey,{key,labels:l,type,term,exclude:negated(q,term)});
+        if(!noteMap.has(tkey)) noteMap.set(tkey,{key,labels:l,type,term:mention.term,exclude:mention.exclude});
       }
     }
   }

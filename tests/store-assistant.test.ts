@@ -56,3 +56,21 @@ test('dispatch readiness does not fall back to unconfirmed quantities',()=>{
  a.deepEqual(ids(result),[]);
  a.match(result.text,/подтверждённ/);
 });
+
+test('RU and DE: changing a note preference preserves the earlier size, budget and fig',()=>{
+ const rows=[...db,row(6,'Expensive Fig','Test Brand',{formats:[{kind:'decant',ml:5,cents:2600}]}),
+  row(7,'Large Fig','Test Brand',{formats:[{kind:'decant',ml:10,cents:1500}]}),
+  row(8,'Vanilla Without Fig','Test Brand',{notes:[{ru:'Ваниль',de:'Vanille',stage:'BASE'}]})];
+ for (const [lang,initial,remove,restore] of [
+  ['ru','Инжир с ванилью 5 мл до 25 €','А без ванили?','Лучше с ванилью'],
+  ['de','Feige mit Vanille, 5 ml bis 25 €','Lieber ohne Vanille','Lieber mit Vanille'],
+ ] as const) {
+  const withVanilla=recommend(initial,lang,rows);
+  a.deepEqual(ids(withVanilla),[2]);
+  const withoutVanilla=recommend(remove,lang,rows,withVanilla.followup);
+  a.deepEqual(ids(withoutVanilla),[1,3]);
+  a.deepEqual(ids(recommend(restore,lang,rows,withoutVanilla.followup)),[2]);
+ }
+ const initial=recommend('Инжир с ванилью 5 мл до 25 €','ru',rows);
+ a.deepEqual(ids(recommend('А без vanilla?','ru',rows,initial.followup)),[1,3]);
+});
