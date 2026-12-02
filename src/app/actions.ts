@@ -2,9 +2,8 @@
 import { cartPackMl } from "@/src/shared/lib/decant-pack";
 import { canOrderQuantity } from "@/src/shared/lib/orderability";
 
-import {z} from "zod";
-import {PALLAS_GIFT} from "@/src/shared/lib/pallas-gift-rules";
-import {linkPallasGift,pallasGiftCampaignPresent,reservePallasGift} from "@/src/shared/server-lib/pallas-gift";
+import {PERSIAN_GOLD_GIFT} from "@/src/shared/lib/persian-gold-gift";
+import {linkPersianGoldGift,persianGoldGiftState,reservePersianGoldGift} from "@/src/shared/server-lib/persian-gold-gift";
 import {pointRedemptionQuote} from "@/src/shared/lib/loyalty-arithmetic";
 import { findCouponPolicy,checkCouponPolicy } from "@/src/shared/server-lib/coupon-policies";
 import {randomBytes} from "node:crypto";
@@ -371,7 +370,7 @@ export async function createOrder(data: CheckoutFormValues) {
     const boxCookie=(await cookieStore).get("discoveryBoxIds")?.value;
     // Preview can build before a separate staging migration is applied.
     const promotionTablesReady = await prisma.promotion.findFirst({select:{id:true}}).then(()=>true).catch(()=>false);
-    const pallasEnabled=data.pallasGiftExpected||await pallasGiftCampaignPresent();
+    const giftEnabled = data.persianGoldGiftExpected || await persianGoldGiftState().then(state => state === "eligible").catch(() => false);
     const {order,pricing,userCart,boxLabel,campaignNote,snapshots}=await prisma.$transaction(async tx=>{
       await tx.$queryRaw`SELECT id FROM public."Cart" WHERE token=${cartToken} FOR UPDATE`;
       const userCart = await tx.cart.findFirst({
@@ -494,14 +493,11 @@ export async function createOrder(data: CheckoutFormValues) {
       }
       const totalAmountWithDelivery = pricing.totalGrossCents / 100;
       if (data.quotedTotal !== undefined && Math.round(data.quotedTotal*100) !== pricing.totalGrossCents) throw new Error("PRICES_CHANGED");
-      const giftEmail=z.string().trim().max(254).email().safeParse(data.email);
-      const pallasGift=pallasEnabled&&giftEmail.success
-        ?await reservePallasGift(tx,accountSession?Number(accountSession.id):null,giftEmail.data,pricing,Boolean(data.pallasGiftExpected),true)
-        :null;
-      if(data.pallasGiftExpected&&!pallasGift)throw new Error("PALLAS_GIFT_CHANGED");
-      if(pallasGift) snapshots.push({promotionId:pallasGift.promotionId,snapshot:{
-        slug:PALLAS_GIFT.slug,titleRu:"Подарок к заказу",titleDe:"Geschenk zur Bestellung",
-        productIds:[],requiredMl:0,giftId:PALLAS_GIFT.productId,giftName:PALLAS_GIFT.name,giftMl:PALLAS_GIFT.ml,
+      const persianGoldGift = giftEnabled ? await reservePersianGoldGift(tx, pricing) : null;
+      if (data.persianGoldGiftExpected && !persianGoldGift) throw new Error("PERSIAN_GOLD_GIFT_CHANGED");
+      if (persianGoldGift) snapshots.push({promotionId:persianGoldGift.promotionId,snapshot:{
+        slug:PERSIAN_GOLD_GIFT.slug,titleRu:"Подарок к заказу",titleDe:"Geschenk zur Bestellung",
+        productIds:[],requiredMl:0,giftId:PERSIAN_GOLD_GIFT.productId,giftName:PERSIAN_GOLD_GIFT.name,giftMl:PERSIAN_GOLD_GIFT.ml,
         giftGrossCents:0,qualifiedAt:orderedAt.toISOString()
       }});
       const campaignNote=snapshots.map(s=>{
@@ -568,7 +564,7 @@ export async function createOrder(data: CheckoutFormValues) {
         },
       });
 
-      if(pallasGift)await linkPallasGift(tx,order.id,pallasGift);
+      if (persianGoldGift) await linkPersianGoldGift(tx, order.id, persianGoldGift);
       if(requestedPoints && accountSession){
         const uid=Number(accountSession.id);
         const debit=await tx.loyaltyWallet.updateMany({where:{userId:uid,balancePoints:{gte:requestedPoints}},data:{balancePoints:{decrement:requestedPoints}}});
@@ -657,7 +653,7 @@ export async function createOrder(data: CheckoutFormValues) {
     if(error instanceof Error && error.message==="PROMOCODE_INVALID") return {code:"PROMOCODE_INVALID"} as const;
     if(error instanceof Error && error.message==="CAMPAIGN_INVALID") return {code:"CAMPAIGN_INVALID"} as const;
     if(error instanceof Error && ["LOYALTY_CHANGED","LOYALTY_INVALID","LOYALTY_DISABLED"].includes(error.message))return {code:error.message} as const;
-    if(error instanceof Error && error.message==="PALLAS_GIFT_CHANGED") return {code:"PALLAS_GIFT_CHANGED"} as const;
+    if(error instanceof Error && error.message==="PERSIAN_GOLD_GIFT_CHANGED") return {code:"PERSIAN_GOLD_GIFT_CHANGED"} as const;
     if(error instanceof Error && error.message==="DECANT_PACK") return {code:"DECANT_PACK"} as const;
     if(error instanceof Error && error.message==="MINIMUM_ORDER") return {code:"MINIMUM_ORDER"} as const;
     if(error instanceof Error && error.message==="PRICES_CHANGED") return {code:"PRICES_CHANGED"} as const;

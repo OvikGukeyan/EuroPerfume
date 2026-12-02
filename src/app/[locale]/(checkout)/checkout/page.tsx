@@ -1,7 +1,7 @@
 "use client";
 
-import {PallasGiftLine,usePallasOffer} from "@/src/shared/components/shared/pallas-gift-line";
-import {qualifyingGiftAmount} from "@/src/shared/lib/pallas-gift-rules";
+import {PersianGoldGiftLine,usePersianGoldOffer} from "@/src/shared/components/shared/persian-gold-gift-line";
+import {qualifiesForPersianGold} from "@/src/shared/lib/persian-gold-gift";
 import {pointRedemptionQuote} from "@/src/shared/lib/loyalty-arithmetic";
 import { BLACK_FRIDAY, blackFridayActive, blackFridayMinimumMessage, isBlackFridayCode } from "@/src/shared/lib/black-friday";
 import { couponQuote, giftPromotionProductIds } from "@/src/shared/lib/coupon-eligibility";
@@ -53,8 +53,8 @@ export default function Checkout() {
     itemLoading,
   } = useCart();
   const { data: session } = useSession();
-  const [pallasUnavailableFor,setPallasUnavailableFor]=useState<string|null>(null);
-  const pallasState=usePallasOffer(session?.user?.id??"guest");
+  const [persianGoldUnavailable,setPersianGoldUnavailable]=useState(false);
+  const persianGoldState=usePersianGoldOffer(session?.user?.id??"guest");
   const router = useRouter();
   const form = useForm<CheckoutFormValues>({
     resolver: zodResolver(checkoutFormSchema),
@@ -104,8 +104,7 @@ export default function Checkout() {
   const totals=calcTotlalAmountWithDelivery(totalAmount,deliveryCountry,0);
   const totalAmountWithDelivery=(Math.round(totals.totalAmountWithDelivery*100)-coupon.discountCents-redeemPoints)/100;
   const deliveryPrice=totals.deliveryPrice;
-  const pallasEmail=(form.watch("email")||"").trim().toLowerCase();
-  const quotedPallas=pallasState==="eligible"&&pallasUnavailableFor!==pallasEmail&&qualifyingGiftAmount(Math.round(totalAmount*100),coupon.discountCents,redeemPoints);
+  const quotedPersianGold=persianGoldState==="eligible"&&!persianGoldUnavailable&&qualifiesForPersianGold(Math.round(totalAmount*100),coupon.discountCents,redeemPoints);
   useEffect(() => {
     // A removed product or expired offer can make an applied coupon worth zero.
     if (currentCode && coupon.discountCents===0) {
@@ -152,14 +151,14 @@ export default function Checkout() {
     }
     try {
       setSubmitting(true);
-      const result=await createOrder({ ...data, redeemPoints, promocode: coupon.discountCents>0 ? appliedCode : "", quotedTotal: totalAmountWithDelivery, pallasGiftExpected:quotedPallas });
+      const result=await createOrder({ ...data, redeemPoints, promocode: coupon.discountCents>0 ? appliedCode : "", quotedTotal: totalAmountWithDelivery, persianGoldGiftExpected:quotedPersianGold });
       if(result?.code==="MINIMUM_ORDER") {
         await useCartStore.getState().fetchCartItems();
         toast.error(sidebarText("minOrder", {amount:SHOP_SETTINGS.MIN_ORDER_EUR}));
         return;
       }
-      if(result?.code==="PALLAS_GIFT_CHANGED") {
-        setPallasUnavailableFor(data.email.trim().toLowerCase());
+      if(result?.code==="PERSIAN_GOLD_GIFT_CHANGED") {
+        setPersianGoldUnavailable(true);
         toast.error(locale==="ru"?"Подарок не удалось закрепить. Заявка не отправлена. Нажмите ещё раз, если хотите оформить заказ без подарка.":"Das Geschenk konnte nicht reserviert werden. Die Anfrage wurde nicht gesendet. Klicke erneut, wenn du ohne Geschenk bestellen möchtest.");
         return;
       }
@@ -323,7 +322,7 @@ export default function Checkout() {
             </div>
 
             <div className="w-full lg:sticky lg:top-5">
-              {pallasUnavailableFor===pallasEmail?<p role="status" className="mb-3 text-sm">{locale==="ru"?"Подарок для этой заявки недоступен.":"Für diese Anfrage ist kein Geschenk verfügbar."}</p>:<PallasGiftLine state={pallasState} goodsCents={Math.round(totalAmount*100)} couponCents={coupon.discountCents} pointsCents={redeemPoints} ru={locale==="ru"}/>}
+              {persianGoldUnavailable?<p role="status" className="mb-3 text-sm">{locale==="ru"?"Подарок для этой заявки недоступен.":"Für diese Anfrage ist kein Geschenk verfügbar."}</p>:<PersianGoldGiftLine state={persianGoldState} goodsCents={Math.round(totalAmount*100)} couponCents={coupon.discountCents} pointsCents={redeemPoints} ru={locale==="ru"}/>}
               <CheckoutSidebar
                 itemLoading={itemLoading}
                 loading={loading || submitting}
