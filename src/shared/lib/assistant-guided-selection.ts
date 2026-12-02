@@ -1,0 +1,127 @@
+import {aliases,contains,fold,norm,recommend,type Answer,type Fragrance,type Label,type Language} from './store-assistant';
+import {externalReferences} from './assistant-fragrance-references';
+
+type Ref={name:string; notes:Label[]; families:Label[]; ids:number[]; source?:string; key:string; variant:string};
+type Stage='pref'|'recent'|'direction'|'contrast'|'clarify'|'pick';
+type Context={stage:Stage; limit:string; key?:string; variantKeys?:string[]};
+const marker='@duft:';
+const invalid=(x:unknown)=>typeof x!=='string'||x.length>70;
+function decode(value?:string):Context|undefined {
+ if(!value?.startsWith(marker))return;
+ try {
+  const x=JSON.parse(value.slice(marker.length));
+  if(['pref','recent','direction','contrast','clarify','pick'].includes(x?.stage) &&
+   !invalid(x.limit) && (x.key===undefined||!invalid(x.key)) &&
+   (x.variantKeys===undefined||(Array.isArray(x.variantKeys)&&x.variantKeys.length<=6&&x.variantKeys.every((k:unknown)=>!invalid(k))))) return x as Context;
+ } catch { /* discard obsolete or malformed client state */ }
+}
+const say=(lang:Language,ru:string,de:string)=>lang==='ru'?ru:de;
+const reply=(text:string,ctx:Context,choices?:string[],referenceSource?:string):Answer=>({
+ text,followup:marker+JSON.stringify(ctx),...choices&&{choices},...referenceSource&&{referenceSource},
+});
+const concentrations:Record<string,string>={EAU_DE_PARFUM:'Eau de Parfum',EAU_DE_TOILETTE:'Eau de Toilette',PERFUME:'Parfum',PARFUM:'Parfum',EXTRAIT:'Extrait',ELIXIR:'Elixir',EAU_DE_COLOGNE:'Eau de Cologne'};
+const refs=(data:Fragrance[])=>[
+ ...data.filter(p=>p.notes.length||p.families.length).map(p=>({key:'p'+p.id,name:p.name,variant:concentrations[p.concentration??'']??'',notes:p.notes,families:p.families,ids:data.filter(x=>fold(x.name)===fold(p.name)).map(x=>x.id),terms:aliases(p.name)})),
+ ...externalReferences.map((p,i)=>({key:'e'+i,...p,ids:data.filter(x=>[p.name,...p.aliases].some(k=>contains(norm(x.name),norm(k)))).map(x=>x.id),terms:[p.name,...p.aliases].map(norm)})),
+] satisfies (Ref & {terms:string[]})[];
+
+function variant(input:string) {
+ const str=fold(input);
+ if(/(?:\bintense\b|\bintensiv\b|интенс|\bl absolu\b|\ble parfum\b)/u.test(str))return 'Other edition';
+ if(/(?:\beau de parfum\b|\bedp\b|парфюмированная вода|парфюмерная вода)/u.test(str))return 'Eau de Parfum';
+ if(/(?:\beau de toilette\b|\bedt\b|туалетная вода)/u.test(str))return 'Eau de Toilette';
+ if(/(?:\bextrait\b|экстракт)/u.test(str))return 'Extrait';
+ if(/(?:\belixir\b|эликсир)/u.test(str))return 'Elixir';
+ if(/(?:\bparfum$|^духи$)/u.test(str))return 'Parfum';
+ return null;
+}
+function readLimit(previous:string,q:string){
+ const s=previous+' '+q;
+ const volume=[...s.matchAll(/(?:^|\s)(\d{1,3})\s*(?:мл|ml)(?![\p{L}\p{N}])/giu)].at(-1)?.[1];
+ const budget=[...s.matchAll(/(?:до\s*|bis(?: zu)?\s*|не дороже\s*|unter\s*|\b)(\d{1,4}(?:[,.]\d{1,2})?)\s*(?:€|евро|eur\b|euro\b)/giu)].at(-1)?.[1];
+ const bottle=[...fold(s).matchAll(/оригинальн\S* флакон|originalflakon|полноразмер\S*|отливант\S*|abfullung\S*/gu)].at(-1)?.[0];
+ return [volume&&volume+' ml',budget&&'bis '+budget+' €',bottle].filter(Boolean).join(' ');
+}
+const unsure=/^(?:(?:я )?(?:пока не знаю|не знаю|не уверен[а]?|без понятия|затрудняюсь|нет предпочтений|нет любимого)(?: что (?:хочу|люблю))?|(?:ich )?weiss nicht(?: genau)?|weiss ich noch nicht|keine ahnung|keine vorlieben|weiss ich nicht|нет|nein|keins)$/u;
+const start=/(?:хочу.{0,12}(?:аромат|духи|парфюм)|подбери(?:те)?.{0,12}(?:аромат|духи|парфюм)|помо(?:ги|гите).{0,30}(?:выбра|подобра)|не знаю.{0,22}(?:аромат|какой|что выбрать)|ищу.{0,10}(?:аромат|духи|парфюм)|(?:suche|mochte|will).{0,18}(?:duft|parfum)|(?:hilf|hilfe).{0,30}(?:duft|wahl))/u;
+const similar=/(?:в том же|похож|в этом же|приближен|ahnlich|gleiche.{0,6}richt|derselben richt|ahnlichen richt|wie der|такой же)/u;
+const contrast=/(?:друг(?:ой|ом|ое)|отличающ|совсем нов|anders|andere.{0,5}richt|etwas neues)/u;
+const wears=/(?:пользу(?:юсь|юсь сейчас|юсь обычно|юсь парфюмом)|пользовался|пользовалась|нравится|люблю|любимый|trage|benutze|mein lieblingsduft|mag|люблю носить)/u;
+const shoppingIntent=/^(?:есть(?: ли)? |у вас есть|gibt es|habt ihr|какие ноты|какой парфюмер|welche noten)/u;
+const explicitStyle=/(?:инжир|роза|тубероз|ванил|ирис|легк|свеж|сладк|цветоч|древесн|гурман|цитрус|цитрусов|без |feige|frisch|suss|blum|holzig|zitr|vanille|ohne )/u;
+
+export function guideFragrance(question:string,lang:Language,data:Fragrance[],previous?:string):Answer {
+ const q=fold(question), ctx=decode(previous), t=(ru:string,de:string)=>say(lang,ru,de);
+ const limit=readLimit(ctx?.limit??'',question);
+ const run=(value=question)=>recommend(value,lang,data,ctx?undefined:previous);
+ const profile=(ctx||start.test(q)||wears.test(q)||similar.test(q))?refs(data):[];
+ const optionSame=t('В том же направлении','In derselben Richtung');
+ const optionDifferent=t('В другом направлении','In eine andere Richtung');
+ const basicOptions=[t('Цитрусовые','Zitrisch'),t('Цветочные','Blumig'),t('Древесные','Holzig'),t('Гурманские','Gourmand')];
+ const askStyle=(stage:'contrast'|'pick',msg?:string)=>reply(msg??t('Какое направление хочется попробовать: цитрусовое, цветочное, древесное или гурманское? Можете также назвать ноту, которую любите.','Welche Richtung möchten Sie probieren: zitrisch, blumig, holzig oder gourmand? Sie können auch eine Lieblingsnote nennen.'),{stage,limit},basicOptions);
+ const askRecent=(msg?:string)=>reply(msg??t('Тогда начнём с того, что вы уже знаете. Каким ароматом вы пользуетесь сейчас или пользовались раньше? Достаточно названия с флакона.','Dann fangen wir mit einem bekannten Duft an. Welchen Duft tragen Sie gerade oder haben Sie früher gerne getragen? Der Name auf dem Flakon genügt.'),{stage:'recent',limit});
+ const askDirection=(ref:Ref)=> {
+  const notes=ref.notes.slice(0,3).map(n=>n[lang]||n.ru).join(', ');
+  const families=ref.families.slice(0,2).map(n=>n[lang]||n.ru).join(', ');
+  const basis=notes||families;
+  return reply(t(`Могу взять за ориентир этот профиль: ${basis}. Хотите аромат в том же направлении или попробовать что-то другое?`,`Dieses Duftprofil kann als Orientierung dienen: ${basis}. Möchten Sie etwas in derselben Richtung oder lieber etwas anderes?`),
+   {stage:'direction',key:ref.key,limit},[optionSame,optionDifferent],ref.source);
+ };
+ const matchReference=()=>{
+  const raw=norm(question);
+  const candidates=profile.flatMap(r=>r.terms.filter(k=>k.length>=3&&contains(raw,k)).map(k=>({r,k})));
+  const type=variant(question);
+  const max=Math.max(0,...candidates.map(x=>x.k.length));
+  const long=candidates.filter(x=>x.k.length===max);
+  const related=candidates.filter(x=>long.some(y=>contains(y.k,x.k)||contains(x.k,y.k))).map(x=>x.r);
+  const unique=[...new Map(related.map(r=>[r.key,r])).values()];
+  return type?unique.filter(r=>r.variant===type):unique;
+ };
+ const presentReference=(candidates:Ref[])=>{
+  const options=[...new Map([...candidates].sort((a,b)=>Number(Boolean(b.source))-Number(Boolean(a.source))).map(r=>[r.variant||r.name,r])).values()].slice(0,6);
+  if(options.length===1)return askDirection(options[0]);
+  return reply(t('У этого аромата встречаются разные версии. Какая была у вас? Можно посмотреть надпись на флаконе.','Diesen Duft gibt es in verschiedenen Varianten. Welche hatten Sie? Schauen Sie gerne auf dem Flakon nach.'),{stage:'clarify',limit,variantKeys:options.map(r=>r.key)},options.map(x=>x.variant||x.name));
+ };
+ const style=()=>{
+  const normalized=(/^(?:что нибудь |etwas )?(?:свежее|свежий|свежие|frisch|frischer)$/u.test(q))?t('Цитрусовые','Zitrisch'):question;
+  return recommend(limit+' '+normalized,lang,data);
+ };
+ if(shoppingIntent.test(q))return run();
+ if(ctx?.stage==='direction') {
+  const ref=profile.find(r=>r.key===ctx.key);
+  if(contrast.test(q))return askStyle('contrast',t('Давайте попробуем другое направление. Что ближе: цитрусовое, цветочное, древесное или гурманское?','Probieren wir eine andere Richtung. Was liegt Ihnen näher: zitrisch, blumig, holzig oder gourmand?'));
+  if(ref&&(similar.test(q)||/^(?:да|ja|gern|gerne)$/u.test(q)||/(?:^| )(?:без|ohne) /u.test(q)||limit!==(ctx.limit??''))) {
+   const screen=/(?:^| )(?:без|ohne) /u.test(q)?question:'';
+   const result=recommend([limit,screen].filter(Boolean).join(' '),lang,data,undefined,{notes:ref.notes,families:ref.families,excludeIds:ref.ids});
+   if(!result.cards?.length)return askStyle('pick',t('Близких совпадений по этим условиям не нашлось. Можем сменить направление или попробовать другой объём и бюджет. Что предпочтёте?','Unter diesen Bedingungen finde ich nichts Ähnliches. Wir können die Duftrichtung, Größe oder das Budget ändern. Was möchten Sie versuchen?'));
+   return {...result,text:t('Из нашего каталога я бы начал с этих вариантов. Под каждым указано, что совпадает с вашим ориентиром.','Ich würde diese Düfte aus unserem Sortiment zuerst probieren. Unter jedem sehen Sie, was mit Ihrem Referenzduft übereinstimmt.'),followup:marker+JSON.stringify({stage:'direction',key:ref.key,limit})};
+  }
+  if(unsure.test(q))return askStyle('pick');
+ }
+ if(ctx?.stage==='clarify') {
+  const options=profile.filter(r=>ctx.variantKeys?.includes(r.key));
+  const selected=options.find(r=>r.variant===variant(question)||norm(r.variant||r.name)===norm(question));
+  if(selected)return askDirection(selected);
+  if(unsure.test(q))return askStyle('pick',t('Без точной версии легко перепутать ноты. Давайте вместо этого выберем направление, которое вам ближе.','Ohne genaue Variante können sich die Noten unterscheiden. Wählen wir stattdessen eine Richtung, die Ihnen gefällt.'));
+ }
+ if(ctx?.stage==='recent'||ctx?.stage==='clarify'||(ctx?.stage==='pref'&&!start.test(q))||wears.test(q)||similar.test(q)) {
+  if(unsure.test(q))return ctx?.stage==='pref'?askRecent():askStyle('pick');
+  const reference=matchReference();
+  if(reference.length)return presentReference(reference);
+  if(ctx?.stage==='recent'||ctx?.stage==='clarify'||wears.test(q)) {
+   if(!explicitStyle.test(q))return askRecent(t('Не удалось надёжно определить этот аромат. Уточните бренд и версию на флаконе, если помните. Или скажите, что в нём нравилось: свежесть, цветы, древесность, сладость?','Diesen Duft kann ich nicht sicher zuordnen. Wissen Sie noch Marke und Variante? Oder beschreiben Sie, was Ihnen daran gefiel: Frische, Blüten, Holz oder Süße?'));
+  }
+ }
+ if(ctx?.stage==='pref'&&unsure.test(q))return askRecent();
+ if(ctx||start.test(q)||wears.test(q)) {
+  if(explicitStyle.test(q)||(!unsure.test(q)&&!start.test(q))) {
+   const result=style();
+   if(result.cards?.length&&(explicitStyle.test(q)||result.cards.some(c=>c.matches.length>0)))return result;
+   if(explicitStyle.test(q)&&!result.support&&!result.cards?.length)return askStyle('pick',result.text);
+  }
+  if(ctx?.stage==='pick'||ctx?.stage==='contrast')return askStyle('pick',t('Можем начать с небольшого пробника. Какое направление выбрать?','Wir können mit einer kleinen Probe beginnen. Welche Duftrichtung passt?'));
+  if(ctx?.stage==='pref'&&!start.test(q))return askRecent();
+  return reply(t('Давайте подберём аромат. Что вам обычно нравится: свежие, цветочные, древесные или сладкие ароматы? Если пока не знаете, так и скажите.','Finden wir einen Duft für Sie. Was mögen Sie eher: frische, blumige, holzige oder süße Düfte? Wenn Sie es noch nicht wissen, ist das völlig in Ordnung.'),{stage:'pref',limit},[...basicOptions,t('Пока не знаю','Weiß ich noch nicht')]);
+ }
+ return run();
+}

@@ -9,12 +9,12 @@ export type Fragrance = {
 export type Card = Omit<Fragrance, 'gender' | 'tags' | 'formats' | 'notes' | 'families'> & {
   formats: Format[]; matches: string[]; pyramid?: {name: string; stage: string}[]; group?: string[];
 };
-export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean};
-const fold = (s: string) => s.toLowerCase().replace(/ß/g,'ss').replace(/ё/g,'е').normalize('NFD')
+export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean; choices?: string[]; referenceSource?: string};
+export const fold = (s: string) => s.toLowerCase().replace(/ß/g,'ss').replace(/ё/g,'е').normalize('NFD')
   .replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const stem = (s:string) => s.replace(/(?<=[а-я]{4})(иями|ями|ами|ого|ому|ыми|ими|ый|ий|ая|ое|ые|ый|ом|ой|ою|ую|ей|ью|ий|ые|и|ы|у|е|а|я|о)$/u,'');
-const norm = (s:string) => fold(s).split(' ').map(stem).join(' ');
-const contains = (q:string,s:string) => !!s && (' '+q+' ').includes(' '+s+' ');
+export const norm = (s:string) => fold(s).split(' ').map(stem).join(' ');
+export const contains = (q:string,s:string) => !!s && (' '+q+' ').includes(' '+s+' ');
 const terms = [
   ['тубероза','туберозу','туберозой','туберозы','tuberose'],
   ['инжир','инжиром','инжира','фига','feige','fig','figs'],
@@ -30,6 +30,16 @@ const terms = [
   ['сандал','сандалом','сандала','sandelholz','sandalwood'],
   ['уд','уда','удом','oud','agarholz','agarwood'],
   ['амброксан','амброксаном','ambroxan'],
+  ['апельсин','orange','sweet orange'],
+  ['апельсиновый цвет','цветок апельсина','цветы апельсина','флердоранж','orangenblute','orangenbluten','orange blossom'],
+  ['кофе','kaffee','coffee','black coffee'],
+  ['лаванда','лавандой','lavendel','lavender'],
+  ['кедр','кедром','cedar','cedarwood','zeder','zedernholz'],
+  ['амбра','амбровый','амбровые','amber','amberig','ambrig','ambernoten'],
+  ['бобы тонка','тонка','tonkabohne','tonkabohnen','tonka bean'],
+  ['мандарин','mandarine','mandarin'],
+  ['элеми','elemi'],
+  ['белые цветы','weisse bluten','white flowers'],
   ['древесные','древесный','древесная','древесное','древесных','древесной','holzig','holzige','holziges','woody'],
   ['цветочные','цветочный','цветочная','цветочную','цветочное','цветочных','blumig','blumige','blumiges','floral'],
   ['фруктовые','фруктовый','фруктовая','фруктовое','фруктовых','fruchtig','fruchtige','fruity'],
@@ -61,8 +71,8 @@ const nameAliases: Record<string,string[]> = {
   'fleur du mal':['флер дю маль','флёр дю маль'],
   'the persian gold':['персиан голд','persian gold'],
 };
-const aliases = (s:string) => [norm(s), ...(nameAliases[fold(s)] ?? nameAliases[s.toLowerCase()] ?? []).map(norm)];
-const scentAliases = (l: Label) => {
+export const aliases = (s:string) => [norm(s), ...(nameAliases[fold(s)] ?? nameAliases[s.toLowerCase()] ?? []).map(norm)];
+export const scentAliases = (l: Label) => {
   const keys = [l.ru,l.de].map(norm).filter(Boolean);
   return [...new Set(keys.flatMap(k => terms.find(t=>t.includes(k)) ?? [k]))];
 };
@@ -103,7 +113,8 @@ export function faq(q0:string,lang:Language): Answer | null {
   return null;
 }
 
-export function recommend(input:string,lang:Language,data:Fragrance[],previous?:string): Answer {
+export type Similarity = {notes:Label[]; families:Label[]; excludeIds:number[]};
+export function recommend(input:string,lang:Language,data:Fragrance[],previous?:string,similarity?:Similarity): Answer {
   const current=fold(input);
   const q0=(previous && /^(а |и |тогда |лучше |только |теперь |а$|und |statt |lieber |nur |дешевле|без |ohne |\d+\s*(ml|мл)|до \d|bis \d)/u.test(current))?previous+' '+input:input;
   const q=norm(q0);
@@ -144,9 +155,11 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
     .split(' ').filter(Boolean).some(word=>!aliases(brandMatch).some(k=>k.split(' ').includes(word)) &&
     !/^(?:есть|ли|у|вас|в|налич|наличии|от|что|аромат|духи|парфюм|бренд|отливант|пробник|флакон|оригинальн|мл|ml|\d+|habt|ihr|gibt|es|auf|lager|von|duft|parfum|do|you|have|any|from|is|available|the|brand|abfullung)$/u.test(word)))) return {...noMatch(lang),followup:q0};
   if(wantsPyramid&&!exact&&!perfumerMatch&&!filters.length) return noMatch(lang);
-  if(!exact&&!brandMatch&&!perfumerMatch&&!filters.length&&!gender&&!kind&&!ml&&max===Infinity) return unsure(lang);
+  if(!similarity&&!exact&&!brandMatch&&!perfumerMatch&&!filters.length&&!gender&&!kind&&!ml&&max===Infinity) return unsure(lang);
   if (!exact && !brandMatch && !perfumerMatch && !filters.length && /(?:[\p{L}] с нот|с ароматом |mit duftnoten |ohne |без )/u.test(raw)) return unsure(lang);
+  const compare=(target:Label[],items:Label[])=>target.filter((ref,i)=>target.findIndex(other=>scentKey(other)===scentKey(ref))===i && items.some(item=>scentAliases(ref).some(k=>scentAliases(item).includes(k))));
   const rows=fragrances
+    .filter(r=>!similarity?.excludeIds.includes(r.id))
     .filter(r=>(!exact||exactNames.some(x=>x.s===exact.s&&x.r.id===r.id)) && (!brandMatch||r.brand===brandMatch)
       &&(!perfumerMatch||r.perfumer?.split(/[,;·/&]+/).some(p=>fold(p)===fold(perfumerMatch)))
       &&(!concentration||(r.concentration&&fold(r.concentration).includes(concentration)))
@@ -157,9 +170,14 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
       // A product with no pyramid cannot be described as definitely free of a note.
       return f.exclude?Boolean(list.length)&&!has:has;
     }))
-    .map(r=>({r,formats:r.formats.filter(o=>(!kind||o.kind===kind)&&(!ml||o.ml===ml)&&o.cents<=max&&(!confirmedOnly||o.physicalStock===true)).sort((a,b)=>a.cents-b.cents||a.ml-b.ml)}))
-    .filter(x=>x.formats.length)
-    .sort((a,b)=>a.formats[0].cents-b.formats[0].cents||a.r.id-b.r.id);
+    .map(r=>{
+      const notes=similarity?compare(similarity.notes,r.notes):[];
+      const families=similarity?compare(similarity.families,r.families):[];
+      return {r,related:[...notes,...families],score:3*notes.length+2*families.length,
+        formats:r.formats.filter(o=>(!kind||o.kind===kind)&&(!ml||o.ml===ml)&&o.cents<=max&&(!confirmedOnly||o.physicalStock===true)).sort((a,b)=>a.cents-b.cents||a.ml-b.ml)};
+    })
+    .filter(x=>x.formats.length&&(!similarity||x.score>0))
+    .sort((a,b)=>b.score-a.score||a.formats[0].cents-b.formats[0].cents||a.r.id-b.r.id);
   if(!rows.length) return confirmedOnly ? {
     text:ru(lang,'По этим условиям не нашёл ароматов с подтверждённым складским остатком. Можешь уточнить наличие у команды магазина.','Zu diesen Filtern finde ich keinen Duft mit bestätigtem Lagerbestand. Unser Team kann den Bestand prüfen.'),
     followup:q0.slice(-450),support:true,
@@ -167,10 +185,10 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
   return {
     text: exact?ru(lang,'Вот доступные варианты по этому названию.','Diese Varianten sind unter diesem Namen verfügbar.')
     :ru(lang,'Вот подходящие варианты из нашего каталога. Цены за указанный объём, без доставки.','Diese verfügbaren Düfte passen zu deiner Suche. Die Preise gelten für die angezeigte Größe, ohne Versand.'),
-    cards:rows.slice(0,3).map(({r,formats})=>({
+    cards:rows.slice(0,3).map(({r,formats,related})=>({
       id:r.id,name:r.name,brand:r.brand,perfumer:r.perfumer,concentration:r.concentration,
       formats:formats.slice(0,exact?8:3),
-      matches:[...new Set(filters.filter(f=>!f.exclude).map(f=>f.labels[lang]||f.labels.ru))],
+      matches:[...new Set([...filters.filter(f=>!f.exclude).map(f=>f.labels),...related].map(l=>l[lang]||l.ru))],
       ...(exact || wantsPyramid?{pyramid:r.notes.map(n=>({name:n[lang]||n.ru,stage:n.stage})),group:r.families.map(f=>f[lang]||f.ru)}:{})
     })),followup:q0.slice(-450)
   };

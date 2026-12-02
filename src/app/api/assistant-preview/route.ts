@@ -1,5 +1,6 @@
 import {NextRequest, NextResponse} from 'next/server';
 import {z} from 'zod';
+import {guideFragrance} from '@/src/shared/lib/assistant-guided-selection';
 import {faq,recommend} from '@/src/shared/lib/store-assistant';
 import {storeAssistantCatalog,storeAssistantPreviewAllowed} from '@/src/shared/server-lib/store-assistant-catalog';
 
@@ -23,7 +24,7 @@ export async function POST(req:NextRequest) {
   if(fixed) return NextResponse.json(fixed,{headers});
   try {
     const data=await storeAssistantCatalog();
-    return NextResponse.json(recommend(question,language,data,previous),{headers});
+    return NextResponse.json(guideFragrance(question,language,data,previous),{headers});
   } catch {
     // Don't log the question or send it to any model/provider.
     return NextResponse.json({text:language==='ru'?'Каталог сейчас недоступен. Я не буду гадать. Попробуй ещё раз.':'Der Katalog ist gerade nicht erreichbar. Bitte versuche es erneut.',support:true},{status:503,headers});

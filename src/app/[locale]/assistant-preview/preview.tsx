@@ -78,11 +78,11 @@ export function AssistantPreview({language}:{language:Language}) {
     if(pending.current)return;
     current.current=item;setEntries(item.entries);setMode('chat');setHistoryOpen(false);setHelpDone(null);
   }
-  async function ask(raw:string) {
+  async function ask(raw:string,channel:Mode=mode) {
     const value=raw.trim(); if(!value||pending.current)return;
-    const q=guidedQuestion(value,mode,language).slice(0,400);
+    const q=guidedQuestion(value,channel,language).slice(0,400);
     if(!current.current)current.current=empty();
-    const previous=mode==='chat'?current.current.query:'';
+    const previous=channel==='chat'?current.current.query:'';
     pending.current=true;
     add({user:value});setQuestion('');setBusy(true);setMode('chat');setHelpDone(null);
     try {
@@ -90,7 +90,7 @@ export function AssistantPreview({language}:{language:Language}) {
       const a:Answer=await r.json();
       if(typeof a.text!=='string')throw Error();
       if(a.followup&&current.current)current.current.query=a.followup.slice(-450);
-      add({answer:a,poll:true});
+      add({answer:a,poll:Boolean(a.cards?.length)||(!a.choices?.length&&!a.followup?.startsWith('@duft:'))});
     } catch {add({answer:{text:t('Не удалось получить ответ. Можно задать вопрос ещё раз или обратиться в команду.','Keine Antwort. Versuch es erneut oder wende dich an unser Team.'),support:true},poll:true});}
     finally {pending.current=false;setBusy(false);}
   }
@@ -162,6 +162,8 @@ export function AssistantPreview({language}:{language:Language}) {
                 })}</details>:null}
                 <ul>{c.formats.map((f,j)=><li key={j}>{f.kind==='decant'?t('Отливант','Abfüllung'):t('Флакон','Flakon')} · {f.ml} {t('мл','ml')} · <strong>{price(f.cents)}</strong>{f.physicalStock===false && <small> · {t('остаток не подтверждён','Bestand nicht bestätigt')}</small>}</li>)}</ul>
               </article>)}
+              {e.answer.referenceSource&&/^https:\/\//.test(e.answer.referenceSource)&&<a className="ep-text-button" href={e.answer.referenceSource} target="_blank" rel="noreferrer">{t('Источник профиля аромата','Quelle zum Duftprofil')} <ArrowUpRight size={13}/></a>}
+              {e.answer.choices?.length&&entries.at(-1)?.id===e.id&&mode==='chat'&&<div className="ep-help-next">{e.answer.choices.map(choice=><button type="button" key={choice} disabled={busy} onClick={()=>void ask(choice)}>{choice}</button>)}</div>}
               {e.answer.link&&<a className="ep-text-button" href={href(e.answer.link)} target="_blank" rel="noreferrer">{t('Открыть на сайте','Im Shop ansehen')} <ArrowUpRight size={13}/></a>}
               {e.answer.support&&<button className="ep-text-button" type="button" onClick={()=>choose('team')}>{t('Обратиться в команду','Team kontaktieren')} <ArrowUpRight size={13}/></button>}</>}
             </div>
@@ -193,6 +195,7 @@ export function AssistantPreview({language}:{language:Language}) {
         </form>}
         {mode!=='tracking'&&mode!=='team'&&<>
           <div className="ep-assistant-ideas">
+            <button type="button" disabled={busy} onClick={()=>void ask(t('Помогите подобрать аромат','Hilfe bei der Duftwahl'),'chat')}><Sparkles size={14}/>{t('Подобрать аромат','Duft finden')}</button>
             <button type="button" disabled={busy} onClick={()=>choose('tracking')}><Truck size={14}/>{t('Отследить мой заказ','Bestellung verfolgen')}</button>
             <button type="button" disabled={busy} onClick={()=>choose('catalog')}><Search size={14}/>{t('Проверка товара в каталоге','Produkt im Katalog prüfen')}</button>
             <button type="button" disabled={busy} onClick={()=>choose('details')}><Sparkles size={14}/>{t('Детали парфюма','Details zum Duft')}</button>
