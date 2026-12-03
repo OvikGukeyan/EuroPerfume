@@ -4,8 +4,9 @@ import Image from 'next/image';
 import {useSession} from 'next-auth/react';
 import {AuthModal} from '@/src/shared/components/shared/modals/auth-modal';
 import {AssistantDirections} from './directions';
+import {useDictation,type DictationStatus} from './use-dictation';
 import {FormEvent,type KeyboardEvent,useEffect,useId,useRef,useState} from 'react';
-import {ArrowUp,ArrowUpRight,Check,ChevronLeft,Clock3,History,Maximize2,MessageCircle,Minimize2,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
+import {ArrowUp,ArrowUpRight,Check,ChevronLeft,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Package,Search,Sparkles,SquarePen,Square,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
 import {findCatalogNames,type CatalogName} from '@/src/shared/lib/assistant-name-search';
 import type {Answer,Language} from '@/src/shared/lib/store-assistant';
 import {archiveConversation,fixtureEmail,guidedQuestion,previewTracking,type Conversation,type Entry,type Mode,type TrackResult} from '@/src/shared/lib/assistant-conversation';
@@ -80,6 +81,20 @@ function NameOptions({suggestions,label}:{suggestions:ReturnType<typeof useNameS
     </li>)}
   </ul>;
 }
+const dictationMessages:Record<DictationStatus,[string,string]>={
+  starting:['Включаю микрофон…','Mikrofon wird aktiviert…'],
+  listening:['Слушаю. Чтобы закончить, нажмите на квадрат.','Ich höre zu. Tippe auf das Quadrat, um zu stoppen.'],
+  finishing:['Распознаю последние слова…','Die letzten Wörter werden erkannt…'],
+  unsupported:['Здесь голосовой ввод недоступен. Попробуйте микрофон на клавиатуре телефона.','Hier wird die Spracheingabe nicht unterstützt. Nutze das Mikrofon deiner Smartphone-Tastatur.'],
+  permission:['Нет доступа к микрофону. Разрешите его в браузере или воспользуйтесь диктовкой на клавиатуре.','Kein Zugriff auf das Mikrofon. Erlaube ihn im Browser oder nutze die Diktierfunktion der Tastatur.'],
+  'no-speech':['Не расслышал. Попробуйте ещё раз или напишите ответ.','Ich habe nichts verstanden. Versuch es erneut oder tippe deine Antwort.'],
+  unavailable:['Не получилось распознать речь. Попробуйте ещё раз или воспользуйтесь микрофоном на клавиатуре.','Die Sprache konnte nicht erkannt werden. Versuch es erneut oder nutze das Mikrofon deiner Tastatur.'],
+};
+function DictationButton({active,label,onClick,keepFocus=false}:{active:boolean;label:string;onClick:()=>void;keepFocus?:boolean}){
+  return <button className="ep-dictation-button" type="button" aria-label={label} aria-pressed={active} title={label} onMouseDown={event=>{if(keepFocus)event.preventDefault();}} onClick={onClick}>
+    {active?<Square size={15} aria-hidden="true"/>:<Mic size={17} aria-hidden="true"/>}
+  </button>;
+}
 const demoSessionKey='europ-assistant-test-account';
 const newId=()=>crypto.randomUUID();
 const empty=():Conversation=>({id:newId(),date:Date.now(),entries:[],query:''});
@@ -129,12 +144,20 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const current=useRef<Conversation|null>(null);
   const pending=useRef(false);
   const t=(ru:string,de:string)=>language==='ru'?ru:de;
+  const dictation=useDictation(language);
+  const cancelDictation=dictation.cancel;
+  const dictationLabel=(active:boolean)=>active?t('Остановить диктовку','Diktat stoppen'):t('Надиктовать сообщение','Nachricht diktieren');
+  const micStatus=(field:'main'|'inline')=>dictation.state?.field===field
+    ?<small className="ep-dictation-status" role="status">{dictationMessages[dictation.state.status][language==='ru'?0:1]}</small>:null;
   const readyAccount=access==='account'&&account?.userId===userId&&Boolean(userId);
   const needsAccess=live&&access!=='guest'&&!readyAccount;
+  useEffect(()=>{
+    if(!dialog||needsAccess||historyOpen||mode==='team'||mode==='tracking')cancelDictation();
+  },[cancelDictation,dialog,needsAccess,historyOpen,mode]);
   const namesLabel=t('Варианты из каталога','Vorschläge aus dem Katalog');
   const selectName=(item:CatalogName)=>void ask([item.name,catalogDetail(item)].filter(Boolean).join(' · '),'chat','@catalog-item:'+item.id);
-  const inlineSuggestions=useNameSuggestions(inlineReply,catalogNames??[],Boolean(replyFor)&&!busy,selectName);
-  const mainSuggestions=useNameSuggestions(question,catalogNames??[],!replyFor&&!busy,selectName);
+  const inlineSuggestions=useNameSuggestions(inlineReply,catalogNames??[],Boolean(replyFor)&&!busy&&!dictation.activeField,selectName);
+  const mainSuggestions=useNameSuggestions(question,catalogNames??[],!replyFor&&!busy&&!dictation.activeField,selectName);
   useEffect(()=>{
     if(!dialog||catalogNames)return;
     const controller=new AbortController();
@@ -203,6 +226,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     setAccess(next);
   }
   function closeChat(){
+    cancelDictation();
     if(live&&access!=='account') {selectAccess('choose');setShareReview(false);}
     setDialog(false);setExpanded(false);
     requestAnimationFrame(()=>launcher.current?.focus());
@@ -279,6 +303,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     finally{if(epoch===scope.current){setSaving(false);setClearConfirm(false);}}
   }
   function closeInline(restoreFocus=false){
+    cancelDictation();
     setReplyFor(null);setInlineReply('');
     if(restoreFocus)requestAnimationFrame(()=>replyButton.current?.focus());
   }
@@ -292,6 +317,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     }
   }
   function newChat(){
+    cancelDictation();
     if(pending.current)return;
     closeInline();setClearConfirm(false);
     current.current=empty();setEntries([]);setMode('chat');setHistoryOpen(false);setQuestion('');setOrderNo('');setEmail('');setSupportNote('');setHelpDone(null);setTrackError(false);setSimulated(false);
@@ -430,18 +456,21 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
               {e.answer.replyPrompt&&!e.answer.choices?.length&&!e.answer.catalogOptions?.length&&!e.answer.directionPicker&&entries.at(-1)?.id===e.id&&
                 mode!=='tracking'&&mode!=='team'&&!busy&&(
                 replyFor===e.id
-                  ?<form className="ep-inline-reply" onSubmit={event=>{event.preventDefault();void ask(inlineReply);}}>
+                  ?<form className="ep-inline-reply" onSubmit={event=>{event.preventDefault();if(dictation.activeField){dictation.stop();return;}void ask(inlineReply);}}>
                     <div className="ep-inline-reply-field">
                       <input ref={inlineInput} {...inlineSuggestions.input} aria-label={t('Ответ на вопрос','Antwort auf die Frage')}
                         placeholder={t('Напишите ответ…','Antwort eingeben…')} value={inlineReply}
-                        onChange={event=>{setInlineReply(event.target.value);inlineSuggestions.changed();}} maxLength={350}
-                        onKeyDown={event=>{if(!inlineSuggestions.handleKey(event)&&event.key==='Escape'){event.preventDefault();closeInline(true);}}}/>
-                      <button type="submit" className="ep-primary" aria-label={t('Отправить ответ','Antwort senden')} onMouseDown={event=>{if(inlineSuggestions.options.length)event.preventDefault();}} disabled={!inlineReply.trim()}><ArrowUp size={16}/></button>
+                        onChange={event=>{cancelDictation();setInlineReply(event.target.value);inlineSuggestions.changed();}} maxLength={350}
+                        onKeyDown={event=>{if(dictation.activeField&&(event.key==='Escape'||event.key==='Enter')){event.preventDefault();dictation.stop();return;}if(!inlineSuggestions.handleKey(event)&&event.key==='Escape'){event.preventDefault();closeInline(true);}}}/>
+                      <DictationButton keepFocus={Boolean(inlineSuggestions.options.length)} active={dictation.activeField==='inline'} label={dictationLabel(dictation.activeField==='inline')}
+                        onClick={()=>dictation.toggle('inline',inlineReply,value=>{setInlineReply(value);inlineSuggestions.changed();})}/>
+                      <button type="submit" className="ep-primary" aria-label={t('Отправить ответ','Antwort senden')} onMouseDown={event=>{if(inlineSuggestions.options.length)event.preventDefault();}} disabled={!inlineReply.trim()||Boolean(dictation.activeField)}><ArrowUp size={16}/></button>
                     </div>
+                    {micStatus('inline')}
                     <NameOptions suggestions={inlineSuggestions} label={namesLabel}/>
                     <button type="button" className="ep-text-button" onClick={()=>closeInline(true)}>{t('Отмена','Abbrechen')}</button>
                   </form>
-                  :<button ref={replyButton} type="button" className="ep-inline-reply-trigger" onClick={()=>setReplyFor(e.id)}>
+                  :<button ref={replyButton} type="button" className="ep-inline-reply-trigger" onClick={()=>{cancelDictation();setReplyFor(e.id);}}>
                     <MessageCircle size={13} aria-hidden="true"/>{t('Ответить','Antworten')}
                   </button>
               )}
@@ -482,11 +511,13 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
             <button type="button" disabled={busy} onClick={()=>choose('catalog')}><Search size={14}/>{t('Проверка товара в каталоге','Produkt im Katalog prüfen')}</button>
             <button type="button" disabled={busy} onClick={()=>choose('details')}><Sparkles size={14}/>{t('Детали парфюма','Details zum Duft')}</button>
           </div>
-          {!replyFor&&<form className="ep-assistant-input" onSubmit={e=>{e.preventDefault();void ask(question);}}>
-            <input ref={inputRef} {...mainSuggestions.input} onKeyDown={mainSuggestions.handleKey} aria-label={t('Твой вопрос','Deine Frage')} placeholder={mode==='catalog'||mode==='details'?t('Точное название аромата…','Genauer Name des Dufts…'):t('Задайте любой вопрос…','Stelle deine Frage…')} value={question} onChange={e=>{setQuestion(e.target.value);mainSuggestions.changed();}} maxLength={350}/>
-            <button aria-label={t('Отправить','Senden')} type="submit" onMouseDown={event=>{if(mainSuggestions.options.length)event.preventDefault();}} disabled={!question.trim()||busy}><ArrowUp size={18}/></button>
+          {!replyFor&&<><form className="ep-assistant-input" onSubmit={e=>{e.preventDefault();if(dictation.activeField){dictation.stop();return;}void ask(question);}}>
+            <input ref={inputRef} {...mainSuggestions.input} onKeyDown={event=>{if(dictation.activeField&&(event.key==='Escape'||event.key==='Enter')){event.preventDefault();dictation.stop();return;}mainSuggestions.handleKey(event);}} aria-label={t('Твой вопрос','Deine Frage')} placeholder={mode==='catalog'||mode==='details'?t('Точное название аромата…','Genauer Name des Dufts…'):t('Задайте любой вопрос…','Stelle deine Frage…')} value={question} onChange={e=>{cancelDictation();setQuestion(e.target.value);mainSuggestions.changed();}} maxLength={350}/>
+            {!busy&&<DictationButton keepFocus={Boolean(mainSuggestions.options.length)} active={dictation.activeField==='main'} label={dictationLabel(dictation.activeField==='main')}
+              onClick={()=>dictation.toggle('main',question,value=>{setQuestion(value);mainSuggestions.changed();})}/>}
+            <button aria-label={t('Отправить','Senden')} type="submit" onMouseDown={event=>{if(mainSuggestions.options.length)event.preventDefault();}} disabled={!question.trim()||busy||Boolean(dictation.activeField)}><ArrowUp size={18}/></button>
             <NameOptions suggestions={mainSuggestions} label={namesLabel}/>
-          </form>}
+          </form>{micStatus('main')}</>}
         </>}
       </>}
       {live&&saveError&&!needsAccess&&<p className="ep-history-error" role="status">{t('Не удалось обновить историю.','Der Verlauf konnte nicht aktualisiert werden.')}</p>}
