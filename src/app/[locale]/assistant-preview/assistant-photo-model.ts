@@ -60,15 +60,69 @@ export function photoRenderSize(width:number,height:number){
 
 const packaging=/\b(?:eau\s+de\s+(?:parfum|toilette|cologne)|extrait\s+de\s+parfum|natural\s+spray|vaporisateur(?:\s+naturel)?|made\s+in\s+[\p{L}]+|fl\s*\.?\s*oz\.?|\d+(?:[.,]\d+)?\s*(?:ml|cl|oz))\b/giu;
 const filler=new Set(['parfum','perfume','toilette','parfums','extrait','parfumerie','eau','collection','cologne','homme','femme','pour','natural','spray','inc','tester','volume','natural','original','edp','edt','edition','intense','france','italy','paris','de','la','le','the','for','and']);
-const tokens=(line:string)=>line.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(packaging,' ')
+const tokens=(line:string)=>line.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(packaging,' ').replace(/парфюмерн(?:ая|ую)\s+вода|туалетн(?:ая|ую)\s+вода|парфюм(?:ерн(?:ыи|ый))?\s+экстракт|\bparfum\s+extrait\b/gu,' ')
   .match(/[\p{L}\p{N}]+/gu)?.filter(w=>w.length<=30)??[];
 const phrase=(long:string[],short:string[])=>short.length>0&&long.some((_,i)=>short.every((w,j)=>long[i+j]===w));
 const salient=(parts:string[])=>parts.filter(w=>w.length>=3&&!filler.has(w)&&!/^[0-9]+$/u.test(w));
 type PhotoMatch={item:CatalogName;score:number};
-export function findPhotoLabelMatches(text:string,names:readonly CatalogName[]):CatalogName[]{
-  const lines=text.slice(0,800).split(/\r?\n/u).map(tokens).filter(line=>line.length).slice(0,12);
+type Concentration='EXTRAIT'|'PERFUME'|'EAU_DE_PARFUM'|'EAU_DE_TOILETTE'|'EAU_DE_COLOGNE'|'ELIXIR';
+type EditionHint='ambiguous'|'conflicting'|'unavailable'|null;
+type PhotoLabelResult={matches:CatalogName[];editionHint:EditionHint};
+const editionPatterns:readonly [Concentration,RegExp][]=[
+  ['EXTRAIT',/\b(?:extrait\s+de\s+parfum|perfume\s+extract)\b|парфюмерн(?:ыи|ый)\s+экстракт/gu],
+  ['EAU_DE_PARFUM',/\b(?:eau\s+de\s+parfum|edp)\b|парфюмерн(?:ая|ую)\s+вода/gu],
+  ['EAU_DE_TOILETTE',/\b(?:eau\s+de\s+toilette|edt)\b|туалетн(?:ая|ую)\s+вода/gu],
+  ['EAU_DE_COLOGNE',/\b(?:eau\s+de\s+cologne|edc)\b|(?:^|\s)одеколон(?:$|\s)/gu],
+  ['EXTRAIT',/\bparfum[ \t]+extrait\b/gu],
+];
+function labelledEditions(input:string):Set<Concentration>{
+  let text=input.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+  const found=new Set<Concentration>();
+  for(const [edition,pattern] of editionPatterns){
+    text=text.replace(pattern,()=>{found.add(edition);return ' ';});
+  }
+  // These short words also appear in titles and brand names. Only accept
+  // a standalone line after removing any full concentration phrases.
+  for(const label of text.split(/\r?\n/u).map(s=>s.trim())){
+    if(/^(?:parfum|духи)[.:]?$/u.test(label))found.add('PERFUME');
+    if(/^(?:extrait|экстракт)[.:]?$/u.test(label))found.add('EXTRAIT');
+    if(/^(?:elixir|эликсир)[.:]?$/u.test(label))found.add('ELIXIR');
+  }
+  return found;
+}
+const editionKey=(item:CatalogName)=>tokens(item.brand).join(' ')+'|'+tokens(item.name).join(' ');
+const editionCode=(item:CatalogName)=>item.concentration==='PARFUM'?'PERFUME':item.concentration;
+function rankPhotoEditions(ordered:CatalogName[],labels:Set<Concentration>):PhotoLabelResult{
+  if(!ordered.length)return {matches:[],editionHint:null};
+  const groups=new Map<string,CatalogName[]>();
+  for(const item of ordered){
+    const key=editionKey(item);
+    const group=groups.get(key);
+    if(group)group.push(item);else groups.set(key,[item]);
+  }
+  const differing=[...groups.values()].some(items=>new Set(items.map(editionCode)).size>1);
+  if(labels.size!==1)return {matches:ordered.slice(0,6),editionHint:labels.size>1?'conflicting':differing?'ambiguous':null};
+  const [wanted]=labels;
+  let found=false;
+  // Rank only versions of the same perfume. A different house or weaker
+  // title match must not jump the confirmed identity just by concentration.
+  for(const group of groups.values()){
+    const exact=group.filter(item=>editionCode(item)===wanted);
+    if(exact.length){
+      found=true;
+      group.splice(0,group.length,...exact,...group.filter(item=>editionCode(item)!==wanted));
+    }
+  }
+  return {matches:ordered.map(item=>groups.get(editionKey(item))!.shift()!).slice(0,6),
+    editionHint:found?null:'unavailable'};
+}
+
+export function inspectPhotoLabel(text:string,names:readonly CatalogName[]):PhotoLabelResult{
+  const raw=text.slice(0,800);
+  const labels=labelledEditions(raw);
+  const lines=raw.split(/\r?\n/u).map(tokens).filter(line=>line.length).slice(0,12);
   const all=lines.flat().slice(0,40);
-  if(!salient(all).some(w=>w.length>=4))return [];
+  if(!salient(all).some(w=>w.length>=4))return {matches:[],editionHint:null};
   const exact:PhotoMatch[]=names.flatMap(item=>{
     const title=tokens(item.name),brand=tokens(item.brand),strong=salient(title);
     if(!strong.length||!phrase(all,title))return [];
@@ -82,7 +136,7 @@ export function findPhotoLabelMatches(text:string,names:readonly CatalogName[]):
     // When the brand is visible, do not mix it with an unrelated house's
     // identically named perfume; show all editions of the matching brand.
     const labelled=ordered.filter(x=>phrase(all,tokens(x.item.brand)));
-    return (labelled.length?labelled:ordered).slice(0,6).map(x=>x.item);
+    return rankPhotoEditions((labelled.length?labelled:ordered).map(x=>x.item),labels);
   }
   const queries=new Set<string>();
   for(let i=0;i<lines.length&&queries.size<20;i++){
@@ -112,5 +166,9 @@ export function findPhotoLabelMatches(text:string,names:readonly CatalogName[]):
       if(score>(fuzzy.get(item.id)?.score??0))fuzzy.set(item.id,{item,score});
     }
   }
-  return [...fuzzy.values()].sort(sort).slice(0,6).map(x=>x.item);
+  return rankPhotoEditions([...fuzzy.values()].sort(sort).map(x=>x.item),labels);
+}
+
+export function findPhotoLabelMatches(text:string,names:readonly CatalogName[]):CatalogName[]{
+  return inspectPhotoLabel(text,names).matches;
 }
