@@ -2,6 +2,9 @@ import { Footer, Header } from "@/src/shared/components";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { publicJewelryStyles } from "@/src/shared/lib/jewelry-preview";
+import { useLocale } from "next-intl";
+import { AssistantPreview } from "../assistant-preview/preview";
+import "../assistant-preview/style.css";
 import { BackToTop } from "@/src/shared/components/shared/back-to-top";
 
 export const metadata: Metadata = {
@@ -14,6 +17,7 @@ export default function HomeLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale=useLocale();
   return (
     <div className="flex flex-col min-h-screen">
       <Suspense fallback={<div>Loading...</div>}>
@@ -26,6 +30,7 @@ export default function HomeLayout({
 
       <Footer />
       <BackToTop />
+      <AssistantPreview language={locale==="de"?"de":"ru"} live />
     </div>
   );
 }
