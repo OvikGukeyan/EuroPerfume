@@ -36,13 +36,13 @@ for(const lang of ['ru','de'] as const){
   const brand=ask('Fixture Wood',unknown.followup);
   a.equal(brand.cards,undefined);a.notEqual(brand.text,unknown.text);
   const clues=ask(ru?'пахло кедром':'roch nach Zeder',brand.followup);
-  a.deepEqual(clues.cards?.map(c=>c.id),[2,4]);
+  a.deepEqual(clues.catalogOptions?.map(c=>c.id),[2,4]);
  });
  test(lang+': spoken sizes and budgets remain explicit and limit catalog formats',()=>{
   const first=ask(ru?'Хочу аромат на работу, пять миллилитров до двадцати евро':'Ich suche einen Duft fürs Büro, fünf Milliliter bis zwanzig Euro');
   a.ok(first.directionPicker);a.match(first.followup!,/5 ml bis 20 €/);
   const selected=ask(ru?'кедр':'Zeder',first.followup);
-  a.deepEqual(selected.cards?.map(c=>c.id),[2]);
+  a.deepEqual(selected.catalogOptions?.map(c=>c.id),[2]);
  });
 }
 

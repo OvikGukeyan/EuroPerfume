@@ -140,3 +140,5 @@
 .ep-head-name>div{min-width:0}
 .ep-head-name strong,.ep-head-name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:360px){.ep-assistant-live .ep-head-actions .ep-icon{width:29px;height:32px}}
+.ep-voice-main{margin:4px 14px;min-height:0;overflow:auto;flex:0 1 auto;overscroll-behavior:contain}
+@media(max-width:620px){.ep-voice-main{margin-inline:9px}}

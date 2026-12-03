@@ -14,7 +14,7 @@ export type Card = Omit<Fragrance, 'gender' | 'tags' | 'formats' | 'notes' | 'fa
   formats: Format[]; matches: string[]; pyramid?: {name: string; stage: string}[]; group?: string[];
   detail?:{description:string;image?:string;priceOpen?:boolean};
 };
-export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean; choices?: string[]; catalogOptions?: CatalogName[]; replyPrompt?: boolean; directionPicker?: DirectionPicker; referenceSource?: string};
+export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean; choices?: string[]; catalogOptions?: CatalogName[]; consultationChoices?:boolean; replyPrompt?: boolean; directionPicker?: DirectionPicker; referenceSource?: string};
 export const fold = (s: string) => s.toLowerCase().replace(/ß/g,'ss').replace(/ё/g,'е').normalize('NFD')
   .replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const stem = (s:string) => s.replace(/(?<=[а-я]{4})(иями|ями|ами|ого|ому|ыми|ими|ый|ий|ая|ое|ые|ый|ом|ой|ою|ую|ей|ью|ий|ые|и|ы|у|е|а|я|о)$/u,'');

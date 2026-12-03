@@ -32,11 +32,11 @@ for(const lang of ['ru','de'] as const){
   assert.doesNotMatch(again.text,ru?/определить этот аромат/:/kann ich nicht sicher zuordnen/);
   const clue=ask(ru?'я не помню название ,вроде кожаное':'Ich weiß den Namen nicht mehr, es roch nach Leder',again.followup);
   assert.match(clue.text,ru?/Название не обязательно.*Кожаный/:/Der Name ist nicht nötig.*Ledrig/);
-  assert.deepEqual(clue.cards?.map(c=>c.id),[1]);
-  assert.ok(clue.cards?.every(c=>c.formats.every(f=>f.cents<=2500&&f.ml===5&&f.physicalStock)));
+  assert.deepEqual(clue.catalogOptions?.map(c=>c.id),[1]);
+  assert.ok(clue.catalogOptions?.every(o=>ask('@catalog-item:'+o.id,clue.followup).cards?.[0].formats.every(f=>f.cents<=2500&&f.ml===5&&f.physicalStock)));
   const repeated=ask(ru?'кожа нравилась':'Leder gefiel mir',clue.followup);
   assert.doesNotMatch(repeated.text,ru?/название|определить этот аромат/u:/name|zuordnen/i);
-  assert.deepEqual(repeated.cards?.map(c=>c.id),[1]);
+  assert.deepEqual(repeated.catalogOptions?.map(c=>c.id),[1]);
   assert.notEqual(repeated.text,clue.text);
  });
  test(lang+': two unrecognized names lead to an alternate next step; a clue remains usable',()=>{
@@ -48,7 +48,7 @@ for(const lang of ['ru','de'] as const){
   assert.ok(one.replyPrompt);assert.ok(two.directionPicker);
   assert.doesNotMatch(two.text,ru?/Не удалось надёжно/:/nicht sicher zuordnen/);
   const clue=ask(ru?'пахло кожей':'hat nach Leder gerochen',two.followup);
-  assert.ok(clue.cards?.length);
-  assert.ok(clue.cards?.every(c=>c.matches.includes(ru?'Кожаные':'Ledrig')));
+  assert.ok(clue.catalogOptions?.length);
+  assert.ok(clue.catalogOptions?.every(o=>ask('@catalog-item:'+o.id,clue.followup).cards?.[0].group?.includes(ru?'Кожаные':'Ledrig')));
  });
 }

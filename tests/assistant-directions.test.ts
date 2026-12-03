@@ -37,12 +37,15 @@ for(const lang of ['ru','de'] as const){
  test(lang+': multiple directions rank overlap first; preserve budget, bottle size, confirmed stock and actual notes',()=>{
   const intro=guideFragrance(ru?'Хочу аромат 5 мл до 25 €, только то, что можно сразу отправить':'Ich suche Parfum 5 ml bis 25 €, nur sofort lieferbar',lang,catalog);
   const chosen=guideFragrance(directionMarker+'leather,boozy',lang,catalog,intro.followup);
-  assert.deepEqual(chosen.cards?.map(c=>c.id),[1,2]);
-  assert.ok(chosen.cards?.every(c=>c.formats.every(f=>f.physicalStock&&f.ml===5&&f.cents<=2500)));
-  assert.match(chosen.cards![0].matches.join(' '),ru?/Ром/:/Rum/);
-  assert.ok(!chosen.cards![1].matches.some(m=>/ром|rum|alkohol|алкогол/i.test(m)));
+  assert.deepEqual(chosen.catalogOptions?.map(c=>c.id),[1,2]);
+  assert.equal(chosen.cards,undefined);
+  assert.equal(chosen.consultationChoices,true);
+  const expanded=chosen.catalogOptions!.map(o=>guideFragrance('@catalog-item:'+o.id,lang,catalog,chosen.followup).cards?.[0]);
+  assert.ok(expanded.every(c=>c?.formats.every(f=>f.physicalStock&&f.ml===5&&f.cents<=2500)));
+  assert.ok(expanded[0]?.pyramid?.some(n=>n.name===(ru?'Ром':'Rum')));
+  assert.ok(!expanded[1]?.pyramid?.some(n=>n.name===(ru?'Ром':'Rum')));
   const narrowed=guideFragrance(ru?'До 18 евро':'Bis 18 Euro',lang,catalog,chosen.followup);
-  assert.deepEqual(narrowed.cards?.map(c=>c.id),[2]);
+  assert.deepEqual(narrowed.catalogOptions?.map(c=>c.id),[2]);
   const unsupported=guideFragrance(directionMarker+'boozy',lang,[catalog[1]],intro.followup);
   assert.equal(unsupported.cards,undefined);
  });
@@ -77,16 +80,18 @@ for(const lang of ['ru','de'] as const){
   assert.equal(accent.cards,undefined);
   assert.match(accent.text,ru?/А какой акцент/:/Welchen Akzent/);
   const sweet=ask(accent.choices![0],accent.followup);
-  assert.deepEqual(sweet.cards?.map(c=>c.id),[11]);assert.match(sweet.cards![0].matches.join(' '),ru?/Кофе.*Карамель/:/Kaffee.*Karamell/);
+  assert.deepEqual(sweet.catalogOptions?.map(c=>c.id),[11]);
+  assert.match(ask('@catalog-item:11',sweet.followup).cards![0].pyramid!.map(n=>n.name).join(' '),ru?/Кофе.*Карамель/:/Kaffee.*Karamell/);
   const balanced=ask(accent.choices![1],accent.followup);
-  assert.deepEqual(balanced.cards?.map(c=>c.id),[12]);assert.match(balanced.cards![0].matches.join(' '),ru?/Кедр/:/Zeder/);
+  assert.deepEqual(balanced.catalogOptions?.map(c=>c.id),[12]);
+  assert.match(ask('@catalog-item:12',balanced.followup).cards![0].pyramid!.map(n=>n.name).join(' '),ru?/Кедр/:/Zeder/);
   const skip=ask(accent.choices![2],accent.followup);
-  assert.deepEqual(skip.cards?.map(c=>c.id),[11,12]);
+  assert.deepEqual(skip.catalogOptions?.map(c=>c.id),[11,12]);
   const generic=ask(flavor.choices![0],flavor.followup);
-  assert.deepEqual(generic.cards?.map(c=>c.id),[11,12,15]);
+  assert.deepEqual(generic.catalogOptions?.map(c=>c.id),[11,12,15]);
   const typed=ask(ru?'Гурманский с кофе':'Gourmand mit Kaffee');
   assert.match(typed.text,ru?/А какой акцент/:/Welchen Akzent/);
-  assert.deepEqual(ask(typed.choices![2],typed.followup).cards?.map(c=>c.id),[14,11,13]);
+  assert.deepEqual(ask(typed.choices![2],typed.followup).catalogOptions?.map(c=>c.id),[14,11,13]);
  });
 }
 test('a follow-up question about gourmand profiles is answered before recommendations',()=>{
@@ -120,17 +125,18 @@ for(const lang of ['ru','de'] as const){
   const accent=ask(ru?'Кофе без ванили':'Kaffee ohne Vanille',flavor.followup);
   assert.match(accent.text,ru?/акцент/:/Akzent/);
   const correction=ask(ru?'А лучше орехи и карамель':'Lieber Nüsse und Karamell',accent.followup);
-  assert.deepEqual(correction.cards?.map(c=>c.id),[11,18]);
-  assert.ok(correction.cards?.every(c=>!c.matches.some(m=>/Кофе|Kaffee/i.test(m))));
+  assert.deepEqual(correction.catalogOptions?.map(c=>c.id),[11,18]);
+  assert.doesNotMatch(correction.followup??'',/g-coffee|кофе|kaffee/iu);
   const afterCorrection=ask(ru?'Ваниль можно':'Vanille ist okay',correction.followup);
-  assert.ok(afterCorrection.cards?.some(c=>c.id===19));
+  assert.ok(afterCorrection.catalogOptions?.some(c=>c.id===19));
   const coffee=ask(directionMarker+'g-coffee',flavor.followup);
   const softer=ask(ru?'Не очень сладкое':'nicht so süß',coffee.followup);
-  assert.ok(softer.cards?.length);
-  assert.doesNotMatch(softer.cards![0].matches.join(' '),/древесно-пряный|Holzig-würziger/i);
+  assert.ok(softer.catalogOptions?.length);
+  assert.match(softer.followup??'',/less-sweet/);
+  assert.doesNotMatch(softer.followup??'',/wood-spice/);
   const softNoSpice=ask(ru?'не приторное и не пряное':'nicht zu süß und nicht würzig',accent.followup);
-  assert.deepEqual(softNoSpice.cards?.map(c=>c.id),[22,11]);
+  assert.deepEqual(softNoSpice.catalogOptions?.map(c=>c.id),[22,11]);
   assert.match(softNoSpice.text,ru?/индивидуально/:/individuell/);
-  assert.ok(softNoSpice.cards?.every(c=>c.formats.every(f=>f.physicalStock&&f.ml===5&&f.cents<=2500)));
+  assert.ok(softNoSpice.catalogOptions?.every(o=>ask('@catalog-item:'+o.id,softNoSpice.followup).cards?.[0].formats.every(f=>f.physicalStock&&f.ml===5&&f.cents<=2500)));
  });
 }
