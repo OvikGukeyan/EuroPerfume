@@ -83,3 +83,10 @@
   .ep-close-chat,.ep-head-actions .ep-icon{width:34px;height:34px}
   .ep-start{padding:17px 13px 10px}
 }
+
+.ep-assistant .ep-dictation-button{display:grid;place-items:center;flex:none;width:33px;height:33px;padding:0;border:1px solid #e8e0ec;border-radius:50%;background:#faf8fb;color:#554064}
+.ep-assistant .ep-dictation-button:hover{background:#f1ebf5}
+.ep-assistant .ep-dictation-button[aria-pressed=true]{background:#66517c;color:#fff;border-color:#66517c}
+.ep-dictation-status{display:block;color:#57505e;font-size:11px;line-height:1.35;padding:4px 2px 0}
+.ep-assistant-input+.ep-dictation-status{padding:5px 16px 0}
+@media(max-width:620px){.ep-assistant .ep-dictation-button{width:37px;height:37px}}
