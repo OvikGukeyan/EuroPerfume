@@ -160,3 +160,7 @@
 @media(max-width:620px){
   .ep-voice-dock{margin:4px 9px 7px;max-height:calc(var(--ep-available-chat-height,100dvh) - 60px)}
 }
+.ep-recommend-more{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:44px;margin:6px 0 2px;padding:5px 9px;border:1px solid #e7e2e8;border-radius:8px;background:#fff;color:#5e4270;font-size:12px;font-weight:650;text-align:start}
+.ep-recommend-more:hover:not(:disabled){background:#f2ecf6}.ep-recommend-more:focus-visible{outline:2px solid #755584;outline-offset:2px}
+.ep-recommend-more:disabled{opacity:.55}.ep-catalog-options small.ep-catalog-match{margin-top:4px;color:#62536c;white-space:normal;overflow-wrap:anywhere}
+.ep-msg-bot .ep-recommend-more-status{margin:2px 0;color:#62536c;font-size:11px}

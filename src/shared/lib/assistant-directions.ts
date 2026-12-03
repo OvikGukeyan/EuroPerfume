@@ -48,15 +48,18 @@ export function parseDirectionSelection(value:string):string[]|undefined{
   const ids=value.slice(directionMarker.length).split(',');
   return validDirectionIds(ids)?ids:undefined;
 }
-export function matchDirections(row:Fragrance,ids:string[],lang:Language):{id:string;label:string}[]{
+// Accent evidence reinforces a confirmed family match; it never creates one.
+const woodyEvidence=['древесные ноты','сухая древесина','сандал','сандаловое дерево','кедр','виргинский кедр','атласский кедр','ветивер','гаитянский ветивер','дуб','гваяк','гваяковое дерево','пало санто','сосна','кипарис','можжевельник','уд','агаровое дерево','holzige noten','holznoten','trockenes holz','sandelholz','zedernholz','zeder','virginiazeder','atlaszeder','vetiver','haitianischer vetiver','eiche','guajakholz','palo santo','kiefer','zypresse','wacholder','oud','agarholz','woody notes','sandalwood','cedar','oak','pine','cypress','guaiac wood','agarwood'];
+export function matchDirections(row:Fragrance,ids:string[],lang:Language):{id:string;label:string;strength:number}[]{
   return ids.flatMap(id=>{
     const d=byId.get(id);
     if(!d||d.gourmand&&!includes(row.families,byId.get('gourmand')!.families!))return [];
     const notes=d.notes?row.notes.filter(n=>includes([n],d.notes!)):[];
     const family=d.families&&includes(row.families,d.families);
     if(!family&&!notes.length)return [];
-    const names=[...new Set(notes.map(n=>(n[lang]||n.ru).trim()))];
-    return [{id,label:names.length?d[lang]+': '+names.join(', '):d[lang]}];
+    const evidence=id==='woody'&&family?row.notes.filter(n=>includes([n],woodyEvidence)):notes;
+    const names=[...new Set(evidence.map(n=>(n[lang]||n.ru).trim()))];
+    return [{id,label:names.length?d[lang]+': '+names.join(', '):d[lang],strength:(family?4:0)+Math.min(3,names.length)}];
   });
 }
 export function getDirectionPicker(data:Fragrance[],lang:Language):DirectionPicker{

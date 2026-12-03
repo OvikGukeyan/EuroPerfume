@@ -1,4 +1,4 @@
-export type CatalogName = {id:number; name:string; brand:string; concentration:string|null};
+export type CatalogName = {id:number; name:string; brand:string; concentration:string|null; match?:string};
 
 const cyr:Record<string,string> = {
   а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'i',к:'k',л:'l',м:'m',

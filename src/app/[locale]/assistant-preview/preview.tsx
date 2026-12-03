@@ -10,7 +10,7 @@ import {AssistantPhotoLookup} from './assistant-photo-lookup';
 import {FormEvent,type KeyboardEvent,useEffect,useId,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import {keepChatElementVisible,positionChatAboveKeyboard} from './chat-viewport';
-import {ArrowUp,ArrowUpRight,Camera,Check,ChevronLeft,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Minus,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
+import {ArrowUp,ArrowUpRight,Camera,Check,ChevronLeft,ChevronsDown,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Minus,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
 import {findCatalogNames,type CatalogName} from '@/src/shared/lib/assistant-name-search';
 import {fragranceNoteBackground,fragranceNoteVisual} from '@/src/shared/lib/fragrance-note-visual';
 import type {Answer,Card,Language} from '@/src/shared/lib/store-assistant';
@@ -102,7 +102,7 @@ function CatalogChoices({options,language,onSelect,disabled,label}:{options:Cata
   const more=options.length-limit;
   return <div className="ep-catalog-options" role="group" aria-label={label}>
     {options.slice(0,limit).map(item=><button type="button" key={item.id} onClick={()=>onSelect(item)} disabled={disabled}>
-      <strong>{item.name}</strong><small>{catalogDetail(item)}</small>
+      <strong>{item.name}</strong><small>{catalogDetail(item)}</small>{item.match&&<small className="ep-catalog-match">{language==='ru'?'Совпало':'Passt zu'}: {item.match}</small>}
     </button>)}
     {more>0&&<button type="button" className="ep-catalog-more" onClick={()=>setLimit(n=>n+7)} disabled={disabled}>
       {language==='ru'?'Показать ещё':'Mehr anzeigen'} ({more})
@@ -145,6 +145,8 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const [clearConfirm,setClearConfirm]=useState(false);
   const [attempt,setAttempt]=useState(0);
   const scope=useRef(0);
+  const browseRequest=useRef<{id:string;question:string;previous?:string}|null>(null);
+  const [browseNote,setBrowseNote]=useState('');
   const pendingRequest=useRef<AbortController|null>(null);
   const writeTail=useRef<Promise<void>>(Promise.resolve());
   const writeVersion=useRef(0);
@@ -438,7 +440,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     pending.current=true;
     const epoch=scope.current;
     const controller=new AbortController();pendingRequest.current=controller;
-    closeInline();
+    closeInline();browseRequest.current=null;setBrowseNote('');
     add({user:value});setQuestion('');setBusy(true);setMode('chat');setHelpDone(null);
     try {
       const r=await fetch(live?'/api/store-assistant':'/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,language,previous:previous||undefined}),signal:controller.signal});
@@ -448,9 +450,37 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
       if(!live && (a.support || (!a.cards?.length && /не удалось надёжно определить|nicht sicher zuordnen|не нашлось|nicht[s]? Ähnliches|не нашёл|не удалось получить|Keine Antwort/iu.test(a.text))))saveReview(value,a.text,'unresolved');
       if(a.followup&&current.current)current.current.query=a.followup.slice(-450);
       const next=add({answer:a,poll:Boolean(a.cards?.length)||(!a.choices?.length&&!a.catalogOptions?.length&&!a.followup?.startsWith('@duft:'))});
+      if(r.ok&&a.moreRecommendationIds?.length)browseRequest.current={id:next.entries.at(-1)!.id,question:q,previous:previous||undefined};
       if(r.ok)saveConversation(next);
     } catch {if(epoch!==scope.current||controller.signal.aborted)return;if(!live)saveReview(value,'','request_error');add({answer:{text:t('Не удалось получить ответ. Можно задать вопрос ещё раз или обратиться в команду.','Keine Antwort. Versuch es erneut oder wende dich an unser Team.'),support:true},poll:true});}
     finally {if(epoch===scope.current){pendingRequest.current=null;pending.current=false;setBusy(false);}}
+  }
+  async function showMore(entry:Entry) {
+    const plan=browseRequest.current, seenIds=entry.answer?.moreRecommendationIds;
+    if(!plan||plan.id!==entry.id||!seenIds?.length||pending.current||needsAccess||current.current?.entries.at(-1)?.id!==entry.id)return;
+    const epoch=scope.current;
+    const controller=new AbortController();pendingRequest.current=controller;pending.current=true;
+    closeInline();setBusy(true);setBrowseNote('');
+    try {
+      const r=await fetch(live?'/api/store-assistant':'/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({question:plan.question,previous:plan.previous,language,seenIds}),signal:controller.signal});
+      if(!r.ok)throw Error();
+      const a:Answer=await r.json();
+      const c=current.current;
+      if(epoch!==scope.current||controller.signal.aborted||!c||c.entries.at(-1)?.id!==entry.id)return;
+      if(typeof a.text!=='string')throw Error();
+      const pageOptions=a.catalogOptions?.filter(item=>!seenIds.includes(item.id));
+      const hasPage=Boolean(pageOptions?.length&&a.consultationChoices);
+      const answer=hasPage?{...a,catalogOptions:pageOptions,text:t('Другие варианты по тем же условиям.','Weitere Düfte unter denselben Bedingungen.')}:
+        {...entry.answer!,moreRecommendationIds:undefined};
+      const next={...c,query:hasPage?a.followup??c.query:c.query,entries:c.entries.map(item=>item.id===entry.id?{...item,answer}:item)};
+      current.current=next;setEntries(next.entries);
+      if(!answer.moreRecommendationIds?.length)browseRequest.current=null;
+      setBrowseNote(hasPage?t('Показаны другие варианты.','Weitere Düfte angezeigt.'):
+        t('Других совпадений по этим условиям сейчас нет.','Derzeit gibt es keine weiteren Treffer unter diesen Bedingungen.'));
+      if(hasPage)saveConversation(next);
+    }catch{if(epoch===scope.current&&!controller.signal.aborted)setBrowseNote(t('Не удалось загрузить варианты. Попробуйте ещё раз.','Weitere Düfte konnten nicht geladen werden. Versuchen Sie es erneut.'));}
+    finally{if(epoch===scope.current){pendingRequest.current=null;pending.current=false;setBusy(false);}}
   }
   function track(e:FormEvent){
     e.preventDefault();
@@ -578,6 +608,11 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                   ?<CatalogChoices options={e.answer.catalogOptions} language={language} onSelect={selectName} disabled={busy} label={namesLabel}/>
                   :e.answer.cards?.some(c=>!c.detail)
                     ?<CatalogChoices options={e.answer.cards.filter(c=>!c.detail)} language={language} onSelect={selectName} disabled={busy} label={namesLabel}/>:null)}
+              {entries.at(-1)?.id===e.id&&mode==='chat'&&browseRequest.current?.id===e.id&&e.answer.moreRecommendationIds?.length?
+                <button className="ep-recommend-more" type="button" disabled={busy} onClick={()=>void showMore(e)}>
+                  <ChevronsDown size={16} aria-hidden="true"/>{t('Показать ещё','Weitere Düfte')}
+                </button>:null}
+              {entries.at(-1)?.id===e.id&&browseNote&&<p className="ep-recommend-more-status" role="status">{browseNote}</p>}
               {e.answer.link&&<a className="ep-text-button" href={href(e.answer.link)} target="_blank" rel="noreferrer">{t('Открыть на сайте','Im Shop ansehen')} <ArrowUpRight size={13}/></a>}
               {(e.answer.consultationChoices||(e.answer.replyPrompt&&!e.answer.choices?.length&&!e.answer.catalogOptions?.length&&!e.answer.directionPicker))&&entries.at(-1)?.id===e.id&&
                 mode!=='tracking'&&mode!=='team'&&!busy&&(
