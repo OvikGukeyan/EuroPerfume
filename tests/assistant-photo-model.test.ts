@@ -51,3 +51,20 @@ test('JPEG application segments are skipped and WebP animation is denied',()=>{
   webp[20]=2;
   a.equal(readPhotoDimensions(webp),null);
 });
+
+test('the concentration printed on the label prioritizes the matching edition, not a different house',async()=>{
+  const {inspectPhotoLabel}=await import('../src/app/[locale]/assistant-preview/assistant-photo-model');
+  const editions:CatalogName[]=[
+    {id:91,name:'Santal Austral',brand:'Matière Première',concentration:'EAU_DE_PARFUM'},
+    {id:92,name:'Santal Austral',brand:'Matière Première',concentration:'EXTRAIT'},
+    {id:93,name:'Santal Austral',brand:'Maison Test',concentration:'EXTRAIT'},
+  ];
+  const by=(label:string)=>inspectPhotoLabel('MATIÈRE PREMIÈRE\nSANTAL AUSTRAL\n'+label,editions);
+  a.deepEqual(by('EXTRAIT DE PARFUM').matches.map(c=>c.id),[92,91]);
+  a.deepEqual(by('EAU DE PARFUM\nEDP').matches.map(c=>c.id),[91,92]);
+  a.deepEqual(by('EXTRAIT\nDE\nPARFUM').matches.map(c=>c.id),[92,91]);
+  a.equal(by('').editionHint,'ambiguous');
+  a.equal(by('EAU DE PARFUM\nEXTRAIT DE PARFUM').editionHint,'conflicting');
+  a.deepEqual(by('EAU DE TOILETTE'),{matches:editions.slice(0,2),editionHint:'unavailable'});
+  a.equal(inspectPhotoLabel('MATIÈRE PREMIÈRE\nSANTAL AUSTRAL\nEXTRAIT DE PARFUM',editions.slice(0,1)).editionHint,'unavailable');
+});

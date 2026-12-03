@@ -4,7 +4,7 @@ import {useEffect, useId, useMemo, useRef, useState, type ChangeEvent} from 'rea
 import {Camera, ImagePlus, LoaderCircle, X} from 'lucide-react';
 import type {CatalogName} from '@/src/shared/lib/assistant-name-search';
 import type {Language} from '@/src/shared/lib/store-assistant';
-import {assistantPhotoAccept, assistantPhotoHeaderBytes, assistantPhotoMaxBytes, findPhotoLabelMatches, photoDimensionsAllowed, photoRenderSize, readPhotoDimensions} from './assistant-photo-model';
+import {assistantPhotoAccept, assistantPhotoHeaderBytes, assistantPhotoMaxBytes, findPhotoLabelMatches, inspectPhotoLabel, photoDimensionsAllowed, photoRenderSize, readPhotoDimensions} from './assistant-photo-model';
 import styles from './assistant-photo-lookup.module.css';
 
 type PhotoIssue='format'|'size'|'decode'|'unavailable'|'ocr';
@@ -77,7 +77,7 @@ export function AssistantPhotoLookup({language,names,onSelect,onClose}:Props){
   const [progress,setProgress]=useState(0);
   const [issue,setIssue]=useState<PhotoIssue|null>(null);
   const [label,setLabel]=useState('');
-  const matches=useMemo(()=>findPhotoLabelMatches(label,names),[label,names]);
+  const {matches,editionHint}=useMemo(()=>inspectPhotoLabel(label,names),[label,names]);
   useEffect(()=>()=>{task.current?.abort();if(previewRef.current)URL.revokeObjectURL(previewRef.current);},[]);
 
   const reset=()=>{
@@ -151,6 +151,11 @@ export function AssistantPhotoLookup({language,names,onSelect,onClose}:Props){
       <textarea id={`${recognizedTitle}-input`} rows={2} maxLength={400} value={label}
         onChange={event=>setLabel(event.target.value)} onKeyDown={event=>{if(event.key==='Enter')event.preventDefault();}}
         placeholder={t('Введи или поправь название','Namen eingeben oder korrigieren')}/>
+      {editionHint&&<p role="status">{editionHint==='unavailable'
+        ?t('На фото указана концентрация, которой нет среди совпадений в каталоге. Ниже другие версии.','Die erkannte Konzentration ist unter den Katalogtreffern nicht vorhanden. Unten stehen andere Varianten.')
+        :editionHint==='conflicting'
+          ?t('На фото распознаны разные обозначения концентрации. Сверь версию с флаконом.','Auf dem Foto wurden unterschiedliche Konzentrationen erkannt. Vergleiche die Variante mit dem Flakon.')
+          :t('В каталоге есть разные концентрации этого аромата. Выбери ту, что указана на флаконе.','Diesen Duft gibt es in mehreren Konzentrationen. Wähle die Angabe auf dem Flakon.')}</p>}
       {matches.length>0?<ul className={styles.matches} aria-label={t('Варианты из каталога','Treffer im Katalog')}>
         {matches.map(item=><li key={item.id}><button type="button" onClick={()=>onSelect(item)}>
           <strong>{item.name}</strong>
