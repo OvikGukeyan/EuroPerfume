@@ -1,3 +1,4 @@
+import {matchDirections,type DirectionPicker} from './assistant-directions';
 import {checkoutFaq} from './assistant-checkout-faq';
 import type {PersianGoldGiftState} from './persian-gold-gift';
 export type Language = 'ru' | 'de';
@@ -11,7 +12,7 @@ export type Fragrance = {
 export type Card = Omit<Fragrance, 'gender' | 'tags' | 'formats' | 'notes' | 'families'> & {
   formats: Format[]; matches: string[]; pyramid?: {name: string; stage: string}[]; group?: string[];
 };
-export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean; choices?: string[]; referenceSource?: string};
+export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean; choices?: string[]; directionPicker?: DirectionPicker; referenceSource?: string};
 export const fold = (s: string) => s.toLowerCase().replace(/ß/g,'ss').replace(/ё/g,'е').normalize('NFD')
   .replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const stem = (s:string) => s.replace(/(?<=[а-я]{4})(иями|ями|ами|ого|ому|ыми|ими|ый|ий|ая|ое|ые|ый|ом|ой|ою|ую|ей|ью|ий|ые|и|ы|у|е|а|я|о)$/u,'');
@@ -119,7 +120,7 @@ export function faq(q0:string,lang:Language,giftState?:PersianGoldGiftState, liv
 
 export const requiresConfirmedStock=(text:string)=>/(?:точно в налич|только в налич|на складе|точно можно отправить|можно сразу отправить|готов[а-я]* к отправке|подтвержденн[а-я]* остат|sofort verfugbar|bestand bestatigt|sofort lieferbar|sofort versandfertig|physisch auf lager|tatsachlich auf lager)/u.test(fold(text));
 export type Similarity = {notes:Label[]; families:Label[]; excludeIds:number[]};
-export function recommend(input:string,lang:Language,data:Fragrance[],previous?:string,similarity?:Similarity): Answer {
+export function recommend(input:string,lang:Language,data:Fragrance[],previous?:string,similarity?:Similarity,directionIds?:string[]): Answer {
   const current=fold(input);
   const q0=(previous && /^(а |и |тогда |лучше |только |теперь |а$|und |statt |lieber |nur |дешевле|без |ohne |\d+\s*(ml|мл)|до \d|bis \d)/u.test(current))?previous+' '+input:input;
   const q=norm(q0);
@@ -160,8 +161,8 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
     .split(' ').filter(Boolean).some(word=>!aliases(brandMatch).some(k=>k.split(' ').includes(word)) &&
     !/^(?:есть|ли|у|вас|в|налич|наличии|от|что|аромат|духи|парфюм|бренд|отливант|пробник|флакон|оригинальн|мл|ml|\d+|habt|ihr|gibt|es|auf|lager|von|duft|parfum|do|you|have|any|from|is|available|the|brand|abfullung)$/u.test(word)))) return {...noMatch(lang),followup:q0};
   if(wantsPyramid&&!exact&&!perfumerMatch&&!filters.length) return noMatch(lang);
-  if(!similarity&&!exact&&!brandMatch&&!perfumerMatch&&!filters.length&&!gender&&!kind&&!ml&&max===Infinity) return unsure(lang);
-  if (!exact && !brandMatch && !perfumerMatch && !filters.length && /(?:[\p{L}] с нот|с ароматом |mit duftnoten |ohne |без )/u.test(raw)) return unsure(lang);
+  if(!directionIds?.length&&!similarity&&!exact&&!brandMatch&&!perfumerMatch&&!filters.length&&!gender&&!kind&&!ml&&max===Infinity) return unsure(lang);
+  if (!directionIds?.length && !exact && !brandMatch && !perfumerMatch && !filters.length && /(?:[\p{L}] с нот|с ароматом |mit duftnoten |ohne |без )/u.test(raw)) return unsure(lang);
   const compare=(target:Label[],items:Label[])=>target.filter((ref,i)=>target.findIndex(other=>scentKey(other)===scentKey(ref))===i && items.some(item=>scentAliases(ref).some(k=>scentAliases(item).includes(k))));
   const rows=fragrances
     .filter(r=>!similarity?.excludeIds.includes(r.id))
@@ -178,22 +179,39 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
     .map(r=>{
       const notes=similarity?compare(similarity.notes,r.notes):[];
       const families=similarity?compare(similarity.families,r.families):[];
-      return {r,related:[...notes,...families],score:3*notes.length+2*families.length,
+      const directions=directionIds?matchDirections(r,directionIds,lang):[];
+      return {r,directions,related:[...notes,...families],score:3*notes.length+2*families.length+directions.length,
         formats:r.formats.filter(o=>(!kind||o.kind===kind)&&(!ml||o.ml===ml)&&o.cents<=max&&(!confirmedOnly||o.physicalStock===true)).sort((a,b)=>a.cents-b.cents||a.ml-b.ml)};
     })
-    .filter(x=>x.formats.length&&(!similarity||x.score>0))
+    .filter(x=>x.formats.length&&(!similarity||x.score>0)&&(!directionIds?.length||x.directions.length>0))
     .sort((a,b)=>b.score-a.score||a.formats[0].cents-b.formats[0].cents||a.r.id-b.r.id);
   if(!rows.length) return confirmedOnly ? {
     text:ru(lang,'По этим условиям не нашёл ароматов с подтверждённым складским остатком. Можешь уточнить наличие у команды магазина.','Zu diesen Filtern finde ich keinen Duft mit bestätigtem Lagerbestand. Unser Team kann den Bestand prüfen.'),
     followup:q0.slice(-450),support:true,
   } : {...noMatch(lang),followup:q0.slice(-450)};
+  const picked=rows.slice(0,3);
+  if(directionIds && directionIds.length>1){
+    const balanced=[rows[0]];
+    const seen=new Set(rows[0].directions.map(d=>d.id));
+    for(const row of rows){
+      if(balanced.length>=3)break;
+      if(row.directions.some(d=>!seen.has(d.id))){
+        balanced.push(row);
+        row.directions.forEach(d=>seen.add(d.id));
+      }
+    }
+    for(const row of rows)if(balanced.length<3&&!balanced.includes(row))balanced.push(row);
+    picked.splice(0,picked.length,...balanced);
+  }
   return {
-    text: exact?ru(lang,'Вот доступные варианты по этому названию.','Diese Varianten sind unter diesem Namen verfügbar.')
+    text: directionIds?.length && !exact
+     ? ru(lang,'Вот варианты из нашего каталога по выбранным направлениям. Под каждым указано, что именно совпало.','Hier sind Düfte aus unserem Katalog in den gewählten Duftrichtungen. Unter jedem steht, was genau passt.')
+     : exact?ru(lang,'Вот доступные варианты по этому названию.','Diese Varianten sind unter diesem Namen verfügbar.')
     :ru(lang,'Вот подходящие варианты из нашего каталога. Цены за указанный объём, без доставки.','Diese verfügbaren Düfte passen zu deiner Suche. Die Preise gelten für die angezeigte Größe, ohne Versand.'),
-    cards:rows.slice(0,3).map(({r,formats,related})=>({
+    cards:picked.map(({r,formats,related,directions})=>({
       id:r.id,name:r.name,brand:r.brand,perfumer:r.perfumer,concentration:r.concentration,
       formats:formats.slice(0,exact?8:3),
-      matches:[...new Set([...filters.filter(f=>!f.exclude).map(f=>f.labels),...related].map(l=>l[lang]||l.ru))],
+      matches:[...new Set([...filters.filter(f=>!f.exclude).map(f=>f.labels),...related].map(l=>l[lang]||l.ru).concat(directions.map(d=>d.label)))],
       ...(exact || wantsPyramid?{pyramid:r.notes.map(n=>({name:n[lang]||n.ru,stage:n.stage})),group:r.families.map(f=>f[lang]||f.ru)}:{})
     })),followup:q0.slice(-450)
   };

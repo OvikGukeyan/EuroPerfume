@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import {AssistantDirections} from './directions';
 import {FormEvent,useEffect,useRef,useState} from 'react';
 import {ArrowUp,ArrowUpRight,Check,ChevronLeft,Clock3,History,Maximize2,MessageCircle,Minimize2,Minus,Package,Plus,Search,Sparkles,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
 import type {Answer,Language} from '@/src/shared/lib/store-assistant';
@@ -91,9 +92,9 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     if(pending.current)return;
     current.current=item;setEntries(item.entries);setMode('chat');setHistoryOpen(false);setHelpDone(null);
   }
-  async function ask(raw:string,channel:Mode=mode) {
+  async function ask(raw:string,channel:Mode=mode,wire?:string) {
     const value=raw.trim(); if(!value||pending.current)return;
-    const q=guidedQuestion(value,channel,language).slice(0,400);
+    const q=(wire??guidedQuestion(value,channel,language)).slice(0,400);
     if(!current.current)current.current=empty();
     const previous=channel==='chat'?current.current.query:'';
     pending.current=true;
@@ -179,7 +180,11 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                 <ul>{c.formats.map((f,j)=><li key={j}>{f.kind==='decant'?t('Отливант','Abfüllung'):t('Флакон','Flakon')} · {f.ml} {t('мл','ml')} · <strong>{price(f.cents)}</strong>{f.physicalStock===false && <small> · {t('остаток не подтверждён','Bestand nicht bestätigt')}</small>}</li>)}</ul>
               </article>)}
               {e.answer.referenceSource&&/^https:\/\//.test(e.answer.referenceSource)&&<a className="ep-text-button" href={e.answer.referenceSource} target="_blank" rel="noreferrer">{t('Источник профиля аромата','Quelle zum Duftprofil')} <ArrowUpRight size={13}/></a>}
-              {e.answer.choices?.length&&entries.at(-1)?.id===e.id&&mode==='chat'&&<div className="ep-help-next">{e.answer.choices.map(choice=><button type="button" key={choice} disabled={busy} onClick={()=>void ask(choice)}>{choice}</button>)}</div>}
+              {e.answer.directionPicker&&entries.at(-1)?.id===e.id&&mode==='chat'&&
+                <AssistantDirections picker={e.answer.directionPicker} language={language} disabled={busy}
+                  unknown={e.answer.choices?.find(x=>x===t('Пока не знаю','Weiß ich noch nicht'))}
+                  onChoose={(label,wire)=>void ask(label,'chat',wire)} onUnknown={label=>void ask(label,'chat')}/>}
+              {!e.answer.directionPicker&&e.answer.choices?.length&&entries.at(-1)?.id===e.id&&mode==='chat'&&<div className="ep-help-next">{e.answer.choices.map(choice=><button type="button" key={choice} disabled={busy} onClick={()=>void ask(choice)}>{choice}</button>)}</div>}
               {e.answer.link&&<a className="ep-text-button" href={href(e.answer.link)} target="_blank" rel="noreferrer">{t('Открыть на сайте','Im Shop ansehen')} <ArrowUpRight size={13}/></a>}
               {e.answer.support&&<button className="ep-text-button" type="button" onClick={()=>choose('team')}>{t('Обратиться в команду','Team kontaktieren')} <ArrowUpRight size={13}/></button>}</>}
             </div>
