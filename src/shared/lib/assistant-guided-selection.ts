@@ -144,7 +144,7 @@ export function guideFragrance(question:string,lang:Language,data:Fragrance[],pr
    (excluded||limit!==(ctx?.limit??''))&&
    !explicitStyle.test(q.replace(/(?:^| )(?:без|ohne|не люблю|не хочу) (?:нот[уаы]? |note[ns]? )?[^ ]+/gu,' '))){
   if(start.test(q))return intro();
-  return askRecent(t('Условия подбора учту. Если не помните название, просто опишите, чем пах аромат.','Ich berücksichtige Ihre Wünsche. Wenn Sie den Namen nicht wissen, beschreiben Sie einfach den Duft.'),ctx.retried);
+  return askRecent(t('Условия подбора учту. Если не помните название, просто опишите, чем пах аромат.','Ich berücksichtige Ihre Wünsche. Wenn Sie den Namen nicht wissen, beschreiben Sie einfach den Duft.'),ctx?.retried);
  }
  if(ctx?.stage==='gourmand'&&ctx.directions&&!start.test(q)){
   const explanation=gourmandExplanation(question,lang);
