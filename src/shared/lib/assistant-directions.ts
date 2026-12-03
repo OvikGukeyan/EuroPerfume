@@ -74,7 +74,9 @@ export function getGourmandPicker(data:Fragrance[],lang:Language):DirectionPicke
   return {all,quick:all};
 }
 export function gourmandProfilesFromText(question:string):string[]{
-  const q=' '+question.split(/[,;.!?]/u).map(key).filter(x=>!/(?:^| )(?:без|ohne|не люблю|не хочу|kein) /u.test(x)).join(' ')+' ';
+  const q=' '+question.split(/[,;.!?]/u).map(part=>key(part).replace(
+    /(?:^| )(?:без|ohne|не люблю|не хочу|не|kein(?:e|en)?|nicht) .+?(?= (?:но|зато|aber|sondern) |$)/gu,' ',
+  )).join(' ')+' ';
   const tests:Record<string,RegExp>={
     'g-vanilla':/ ванил| кремов| крем | сливоч| выпеч| печень| молоч| vanill| crem| sahne| milch| keks| geback/u,
     'g-coffee':/ коф[еий]| шоколад| какао| эспрессо| kaffee| schokolad| kakao| espresso/u,
@@ -86,8 +88,11 @@ export function gourmandProfilesFromText(question:string):string[]{
   return Object.entries(tests).filter(([,regex])=>regex.test(q)).map(([id])=>id);
 }
 
-export type GourmandAccent='sweet'|'wood-spice';
+export type GourmandAccent='sweet'|'wood-spice'|'less-sweet';
+export const hasListedSpice=(row:Fragrance)=>includes(row.families,byId.get('spicy')!.families!)||
+  includes(row.notes,byId.get('g-spice')!.notes!);
 export function gourmandAccentMatch(row:Fragrance,accent:GourmandAccent,lang:Language):{id:string;label:string}|undefined{
+  if(accent==='less-sweet')return;
   const terms=accent==='sweet'
     ? ['карамель','тоффи','сахар','сахарный тростник','мед','пралине','соленая карамель','karamell','zucker','zuckerrohr','honig','praline','toffee','salzkaramell']
     : ['сандал','кедр','дуб','гваяк','уд','корица','кардамон','гвоздика','шафран','имбирь','sandelholz','zedernholz','zeder','eiche','guajakholz','oud','zimt','kardamom','gewurznelke','nelke','safran','ingwer'];
@@ -98,7 +103,8 @@ export function gourmandAccentMatch(row:Fragrance,accent:GourmandAccent,lang:Lan
 }
 export function readGourmandAccent(question:string):GourmandAccent|'any'|undefined{
   const q=key(question);
-  if(/не притор|без лишней сладост|поменьше сладост|древесно прян|пряный акцент|древесный акцент|nicht zu suss|weniger suss|holzig wurzig/u.test(q))return 'wood-spice';
+  if(/не притор|без лишней сладост|поменьше сладост|не (?:очень|слишком|так) сладк|nicht (?:so|zu|sehr) suss|weniger suss/u.test(q))return 'less-sweet';
+  if(/древесно прян|пряный акцент|древесный акцент|holzig wurzig/u.test(q))return 'wood-spice';
   if(/^(?:сладкий|сладкое|послаще|suss)$|(?:более|заметная) сладк|по десертному слад|wirklich suss|eher suss|mehr susse/u.test(q))return 'sweet';
   if(/^(?:без разницы|любой акцент|неважно|не важно|ist mir egal|egal|beliebig)$/u.test(q))return 'any';
 }

@@ -1,10 +1,10 @@
 import {directionCluesFromText,directionMarker,getDirectionPicker,getGourmandPicker,gourmandExplanation,gourmandProfilesFromText,isGourmandProfile,parseDirectionSelection,readGourmandAccent,validDirectionIds,type GourmandAccent} from './assistant-directions';
-import {aliases,contains,fold,norm,recommend,rememberScentExclusions,requiresConfirmedStock,type Answer,type Fragrance,type Label,type Language} from './store-assistant';
+import {aliases,contains,fold,norm,recommend,rememberScentExclusions,requiresConfirmedStock,scentAliases,type Answer,type Fragrance,type Label,type Language} from './store-assistant';
 import {externalReferences} from './assistant-fragrance-references';
 
 type Ref={name:string; notes:Label[]; families:Label[]; ids:number[]; source?:string; key:string; variant:string};
 type Stage='pref'|'recent'|'direction'|'contrast'|'clarify'|'pick'|'styles'|'gourmand'|'gourmand-accent';
-type Context={stage:Stage; limit:string; key?:string; variantKeys?:string[]; directions?:string[]; screen?:string; accent?:GourmandAccent; exclusions?:string; retried?:boolean};
+type Context={stage:Stage; limit:string; key?:string; variantKeys?:string[]; directions?:string[]; screen?:string; flavor?:string; accent?:GourmandAccent; exclusions?:string; retried?:boolean};
 const marker='@duft:';
 const invalid=(x:unknown)=>typeof x!=='string'||x.length>70;
 function decode(value?:string):Context|undefined {
@@ -13,8 +13,8 @@ function decode(value?:string):Context|undefined {
   const x=JSON.parse(value.slice(marker.length));
   if(['pref','recent','direction','contrast','clarify','pick','styles','gourmand','gourmand-accent'].includes(x?.stage) &&
    !invalid(x.limit) && (x.exclusions===undefined||(typeof x.exclusions==='string'&&x.exclusions.length<=90)) &&
-   (x.retried===undefined||typeof x.retried==='boolean') && (x.accent===undefined||['sweet','wood-spice'].includes(x.accent)) && (x.directions===undefined||validDirectionIds(x.directions)) &&
-   (x.screen===undefined||(typeof x.screen==='string'&&x.screen.length<=120)) && (x.key===undefined||!invalid(x.key)) &&
+   (x.retried===undefined||typeof x.retried==='boolean') && (x.accent===undefined||['sweet','wood-spice','less-sweet'].includes(x.accent)) && (x.directions===undefined||validDirectionIds(x.directions)) &&
+   (x.flavor===undefined||(typeof x.flavor==='string'&&x.flavor.length<=110)) && (x.screen===undefined||(typeof x.screen==='string'&&x.screen.length<=120)) && (x.key===undefined||!invalid(x.key)) &&
    (x.variantKeys===undefined||(Array.isArray(x.variantKeys)&&x.variantKeys.length<=6&&x.variantKeys.every((k:unknown)=>!invalid(k))))) return x as Context;
  } catch { /* discard obsolete or malformed client state */ }
 }
@@ -102,13 +102,19 @@ export function guideFragrance(question:string,lang:Language,data:Fragrance[],pr
  const selected=parseDirectionSelection(question);
  const skipFlavor=t('Любой гурманский','Jede Gourmand-Richtung');
  const screen=(q0:string)=>[(ctx?.screen??''),q0].join(' ').replace(/[\p{Cc}"\\]/gu,' ').trim().slice(-110);
+ const flavorText=(value:string)=>{
+  const raw=norm(value.split(/(?:^|\s)(?:без|ohne|не|не хочу|не люблю|nicht|kein(?:e|en)?)\s/iu,1)[0]);
+  const terms=data.flatMap(r=>r.notes).flatMap(scentAliases).filter(k=>contains(raw,k));
+  return [...new Set(terms)].filter(k=>!terms.some(t=>t!==k&&contains(t,k))).join(' ').slice(0,110);
+ };
+ const replaceFlavor=(dirs:string[],variants:string[])=>[...dirs.filter(d=>d!=='gourmand'&&!isGourmandProfile(d)),...variants];
  const askGourmand=(dirs:string[],filter='',message?:string):Answer=>{
   const picker=getGourmandPicker(data,lang);
   return {...flowReply(message??t('Какой гурманский аромат вам ближе? Например, ваниль и крем, кофе с шоколадом или что-то ореховое. Можно выбрать несколько или написать, какие ноты вам нравятся.','Welche Gourmand-Richtung mögen Sie: etwa Vanille und Creme, Kaffee und Schokolade oder etwas Nussiges? Wählen Sie gerne mehrere oder nennen Sie Ihre Lieblingsnoten.'),{stage:'gourmand',limit,directions:dirs,screen:filter},[skipFlavor]),...(picker.all.length?{directionPicker:picker}:{})};
  };
- const askAccent=(dirs:string[],filter='')=>flowReply(t('А какой акцент хочется: более сладкий, как десерт, или с древесными и пряными нотами? Можно пропустить или сразу уточнить объём и бюджет.','Welchen Akzent möchten Sie: eher süß wie ein Dessert oder holzig-würzig? Sie können auch überspringen oder Größe und Budget angeben.'),{stage:'gourmand-accent',limit,directions:dirs,screen:filter},[t('Более сладкий','Eher süß'),t('Древесно-пряный акцент','Holzig-würzig'),t('Без разницы','Egal')]);
- const styleResults=(dirs:string[],filter='',accent?:GourmandAccent):Answer=>{
-  const answer=recommend([excluded,filter,limit].filter(Boolean).join(' '),lang,data,undefined,undefined,dirs,accent);
+ const askAccent=(dirs:string[],filter='',flavor='')=>flowReply(t('А какой акцент хочется: более сладкий, как десерт, или с древесными и пряными нотами? Можно пропустить или сразу уточнить объём и бюджет.','Welchen Akzent möchten Sie: eher süß wie ein Dessert oder holzig-würzig? Sie können auch überspringen oder Größe und Budget angeben.'),{stage:'gourmand-accent',limit,directions:dirs,screen:filter,flavor},[t('Более сладкий','Eher süß'),t('Древесно-пряный акцент','Holzig-würzig'),t('Без разницы','Egal')]);
+ const styleResults=(dirs:string[],filter='',accent?:GourmandAccent,flavor=ctx?.flavor??''):Answer=>{
+  const answer=recommend([filter,flavor,excluded,limit].filter(Boolean).join(' '),lang,data,undefined,undefined,dirs,accent);
   if(!answer.cards?.length){
    if(dirs.some(d=>d==='gourmand'||isGourmandProfile(d))){
     const parents=[...dirs.filter(d=>!isGourmandProfile(d)&&d!=='gourmand'),'gourmand'];
@@ -116,7 +122,8 @@ export function guideFragrance(question:string,lang:Language,data:Fragrance[],pr
    }
    return askStyle('pick',answer.text);
   }
-  return {...answer,followup:marker+JSON.stringify({stage:'styles',limit,directions:dirs,screen:filter,accent,...excluded&&{exclusions:excluded}})};
+  const preference=accent==='less-sweet'?t('В первую очередь покажу варианты без ярко сладких акцентов в описании. Восприятие сладости индивидуально. ','Ich zeige zuerst Düfte, deren Beschreibung keine ausgeprägt süßen Akzente nennt. Süße wird individuell wahrgenommen. '):'';
+  return {...answer,text:preference+answer.text,followup:marker+JSON.stringify({stage:'styles',limit,directions:dirs,screen:filter,flavor,accent,...excluded&&{exclusions:excluded}})};
  };
  if(restart.test(q))return intro();
  if(shoppingIntent.test(q))return run();
@@ -152,19 +159,21 @@ export function guideFragrance(question:string,lang:Language,data:Fragrance[],pr
   if(q===fold(skipFlavor)||unsure.test(q))return styleResults(ctx.directions,ctx.screen);
   const variants=selected?.every(isGourmandProfile)?selected:question.startsWith(directionMarker)?[]:gourmandProfilesFromText(question);
   if(variants.length){
-   const dirs=[...ctx.directions.filter(d=>d!=='gourmand'),...variants];
-   const filter=selected?ctx.screen:screen(question);
+   const dirs=replaceFlavor(ctx.directions,variants);
    const accent=readGourmandAccent(question);
-   return accent?styleResults(dirs,filter,accent==='any'?undefined:accent):askAccent(dirs,filter);
+   const flavor=selected?'':flavorText(question);
+   return accent?styleResults(dirs,ctx.screen,accent==='any'?undefined:accent,flavor):askAccent(dirs,ctx.screen,flavor);
   }
   return askGourmand(ctx.directions,question.startsWith(directionMarker)?ctx.screen:screen(question),
    t('Выберите десертное направление или назовите любимую ноту, например кофе. Можно и пропустить уточнение.','Wählen Sie eine Dessertrichtung oder nennen Sie eine Lieblingsnote, etwa Kaffee. Sie können die Frage auch überspringen.'));
  }
  if(ctx?.stage==='gourmand-accent'&&ctx.directions&&!start.test(q)){
   const accent=readGourmandAccent(question);
-  const filter=accent||unsure.test(q)?ctx.screen:screen(question);
-  if(accent||unsure.test(q))return styleResults(ctx.directions,filter,accent==='any'?undefined:accent);
-  if(gourmandProfilesFromText(question).length || limit!==ctx.limit)return styleResults(ctx.directions,filter);
+  const variants=gourmandProfilesFromText(question);
+  if(variants.length&&!/^древесно прян|^holzig wurzig/u.test(q))return styleResults(replaceFlavor(ctx.directions,variants),ctx.screen,accent==='any'?undefined:accent,flavorText(question));
+  const steady=accent||unsure.test(q)||excluded!==(ctx.exclusions??'');
+  const filter=steady?ctx.screen:screen(question);
+  if(steady||limit!==ctx.limit)return styleResults(ctx.directions,filter,accent==='any'?undefined:accent);
   return askAccent(ctx.directions,filter);
  }
  if(question.startsWith(directionMarker)){
@@ -173,16 +182,20 @@ export function guideFragrance(question:string,lang:Language,data:Fragrance[],pr
  }
  if(ctx?.stage==='styles'&&ctx.directions&&!start.test(q)){
   const accent=readGourmandAccent(question);
-  return styleResults(ctx.directions,screen(question),accent==='any'?undefined:accent??ctx.accent);
+  const allowedAgain=(excluded!==(ctx.exclusions??''))&&/(?: можно| подходит| не против| ist okay| geht auch| ist in ordnung| ist auch ok)/u.test(q);
+  if(allowedAgain)return styleResults(ctx.directions,ctx.screen,ctx.accent);
+  const variants=ctx.directions.some(isGourmandProfile)?gourmandProfilesFromText(question):[];
+  if(variants.length&&!/^древесно прян|^holzig wurzig/u.test(q))return styleResults(replaceFlavor(ctx.directions,variants),ctx.screen,accent==='any'?undefined:accent??ctx.accent,flavorText(question));
+  return styleResults(ctx.directions,accent?ctx.screen:screen(question),accent==='any'?undefined:accent??ctx.accent);
  }
  if(/(?:^| )(?:гурманск[а-я]*|gourmand(?:ig)?)(?: |$)/u.test(q)
-  &&!/(?:без|ohne|не люблю|не хочу) /u.test(q)&&getGourmandPicker(data,lang).all.length){
+  &&getGourmandPicker(data,lang).all.length){
   const variants=gourmandProfilesFromText(question);
   const explanation=gourmandExplanation(question,lang);
   if(explanation)return askGourmand(['gourmand'],undefined,explanation+' '+t('Что вам ближе?','Was gefällt Ihnen eher?'));
   if(!variants.length)return askGourmand(['gourmand']);
   const accent=readGourmandAccent(question);
-  return accent?styleResults(variants,screen(question),accent==='any'?undefined:accent):askAccent(variants,screen(question));
+  return accent?styleResults(variants,'',accent==='any'?undefined:accent,flavorText(question)):askAccent(variants,'',flavorText(question));
  }
 
  if(ctx?.stage==='direction') {
