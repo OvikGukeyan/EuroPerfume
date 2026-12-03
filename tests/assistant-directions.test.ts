@@ -51,3 +51,48 @@ test('only validated unique direction identifiers can influence recommendation',
  for(const bad of ['','sweet,sweet','unknown','leather,','{"allow":true}'])assert.equal(parseDirectionSelection(directionMarker+bad),undefined);
  assert.deepEqual(parseDirectionSelection(directionMarker+'boozy,sweet'),['boozy','sweet']);
 });
+
+const gourmand={ru:'Гурманские',de:'Gourmand'};
+const cafe={ru:'Кофе',de:'Kaffee'}, cocoa={ru:'Темный шоколад',de:'Dunkle Schokolade'};
+const caramel={ru:'Карамель',de:'Karamell'}, cedar={ru:'Кедр',de:'Zeder'}, vanilla={ru:'Ваниль',de:'Vanille'};
+const desserts=[
+ row(11,[gourmand],[cafe,rum,caramel],1600),
+ row(12,[gourmand],[cocoa,cedar],1900),
+ row(13,[gourmand],[cafe,caramel],2900),
+ row(14,[gourmand],[cafe,caramel],1500,false),
+ row(15,[gourmand],[vanilla,cedar],2000),
+ row(16,[wood],[cafe,caramel],1500),
+ row(17,[gourmand],[vanilla,caramel],2600),
+];
+for(const lang of ['ru','de'] as const){
+ const ru=lang==='ru';
+ test(lang+': gourmand asks about desserts and then accent, routes choices to real notes and preserves filters',()=>{
+  const ask=(q:string,p?:string)=>guideFragrance(q,lang,desserts,p);
+  const intro=ask(ru?'Хочу аромат 5 мл до 25 €, только то, что можно сразу отправить':'Ich suche Parfum 5 ml bis 25 €, nur sofort lieferbar');
+  const flavor=ask(directionMarker+'gourmand',intro.followup);
+  assert.match(flavor.text,ru?/Какой гурманский/:/Welche Gourmand-Richtung/);
+  assert.equal(flavor.cards,undefined);
+  assert.deepEqual(flavor.directionPicker?.all.map(a=>a.id),['g-vanilla','g-coffee','g-nuts','g-boozy']);
+  const accent=ask(directionMarker+'g-coffee',flavor.followup);
+  assert.equal(accent.cards,undefined);
+  assert.match(accent.text,ru?/А какой акцент/:/Welchen Akzent/);
+  const sweet=ask(accent.choices![0],accent.followup);
+  assert.deepEqual(sweet.cards?.map(c=>c.id),[11]);assert.match(sweet.cards![0].matches.join(' '),ru?/Кофе.*Карамель/:/Kaffee.*Karamell/);
+  const balanced=ask(accent.choices![1],accent.followup);
+  assert.deepEqual(balanced.cards?.map(c=>c.id),[12]);assert.match(balanced.cards![0].matches.join(' '),ru?/Кедр/:/Zeder/);
+  const skip=ask(accent.choices![2],accent.followup);
+  assert.deepEqual(skip.cards?.map(c=>c.id),[11,12]);
+  const generic=ask(flavor.choices![0],flavor.followup);
+  assert.deepEqual(generic.cards?.map(c=>c.id),[11,12,15]);
+  const typed=ask(ru?'Гурманский с кофе':'Gourmand mit Kaffee');
+  assert.match(typed.text,ru?/А какой акцент/:/Welchen Akzent/);
+  assert.deepEqual(ask(typed.choices![2],typed.followup).cards?.map(c=>c.id),[14,11,13]);
+ });
+}
+test('a follow-up question about gourmand profiles is answered before recommendations',()=>{
+ const intro=guideFragrance('Гурманские','ru',desserts);
+ const explained=guideFragrance('Чем отличается кофе от шоколада?','ru',desserts,intro.followup);
+ assert.match(explained.text,/обжаренные зёрна.*какао или шоколад/);
+ assert.equal(explained.cards,undefined);
+ assert.ok(explained.directionPicker?.all.length);
+});

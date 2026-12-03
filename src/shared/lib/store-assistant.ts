@@ -1,4 +1,4 @@
-import {matchDirections,type DirectionPicker} from './assistant-directions';
+import {gourmandAccentMatch,matchDirections,type DirectionPicker,type GourmandAccent} from './assistant-directions';
 import {checkoutFaq} from './assistant-checkout-faq';
 import type {PersianGoldGiftState} from './persian-gold-gift';
 export type Language = 'ru' | 'de';
@@ -120,7 +120,7 @@ export function faq(q0:string,lang:Language,giftState?:PersianGoldGiftState, liv
 
 export const requiresConfirmedStock=(text:string)=>/(?:точно в налич|только в налич|на складе|точно можно отправить|можно сразу отправить|готов[а-я]* к отправке|подтвержденн[а-я]* остат|sofort verfugbar|bestand bestatigt|sofort lieferbar|sofort versandfertig|physisch auf lager|tatsachlich auf lager)/u.test(fold(text));
 export type Similarity = {notes:Label[]; families:Label[]; excludeIds:number[]};
-export function recommend(input:string,lang:Language,data:Fragrance[],previous?:string,similarity?:Similarity,directionIds?:string[]): Answer {
+export function recommend(input:string,lang:Language,data:Fragrance[],previous?:string,similarity?:Similarity,directionIds?:string[],gourmandAccent?:GourmandAccent): Answer {
   const current=fold(input);
   const q0=(previous && /^(а |и |тогда |лучше |только |теперь |а$|und |statt |lieber |nur |дешевле|без |ohne |\d+\s*(ml|мл)|до \d|bis \d)/u.test(current))?previous+' '+input:input;
   const q=norm(q0);
@@ -180,10 +180,11 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
       const notes=similarity?compare(similarity.notes,r.notes):[];
       const families=similarity?compare(similarity.families,r.families):[];
       const directions=directionIds?matchDirections(r,directionIds,lang):[];
-      return {r,directions,related:[...notes,...families],score:3*notes.length+2*families.length+directions.length,
+      const accent=gourmandAccent?gourmandAccentMatch(r,gourmandAccent,lang):undefined;
+      return {r,directions,accent,related:[...notes,...families],score:3*notes.length+2*families.length+directions.length,
         formats:r.formats.filter(o=>(!kind||o.kind===kind)&&(!ml||o.ml===ml)&&o.cents<=max&&(!confirmedOnly||o.physicalStock===true)).sort((a,b)=>a.cents-b.cents||a.ml-b.ml)};
     })
-    .filter(x=>x.formats.length&&(!similarity||x.score>0)&&(!directionIds?.length||x.directions.length>0))
+    .filter(x=>x.formats.length&&(!similarity||x.score>0)&&(!directionIds?.length||x.directions.length>0)&&(!gourmandAccent||x.accent))
     .sort((a,b)=>b.score-a.score||a.formats[0].cents-b.formats[0].cents||a.r.id-b.r.id);
   if(!rows.length) return confirmedOnly ? {
     text:ru(lang,'По этим условиям не нашёл ароматов с подтверждённым складским остатком. Можешь уточнить наличие у команды магазина.','Zu diesen Filtern finde ich keinen Duft mit bestätigtem Lagerbestand. Unser Team kann den Bestand prüfen.'),
@@ -208,10 +209,10 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
      ? ru(lang,'Вот варианты из нашего каталога по выбранным направлениям. Под каждым указано, что именно совпало.','Hier sind Düfte aus unserem Katalog in den gewählten Duftrichtungen. Unter jedem steht, was genau passt.')
      : exact?ru(lang,'Вот доступные варианты по этому названию.','Diese Varianten sind unter diesem Namen verfügbar.')
     :ru(lang,'Вот подходящие варианты из нашего каталога. Цены за указанный объём, без доставки.','Diese verfügbaren Düfte passen zu deiner Suche. Die Preise gelten für die angezeigte Größe, ohne Versand.'),
-    cards:picked.map(({r,formats,related,directions})=>({
+    cards:picked.map(({r,formats,related,directions,accent})=>({
       id:r.id,name:r.name,brand:r.brand,perfumer:r.perfumer,concentration:r.concentration,
       formats:formats.slice(0,exact?8:3),
-      matches:[...new Set([...filters.filter(f=>!f.exclude).map(f=>f.labels),...related].map(l=>l[lang]||l.ru).concat(directions.map(d=>d.label)))],
+      matches:[...new Set([...filters.filter(f=>!f.exclude).map(f=>f.labels),...related].map(l=>l[lang]||l.ru).concat(directions.map(d=>d.label),accent?[accent.label]:[]))],
       ...(exact || wantsPyramid?{pyramid:r.notes.map(n=>({name:n[lang]||n.ru,stage:n.stage})),group:r.families.map(f=>f[lang]||f.ru)}:{})
     })),followup:q0.slice(-450)
   };

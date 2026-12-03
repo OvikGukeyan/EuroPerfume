@@ -182,7 +182,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
               {e.answer.referenceSource&&/^https:\/\//.test(e.answer.referenceSource)&&<a className="ep-text-button" href={e.answer.referenceSource} target="_blank" rel="noreferrer">{t('Источник профиля аромата','Quelle zum Duftprofil')} <ArrowUpRight size={13}/></a>}
               {e.answer.directionPicker&&entries.at(-1)?.id===e.id&&mode==='chat'&&
                 <AssistantDirections picker={e.answer.directionPicker} language={language} disabled={busy}
-                  unknown={e.answer.choices?.find(x=>x===t('Пока не знаю','Weiß ich noch nicht'))}
+                  unknown={e.answer.choices?.find(x=>[t('Пока не знаю','Weiß ich noch nicht'),t('Любой гурманский','Jede Gourmand-Richtung')].includes(x))}
                   onChoose={(label,wire)=>void ask(label,'chat',wire)} onUnknown={label=>void ask(label,'chat')}/>}
               {!e.answer.directionPicker&&e.answer.choices?.length&&entries.at(-1)?.id===e.id&&mode==='chat'&&<div className="ep-help-next">{e.answer.choices.map(choice=><button type="button" key={choice} disabled={busy} onClick={()=>void ask(choice)}>{choice}</button>)}</div>}
               {e.answer.link&&<a className="ep-text-button" href={href(e.answer.link)} target="_blank" rel="noreferrer">{t('Открыть на сайте','Im Shop ansehen')} <ArrowUpRight size={13}/></a>}
