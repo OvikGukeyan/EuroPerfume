@@ -69,3 +69,14 @@ test('ambiguous lookup keeps all reliable matches rather than truncating to seve
  a.equal(result.catalogOptions?.length,10);
  a.equal(result.cards,undefined);
 });
+
+test('guided recommendations reuse fuzzy catalog matching for the familiar fragrance',()=>{
+ const intro=guideFragrance('Помогите подобрать аромат','ru',catalog);
+ const recent=guideFragrance('Пока не знаю','ru',catalog,intro.followup);
+ const exact=guideFragrance('Со спира контральто','ru',catalog,recent.followup);
+ a.match(exact.text,/в том же направлении/u);
+ a.match(exact.followup??'',/"key":"p1"/u);
+ const options=guideFragrance('наркотик какой-нибудь','ru',catalog,recent.followup);
+ a.deepEqual(options.catalogOptions?.map(c=>c.id),[3,4]);
+ a.match(guideFragrance('@catalog-item:4','ru',catalog,options.followup).followup??'',/"key":"p4"/u);
+});

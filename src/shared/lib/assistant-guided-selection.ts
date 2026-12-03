@@ -1,9 +1,10 @@
 import {directionCluesFromText,directionMarker,getDirectionPicker,getGourmandPicker,gourmandExplanation,gourmandProfilesFromText,isGourmandProfile,parseDirectionSelection,readGourmandAccent,validDirectionIds,type GourmandAccent} from './assistant-directions';
 import {aliases,contains,fold,norm,recommend,rememberScentExclusions,requiresConfirmedStock,scentAliases,type Answer,type Fragrance,type Label,type Language} from './store-assistant';
 import {externalReferences} from './assistant-fragrance-references';
+import {catalogName,lookupCatalogName} from './assistant-name-search';
 
 type Ref={name:string; notes:Label[]; families:Label[]; ids:number[]; source?:string; key:string; variant:string};
-type Stage='pref'|'recent'|'direction'|'contrast'|'clarify'|'pick'|'styles'|'gourmand'|'gourmand-accent'|'intent'|'name'|'order';
+type Stage='pref'|'recent'|'direction'|'contrast'|'clarify'|'pick'|'styles'|'gourmand'|'gourmand-accent'|'intent'|'name'|'order'|'reference-catalog';
 type Context={stage:Stage; limit:string; key?:string; variantKeys?:string[]; directions?:string[]; screen?:string; flavor?:string; accent?:GourmandAccent; exclusions?:string; retried?:boolean; step?:0|1|2; target?:'details'|'catalog'; fragment?:string};
 const marker='@duft:';
 const invalid=(x:unknown)=>typeof x!=='string'||x.length>70;
@@ -11,7 +12,7 @@ function decode(value?:string):Context|undefined {
  if(!value?.startsWith(marker))return;
  try {
   const x=JSON.parse(value.slice(marker.length));
-  if(['pref','recent','direction','contrast','clarify','pick','styles','gourmand','gourmand-accent','intent','name','order'].includes(x?.stage) &&
+  if(['pref','recent','direction','contrast','clarify','pick','styles','gourmand','gourmand-accent','intent','name','order','reference-catalog'].includes(x?.stage) &&
    (x.step===undefined||[0,1,2].includes(x.step)) && (x.target===undefined||['details','catalog'].includes(x.target)) &&
    (x.fragment===undefined||(typeof x.fragment==='string'&&x.fragment.length<=90)) && !invalid(x.limit) && (x.exclusions===undefined||(typeof x.exclusions==='string'&&x.exclusions.length<=90)) &&
    (x.retried===undefined||typeof x.retried==='boolean') && (x.accent===undefined||['sweet','wood-spice','less-sweet'].includes(x.accent)) && (x.directions===undefined||validDirectionIds(x.directions)) &&
@@ -128,6 +129,13 @@ export function guideFragrance(input:string,lang:Language,data:Fragrance[],previ
   }
   return nameQuestion(target,plain.replace(/[\p{Cc}"\\]/gu,' ').slice(-90),step===0?1:2);
  };
+ const referenceWords=(input:string)=>stripLead(fold(input)).replace(/^(?:(?:я )?(?:раньше |обычно |сейчас )?(?:пользуюсь|пользовался|пользовалась|люблю|мне нравится|мой любимый аромат|вроде назывался)|(?:ich )?(?:trage|benutze|mag|mein lieblingsduft)(?: ist)?)(?: |$)/u,'').trim();
+ const referenceMatches=(fragment:string)=>lookupCatalogName(fragment,data
+  .filter(r=>r.formats.length&&(r.notes.length||r.families.length)).map(catalogName),false);
+ const askCatalogReference=(fragment:string,options:ReturnType<typeof referenceMatches>['options']):Answer=>({
+  ...flowReply(t('Какой из этих ароматов взять за ориентир?','Welchen dieser Düfte soll ich als Ausgangspunkt nehmen?'),
+   {stage:'reference-catalog',limit,fragment}),replyPrompt:false,catalogOptions:options,
+ });
  const optionSame=t('В том же направлении','In derselben Richtung');
  const optionDifferent=t('В другом направлении','In eine andere Richtung');
  const openPicker=(stage:'pref'|'contrast'|'pick',msg:string)=>{
@@ -142,7 +150,11 @@ export function guideFragrance(input:string,lang:Language,data:Fragrance[],previ
   const notes=ref.notes.slice(0,3).map(n=>n[lang]||n.ru).join(', ');
   const families=ref.families.slice(0,2).map(n=>n[lang]||n.ru).join(', ');
   const basis=notes||families;
-  return flowReply(t(`Могу взять за ориентир этот профиль: ${basis}. Хотите аромат в том же направлении или попробовать что-то другое?`,`Dieses Duftprofil kann als Orientierung dienen: ${basis}. Möchten Sie etwas in derselben Richtung oder lieber etwas anderes?`),
+  const listed=data.find(r=>ref.key==='p'+r.id&&r.formats.length);
+  const title=listed?`${listed.brand} · ${listed.name}`:'';
+  const briefing=title?t(`Беру за ориентир ${title}: ${basis}.`,`Ich nehme ${title} als Ausgangspunkt: ${basis}.`):
+   t(`Могу взять за ориентир этот профиль: ${basis}.`,`Dieses Duftprofil kann als Orientierung dienen: ${basis}.`);
+  return flowReply(briefing+' '+t('Хотите аромат в том же направлении или попробовать что-то другое?','Möchten Sie etwas in derselben Richtung oder lieber etwas anderes?'),
    {stage:'direction',key:ref.key,limit},[optionSame,optionDifferent],ref.source);
  };
  const matchReference=()=>{
@@ -191,7 +203,13 @@ export function guideFragrance(input:string,lang:Language,data:Fragrance[],previ
   return {...answer,text:preference+answer.text,followup:marker+JSON.stringify({stage:'styles',limit,directions:dirs,screen:filter,flavor,accent,...excluded&&{exclusions:excluded}})};
  };
  if(restart.test(q))return intro();
- if(/^@catalog-item:\d{1,10}$/u.test(question))return run();
+ const picked=question.match(/^@catalog-item:(\d{1,10})$/u)?.[1];
+ if(picked&&ctx?.stage==='reference-catalog'&&ctx.fragment){
+  const found=referenceMatches(ctx.fragment).options.find(r=>r.id===Number(picked));
+  const ref=found&&profile.find(r=>r.key==='p'+found.id);
+  if(ref)return askDirection(ref);
+ }
+ if(picked)return run();
  const clues=directionCluesFromText(question);
  const directTarget=detailsIntent.test(spoken)||/^(?:ноты|состав|детали|описание|noten|duftnoten|details|duftpyramide)$/u.test(spoken)?'details'
   :catalogIntent.test(spoken)||/^(?:наличие|каталог|в наличии|bestand|verfugbarkeit|katalog)$/u.test(spoken)?'catalog':undefined;
@@ -318,10 +336,28 @@ export function guideFragrance(input:string,lang:Language,data:Fragrance[],previ
   if(selected)return askDirection(selected);
   if(unsure.test(q))return askStyle('pick',t('Без точной версии легко перепутать ноты. Давайте вместо этого выберем направление, которое вам ближе.','Ohne genaue Variante können sich die Noten unterscheiden. Wählen wir stattdessen eine Richtung, die Ihnen gefällt.'));
  }
+ if(ctx?.stage==='reference-catalog'){
+  const fragment=referenceWords(question).slice(0,90);
+  const hits=referenceMatches(fragment);
+  const exact=hits.confident&&profile.find(r=>r.key==='p'+hits.options[0]?.id);
+  if(exact)return askDirection(exact);
+  if(unsure.test(q))return askStyle('pick');
+  if(hits.options.length>1)return askCatalogReference(fragment,hits.options);
+  return askRecent(t('Можно назвать ещё одно слово с флакона или сказать, чем пах аромат.','Sie können ein weiteres Wort vom Flakon nennen oder beschreiben, wie der Duft riecht.'),true);
+ }
  if(ctx?.stage==='recent'||ctx?.stage==='clarify'||(ctx?.stage==='pref'&&!start.test(q))||wears.test(q)||similar.test(q)) {
   if(unsure.test(q))return ctx?.stage==='pref'?askRecent():askStyle('pick');
   const reference=matchReference();
   if(reference.length)return presentReference(reference);
+  const fragment=referenceWords(question).slice(0,90);
+  if(!start.test(q)&&!explicitStyle.test(q)&&!filler.test(fragment)){
+   const hits=referenceMatches(fragment);
+   const type=variant(question);
+   const options=hits.options.filter(item=>!type||profile.some(r=>r.key==='p'+item.id&&r.variant===type));
+   const exact=hits.confident&&options[0]?.id===hits.options[0]?.id&&profile.find(r=>r.key==='p'+options[0].id);
+   if(exact)return askDirection(exact);
+   if(options.length>1)return askCatalogReference(fragment,options);
+  }
   if(ctx?.stage==='recent'||ctx?.stage==='clarify'||wears.test(q)) {
    if(!explicitStyle.test(q)){
     if(ctx?.retried)return askStyle('pick',t('Оставим название. Начнём с того, что нравится вам сейчас: выберите направление или назовите одну ноту.','Den Namen lassen wir offen. Wählen Sie eine Richtung, die Ihnen gefällt, oder nennen Sie eine Lieblingsnote.'));
