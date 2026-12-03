@@ -12,7 +12,7 @@ export type Fragrance = {
 export type Card = Omit<Fragrance, 'gender' | 'tags' | 'formats' | 'notes' | 'families'> & {
   formats: Format[]; matches: string[]; pyramid?: {name: string; stage: string}[]; group?: string[];
 };
-export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean; choices?: string[]; directionPicker?: DirectionPicker; referenceSource?: string};
+export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean; choices?: string[]; replyPrompt?: boolean; directionPicker?: DirectionPicker; referenceSource?: string};
 export const fold = (s: string) => s.toLowerCase().replace(/ß/g,'ss').replace(/ё/g,'е').normalize('NFD')
   .replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const stem = (s:string) => s.replace(/(?<=[а-я]{4})(иями|ями|ами|ого|ому|ыми|ими|ый|ий|ая|ое|ые|ый|ом|ой|ою|ую|ей|ью|ий|ые|и|ы|у|е|а|я|о)$/u,'');
@@ -92,6 +92,23 @@ const lastScentMention = (q:string, keys:string[]) => {
   }
   return latest;
 };
+// Keep only known catalog exclusions, not the shopper's arbitrary text or identity.
+export function rememberScentExclusions(previous:string,question:string,data:Fragrance[],lang:Language):string {
+  const q=norm([previous,question].filter(Boolean).join(' '));
+  if(!/(?:^| )(?:без|ohne|without|не хочу|не люблю|kein(?:e|en)?|not|no) /u.test(q))return '';
+  const exclusions=new Map<number,string>();
+  for(const label of data.flatMap(r=>[...r.notes,...r.families])){
+    const last=lastScentMention(q,scentAliases(label));
+    if(last?.exclude&&!exclusions.has(last.end))exclusions.set(last.end,(lang==='ru'?'без ':'ohne ')+(label[lang]||label.ru).trim());
+  }
+  const picked:string[]=[];
+  let size=0;
+  for(const [,value] of [...exclusions].sort(([a],[b])=>b-a)){
+    if(size+value.length+1>90)break;
+    picked.unshift(value);size+=value.length+1;
+  }
+  return picked.join(' ');
+}
 const ru = (lang:Language,a:string,b:string) => lang==='ru'?a:b;
 const noMatch = (lang:Language):Answer => ({text:ru(lang,'По этим условиям сейчас нет доступных совпадений в нашем каталоге. Могу поискать в нашем каталоге, если изменить объём, бюджет или одну из нот.','Aktuell ist kein passender Duft in unserem Sortiment verfügbar. Wir können mit einer anderen Größe, einem anderen Budget oder einer anderen Duftnote weitersuchen.')});
 const unsure = (lang:Language):Answer => ({text:ru(lang,'Не хочу гадать. Напиши название, бренд или парфюмера, либо укажи 1–2 ноты, объём и бюджет. Если вопрос не о подборе, могу показать, как обратиться в поддержку.','Ich möchte nicht raten. Nenne mir einen Duft, eine Marke oder einen Parfümeur, oder beschreibe 1–2 Noten, Größe und Budget. Bei anderen Fragen helfe ich dir, den Support zu erreichen.'),support:true});

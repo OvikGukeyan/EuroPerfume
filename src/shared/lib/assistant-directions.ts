@@ -118,3 +118,17 @@ export function gourmandExplanation(question:string,lang:Language):string|undefi
   if(profiles.length)return profiles.slice(0,2).map(p=>info[p][lang]).join(' ');
   return lang==='ru'?'Гурманские ароматы напоминают еду или напитки, например ванильный десерт, кофе, орехи или коньяк. «Сладкий» описывает впечатление: не каждый сладкий аромат гурманский, и кофейный гурманский может быть горьковатым.':'Gourmand-Düfte erinnern an Essen oder Getränke, zum Beispiel an Vanilledessert, Kaffee, Nüsse oder Cognac. „Süß“ beschreibt die Wirkung: Nicht jeder süße Duft ist gourmand, und ein Kaffee-Gourmand kann herb sein.';
 }
+
+export function directionCluesFromText(text:string):string[]{
+  const q=' '+key(text).replace(/(?:^| )(?:без|ohne|не люблю|не нравится|не хочу|не слишком|kein(?:e|en)?) (?:нот[уаы]? |note[ns]? )?[^ ]+/gu,' ').replace(/ +/g,' ')+' ';
+  const clues:[string,RegExp][]=[
+    ['leather',/ (?:кожан[а-я]*|кожа|кожеи|кожу|кожи|замш[а-я]*|ledrig[\p{L}]*|lederartig[\p{L}]*|lederduft|leder|wildleder)(?: |$)/u],
+    ['woody',/ (?:древесн[а-я]*|деревом|holzig[\p{L}]*|holzduft|holz)(?: |$)/u],
+    ['floral',/ (?:цветоч[а-я]*|цветами|blumig[\p{L}]*|bluten)(?: |$)/u],
+    ['citrus',/ (?:цитрус[а-я]*|zitrisch[\p{L}]*|zitrus[\p{L}]*)(?: |$)/u],
+    ['sweet',/ (?:сладк[а-я]*|suss[\p{L}]*)(?: |$)/u],
+    ['spicy',/ (?:прян[а-я]*|специями|wurzig[\p{L}]*|gewurz[\p{L}]*)(?: |$)/u],
+    ['boozy',/ (?:алкогольн[а-я]*|ромом|коньяком|виски|alkoholisch[\p{L}]*|rum|cognac|whisky)(?: |$)/u],
+  ];
+  return clues.filter(([,pattern])=>pattern.test(q)).map(([id])=>id);
+}

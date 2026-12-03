@@ -38,3 +38,12 @@
 .ep-direction-actions .ep-primary:disabled{opacity:.52}
 .ep-direction-actions [aria-expanded=true] svg{transform:rotate(180deg)}
 @media(max-width:620px){.ep-direction-picker .ep-direction-chip{min-height:34px}}
+
+.ep-inline-reply-trigger{display:inline-flex;align-items:center;gap:6px;margin-top:8px;min-height:32px;padding:4px 9px;border:1px solid #e1dbe5;border-radius:8px;color:#554064;background:#fff;font-size:12px}
+.ep-inline-reply-trigger:hover{background:#f0eaf4}
+.ep-inline-reply{margin-top:8px;min-width:0}
+.ep-inline-reply-field{display:flex;align-items:center;gap:5px;border:1px solid #e6e1de;background:#fff;border-radius:10px;padding:4px 4px 4px 8px}
+.ep-inline-reply-field input{min-width:0;flex:1;background:transparent;font-size:16px}
+.ep-inline-reply-field .ep-primary{flex:none;padding:6px}
+.ep-inline-reply-field .ep-primary:disabled{opacity:.55}
+.ep-inline-reply>.ep-text-button{margin-top:4px}
