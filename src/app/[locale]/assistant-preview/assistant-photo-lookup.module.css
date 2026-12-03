@@ -1,0 +1,23 @@
+.panel{box-sizing:border-box;min-width:0;max-width:100%;margin:6px 0;padding:10px 12px;border:1px solid #e8e2eb;border-radius:12px;background:#fff;color:#332c39;font-size:12px;text-align:left}
+.panel p{margin:4px 0 7px;line-height:1.45;color:#655b67}
+.panel button{font:inherit;cursor:pointer}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.icon{display:inline-grid;place-items:center;flex:none;width:29px;height:29px;border:0;border-radius:7px;background:transparent;color:#66517c}
+.icon:hover{background:#f3eef5}
+.actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.actions button{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 8px;border:1px solid #e4dbe8;border-radius:8px;background:#fbf9fc;color:#544261}
+.actions .clear{padding-inline:3px;border-color:transparent;background:transparent;text-decoration:underline}
+.preview{display:flex;justify-content:center;max-height:125px;min-width:0;margin:6px 0;padding:3px;border-radius:8px;background:#f7f5f8;overflow:hidden}
+.preview img{display:block;width:auto;max-width:100%;max-height:117px;object-fit:contain}
+.progress{display:flex;align-items:center;gap:6px;color:#62506f}
+.progress svg{animation:rotate .9s linear infinite;flex:none}
+@keyframes rotate{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.progress svg{animation:none}}
+.panel p.issue{color:#8f3347}
+.result{display:grid;gap:4px;min-width:0;margin-top:5px}
+.result label{font-weight:600}
+.result textarea{box-sizing:border-box;width:100%;min-height:42px;padding:5px 7px;border:1px solid #e4dbe8;border-radius:7px;background:#fdfcfe;resize:vertical;font:inherit;font-size:16px}
+.matches{display:grid;gap:3px;max-height:138px;margin:0;padding:0;overflow:auto;list-style:none}
+.matches button{box-sizing:border-box;display:grid;gap:1px;width:100%;min-height:36px;padding:4px 7px;border:1px solid #ebe4ee;border-radius:7px;background:#fff;color:#4e395d;text-align:left}
+.matches button:hover,.matches button:focus-visible{background:#f2ecf4}
+.matches small{color:#655b67;font-size:11px}

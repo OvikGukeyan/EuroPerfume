@@ -4,7 +4,7 @@ import {externalReferences} from './assistant-fragrance-references';
 import {catalogName,lookupCatalogName} from './assistant-name-search';
 
 type Ref={name:string; notes:Label[]; families:Label[]; ids:number[]; source?:string; key:string; variant:string};
-type Stage='pref'|'recent'|'direction'|'contrast'|'clarify'|'pick'|'styles'|'gourmand'|'gourmand-accent'|'intent'|'name'|'order'|'reference-catalog'|'consult';
+type Stage='pref'|'recent'|'direction'|'contrast'|'clarify'|'pick'|'styles'|'gourmand'|'gourmand-accent'|'intent'|'name'|'order'|'reference-catalog'|'consult'|'musk-approx';
 type Context={stage:Stage; limit:string; key?:string; variantKeys?:string[]; directions?:string[]; screen?:string; flavor?:string; accent?:GourmandAccent; exclusions?:string; retried?:boolean; step?:0|1|2; target?:'details'|'catalog'; fragment?:string; occasion?:'daily'|'evening'|'gift'; intensity?:'light'|'pronounced'; optionIds?:number[]; selectedId?:number};
 const marker='@duft:';
 const invalid=(x:unknown)=>typeof x!=='string'||x.length>70;
@@ -12,7 +12,7 @@ function decode(value?:string):Context|undefined {
  if(!value?.startsWith(marker))return;
  try {
   const x=JSON.parse(value.slice(marker.length));
-  if(['pref','recent','direction','contrast','clarify','pick','styles','gourmand','gourmand-accent','intent','name','order','reference-catalog','consult'].includes(x?.stage) &&
+  if(['pref','recent','direction','contrast','clarify','pick','styles','gourmand','gourmand-accent','intent','name','order','reference-catalog','consult','musk-approx'].includes(x?.stage) &&
    (x.occasion===undefined||['daily','evening','gift'].includes(x.occasion)) &&
    (x.intensity===undefined||['light','pronounced'].includes(x.intensity)) &&
    (x.selectedId===undefined||Number.isSafeInteger(x.selectedId)) &&
@@ -72,7 +72,8 @@ const stripLead=(q:string)=>q.replace(/^(?:(?:ну|мм|эм|ой|а|ээ|вот
 const trimIntent=(q:string)=>stripLead(q).replace(new RegExp(detailsIntent.source,'iu'),'').replace(new RegExp(catalogIntent.source,'iu'),'').replace(/^[\s,:;.-]+/u,'').trim();
 const missingName=(answer:Answer)=>!answer.cards?.length&&!answer.catalogOptions?.length&&/(?:не нашёл такого названия|ich finde diesen namen nicht|нет доступных совпадений|kein passender duft)/iu.test(answer.text);
 const noRecall=/(?:не (?:по)?мню|не вспомн[а-я]*|забыл[аи]?|названи[ея] не знаю|name[s]? vergessen|weiss den namen nicht|erinnere mich nicht|vergessen wie)/u;
-const muskRequest=/^(?:(?:ну |я |хочу |ищу |можно |мне |мне нравится |люблю |интересует |аромат |ароматы |с нотами |с нотой |с |что нибудь |покажи(?:те)? |мне бы |ich |mag |suche |etwas |mit |duft |noten von |nach )*)(?:мускус(?:ом|ные|ный|ная|а|ные ароматы)?|moschus(?:duft)?|musk)$/u;
+const muskRequest=/^(?:(?:ну |я |хочу |ищу |можно |мне |мне нравится |люблю |интересует |аромат |ароматы |с нотами |с нотой |с |что нибудь |покажи(?:те)? |мне бы |ich |mag |suche |etwas |mit |duft |noten von |nach )*)(?:мускус(?:ом|ные|ныи|ная|ное|а)?(?: аромат[ыа]?| духи)?|moschus(?:duft)?|musk)$/u;
+const whiteMusk=/(?:^| )(?:бел(?:ыи|ого|ым|ом) мускус[а-я]*|weiss(?:er|en|em|es)? moschus|white musk)(?: |$)/u;
 const refinement=/^(?:@consultation:refine|уточнить подбор|duftauswahl verfeinern)$/u;
 const broaden=/^(?:покажи(?:те)? (?:три )?разн[а-я]*|давай(?:те)? (?:три )?разн[а-я]*|три разных|просто варианты|разные варианты|drei verschiedene|verschiedene dufte|zeig(?:e)? verschiedene|ein paar verschiedene)$/u;
 const barePrice=/^(?:(?:а |и |und )?(?:цена|какая цена|сколько стоит|сколько он стоит|стоимость|preis|wie viel kostet er|wie viel kostet das|price|how much))$/u;
@@ -192,8 +193,8 @@ function consultFragrance(input:string,lang:Language,data:Fragrance[],previous?:
    :t('Что хочется изменить: добавить любимую ноту или исключить ту, которая не нравится?','Möchten Sie eine Lieblingsnote hinzufügen oder eine Note ausschließen?');
   return flowReply(text,{...ctx,stage:ctx?.stage==='styles'||ctx?.stage==='direction'?ctx.stage:'consult',limit});
  };
- const consultResult=(value:string,screen=''):Answer=>{
-  const result=recommend([value,excluded,limit].filter(Boolean).join(' '),lang,data);
+ const consultResult=(value:string,screen='',pool=data):Answer=>{
+  const result=recommend([value,excluded,limit].filter(Boolean).join(' '),lang,pool);
   if(!result.cards?.length)return askConsult(2,result.text+' '+t('Хотите изменить ноту или попробовать другое направление?','Möchten Sie eine Note ändern oder eine andere Richtung ausprobieren?'),screen);
   if(result.cards.some(c=>c.detail))return result;
   return {...result,text:t('Вот варианты по вашему запросу. Можно выбрать аромат или уточнить подбор.','Hier sind passende Vorschläge. Wählen Sie einen Duft oder verfeinern Sie Ihre Auswahl.'),
@@ -326,6 +327,14 @@ function consultFragrance(input:string,lang:Language,data:Fragrance[],previous?:
  }
  if(shoppingIntent.test(q))return run();
  const shopConsult=ctx?.stage==='consult';
+ if(ctx?.stage==='musk-approx'&&!newTopic.test(q)){
+  if(/^(?:да|подойдет|можно|давай(?:те)?|да покажи(?:те)?|подойдет легкий|покажи(?:те)? варианты|ja|gerne|passt|ja gerne|bitte zeigen)$/u.test(spoken)){
+   const result=consultResult(t('Мускус','Moschus'),t('Мускус','Moschus'));
+   return result.cards?.length?{...result,text:t('Вот варианты мускусного направления. Белый мускус в их карточках не подтверждён.','Hier sind Düfte mit Moschuscharakter. Weißer Moschus ist in ihren Duftkarten nicht bestätigt.')}:result;
+  }
+  if(/^(?:нет|не подходит|только белый|nein|nur weiss(?:er)? moschus)$/u.test(spoken))
+   return askConsult(1,t('Остаёмся в поиске именно белого мускуса. Есть другая любимая нота, по которой можно искать, или лучше остановиться?','Dann bleiben wir bei ausdrücklich weißem Moschus. Gibt es eine andere Lieblingsnote für die Suche, oder möchten Sie hier aufhören?'),'');
+ }
  if(ctx&&['recent','clarify','reference-catalog'].includes(ctx.stage)&&(unsure.test(spoken)||noRecall.test(spoken))&&!clues.length&&!positiveTerms(spoken)){
   return askConsult(scentOccasion(spoken)?2:0);
  }
@@ -335,6 +344,14 @@ function consultFragrance(input:string,lang:Language,data:Fragrance[],previous?:
   const combine=(known&&requested&&!contains(known,requested)?known+' '+requested:requested||known).trim().slice(-110);
   const quit=/^(?:без разницы|неважно|все равно|любые|egal|beliebig|keine pr[aä]ferenz)$/u.test(spoken);
   if(broaden.test(spoken)||(quit&&ctx.step===2&&!combine))return varied();
+  if(known&&/мускус|moschus/u.test(known)&&whiteMusk.test(spoken)){
+   const requestedWhite=t('белый мускус','weißer Moschus');
+   const labelled=data.filter(item=>item.notes.some(note=>whiteMusk.test(fold(note[lang]||note.ru))));
+   const exact=consultResult(requestedWhite,requestedWhite,labelled);
+   if(exact.cards?.length)return exact;
+   return flowReply(t('По этим условиям не нашёл аромат, где явно указан белый мускус. Подойдут варианты мускусного направления без этой точной ноты в описании?','Unter diesen Bedingungen finde ich keinen Duft mit ausdrücklich weißem Moschus. Wären Düfte mit Moschuscharakter ohne diese genaue Angabe eine Option?'),
+    {...consultState({screen:known}),stage:'musk-approx'});
+  }
   if(known&&/мускус|moschus/u.test(known)&&/(?:чист|тепл|мягк|обволак|бель[ея]|тепл|sauber|warm|weich|wasche)/u.test(spoken))
    return consultResult([combine,question].join(' '),combine);
   if(combine&&(requested||excluded||limit!==ctx.limit||scentIntensity(spoken)||scentOccasion(spoken)||quit||(unsure.test(spoken)&&ctx.step!==undefined)))

@@ -142,3 +142,7 @@
 @media(max-width:360px){.ep-assistant-live .ep-head-actions .ep-icon{width:29px;height:32px}}
 .ep-voice-main{margin:4px 14px;min-height:0;overflow:auto;flex:0 1 auto;overscroll-behavior:contain}
 @media(max-width:620px){.ep-voice-main{margin-inline:9px}}
+.ep-assistant .ep-photo-button{display:grid;place-items:center;flex:none;width:33px;height:33px;padding:0;border:1px solid #e3dcd6;border-radius:50%;background:#faf8f6;color:#413a34}
+.ep-assistant .ep-photo-button:hover{background:#eee9e4}
+@media(max-width:620px){.ep-assistant .ep-photo-button{width:37px;height:37px}}
+@media(max-width:355px){.ep-assistant-input{gap:4px}.ep-inline-reply-field{gap:3px}}

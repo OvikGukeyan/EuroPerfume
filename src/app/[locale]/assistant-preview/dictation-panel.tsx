@@ -1,6 +1,6 @@
 'use client';
 
-import {ArrowUp,Pause,Play,Trash2} from 'lucide-react';
+import {Pause,Play,SendHorizontal,Trash2} from 'lucide-react';
 import styles from './dictation-panel.module.css';
 
 type Status='starting'|'listening'|'finishing'|'paused';
@@ -57,7 +57,7 @@ export function DictationPanel({language,status,elapsed,transcript,canSend,onPau
         {paused?<Play size={19} aria-hidden="true"/>:<Pause size={19} aria-hidden="true"/>}
       </button>
       <button type="button" className={styles.send} aria-label={sendLabel} title={sendLabel} disabled={!canSend} onClick={onSend}>
-        <ArrowUp size={21} aria-hidden="true"/>
+        <SendHorizontal size={21} aria-hidden="true"/>
       </button>
     </div>
   </section>;
