@@ -74,14 +74,26 @@ export function useDictation(language:'ru'|'de'){
       engine.maxAlternatives=1;
       const session:Active={engine,field,heard:false,deadline:0,finishTimeout:0};
       active.current=session;
+      const watchdog=(ms:number)=>{
+        window.clearTimeout(session.deadline);
+        if(session.finishTimeout)return;
+        session.deadline=window.setTimeout(()=>{
+          if(active.current!==session)return;
+          if(session.heard){stop();return;}
+          // Some mobile implementations stall without sending an error or end.
+          detach(session,true);
+          setState({field,status:'no-speech'});
+        },ms);
+      };
       engine.onstart=()=>{
         if(active.current!==session||session.finishTimeout)return;
         setState({field,status:'listening'});
+        watchdog(16_000);
       };
       engine.onresult=event=>{
         if(active.current!==session)return;
         const transcript=combineSpeechResults('',event);
-        if(transcript){session.heard=true;onText(combineSpeechResults(base,event));}
+        if(transcript){session.heard=true;watchdog(12_000);onText(combineSpeechResults(base,event));}
       };
       engine.onerror=event=>{
         if(active.current!==session)return;
@@ -94,8 +106,8 @@ export function useDictation(language:'ru'|'de'){
         setState(session.heard?null:{field,status:'no-speech'});
       };
       setState({field,status:'starting'});
+      watchdog(10_000);
       engine.start();
-      if(active.current===session)session.deadline=window.setTimeout(stop,30_000);
     }catch{
       if(active.current)detach(active.current,true);
       setState({field,status:'unavailable'});

@@ -87,7 +87,7 @@ const dictationMessages:Record<DictationStatus,[string,string]>={
   finishing:['Распознаю последние слова…','Die letzten Wörter werden erkannt…'],
   unsupported:['Здесь голосовой ввод недоступен. Попробуйте микрофон на клавиатуре телефона.','Hier wird die Spracheingabe nicht unterstützt. Nutze das Mikrofon deiner Smartphone-Tastatur.'],
   permission:['Нет доступа к микрофону. Разрешите его в браузере или воспользуйтесь диктовкой на клавиатуре.','Kein Zugriff auf das Mikrofon. Erlaube ihn im Browser oder nutze die Diktierfunktion der Tastatur.'],
-  'no-speech':['Не расслышал. Попробуйте ещё раз или напишите ответ.','Ich habe nichts verstanden. Versuch es erneut oder tippe deine Antwort.'],
+  'no-speech':['Не расслышал. Можно попробовать ещё раз или использовать микрофон на клавиатуре.','Ich habe nichts verstanden. Versuch es erneut oder nutze das Mikrofon deiner Tastatur.'],
   unavailable:['Не получилось распознать речь. Попробуйте ещё раз или воспользуйтесь микрофоном на клавиатуре.','Die Sprache konnte nicht erkannt werden. Versuch es erneut oder nutze das Mikrofon deiner Tastatur.'],
 };
 function DictationButton({active,label,onClick,keepFocus=false}:{active:boolean;label:string;onClick:()=>void;keepFocus?:boolean}){
