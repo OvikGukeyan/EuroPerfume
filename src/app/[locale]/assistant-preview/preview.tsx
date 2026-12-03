@@ -6,7 +6,9 @@ import {AuthModal} from '@/src/shared/components/shared/modals/auth-modal';
 import {AssistantDirections} from './directions';
 import {useDictation,type DictationStatus} from './use-dictation';
 import {FormEvent,type KeyboardEvent,useEffect,useId,useRef,useState} from 'react';
-import {ArrowUp,ArrowUpRight,Check,ChevronLeft,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Package,Search,Sparkles,SquarePen,Square,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
+import {flushSync} from 'react-dom';
+import {keepChatElementVisible,positionChatAboveKeyboard} from './chat-viewport';
+import {ArrowUp,ArrowUpRight,Check,ChevronLeft,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Minus,Package,Search,Sparkles,SquarePen,Square,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
 import {findCatalogNames,type CatalogName} from '@/src/shared/lib/assistant-name-search';
 import {fragranceNoteBackground,fragranceNoteVisual} from '@/src/shared/lib/fragrance-note-visual';
 import type {Answer,Card,Language} from '@/src/shared/lib/store-assistant';
@@ -48,7 +50,7 @@ function useNameSuggestions(value:string,names:CatalogName[],enabled:boolean,onS
   useEffect(()=>{
     if(active<0)return;
     const node=listRef.current?.children.item(active);
-    if(node instanceof HTMLElement)node.scrollIntoView({block:'nearest'});
+    if(node instanceof HTMLElement&&listRef.current)keepChatElementVisible(listRef.current,node);
   },[active]);
   const handleKey=(event:KeyboardEvent<HTMLInputElement>)=>{
     if(event.nativeEvent.isComposing||!options.length)return false;
@@ -166,7 +168,8 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const [supportNote,setSupportNote]=useState('');
   const [simulated,setSimulated]=useState(false);
   const [helpDone,setHelpDone]=useState<string|null>(null);
-  const report=useRef<HTMLDivElement>(null);
+  const shell=useRef<HTMLElement>(null);
+  const chatLog=useRef<HTMLDivElement>(null);
   const inputRef=useRef<HTMLInputElement>(null);
   const inlineInput=useRef<HTMLInputElement>(null);
   const replyButton=useRef<HTMLButtonElement>(null);
@@ -200,10 +203,9 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   useEffect(()=>{
     if(!inlineSuggestions.options.length)return;
     const list=inlineSuggestions.listRef.current;
-    const log=list?.closest('.ep-assistant-log');
-    if(list&&log&&list.getBoundingClientRect().bottom>log.getBoundingClientRect().bottom){
-      list.scrollIntoView({block:'nearest'});
-    }
+    const log=chatLog.current;
+    if(list&&log&&list.getBoundingClientRect().bottom>log.getBoundingClientRect().bottom)keepChatElementVisible(log,list);
+
   },[inlineSuggestions.options.length,inlineSuggestions.listRef]);
   const href=(path:string)=>path.startsWith('/')?(live?'':store)+path:`${live?'':store}/${language}/${path}`;
   const persist=(next:Conversation[])=>{
@@ -211,8 +213,45 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     try{localStorage.setItem(demoKey,JSON.stringify(next));}catch{/* optional demo history */}
   };
   useEffect(()=>{
-    if(replyFor)inlineInput.current?.focus();
-  },[replyFor]);
+    if(!live||!dialog||login)return;
+    const panel=shell.current;
+    const viewport=window.visualViewport;
+    if(!panel||!viewport)return;
+    const touch=window.matchMedia('(max-width: 760px), (pointer: coarse)');
+    let beforeEditing=Math.max(window.innerHeight,viewport.height);
+    let wasEditing=false;
+    let frame=0;
+    const update=()=>{
+      const active=document.activeElement;
+      const focused=Boolean(touch.matches&&active instanceof HTMLElement&&panel.contains(active)&&active.matches('input:not([type=checkbox]),textarea,[contenteditable=true]'));
+      const position=positionChatAboveKeyboard({layoutHeight:window.innerHeight,visibleHeight:viewport.height,
+        top:viewport.offsetTop,scale:viewport.scale,beforeEditing,editing:focused||wasEditing});
+      if(!position&&!focused){beforeEditing=Math.max(window.innerHeight,viewport.height);wasEditing=false;}
+      else if(focused)wasEditing=true;
+      const log=chatLog.current;
+      const atEnd=log&&log.scrollHeight-log.scrollTop-log.clientHeight<45;
+      if(position){
+        panel.style.setProperty('--ep-chat-visible-height',position.height+'px');
+        panel.style.setProperty('--ep-chat-keyboard-inset',position.bottom+'px');
+        panel.dataset.epKeyboard='open';
+      }else{
+        panel.style.removeProperty('--ep-chat-visible-height');
+        panel.style.removeProperty('--ep-chat-keyboard-inset');
+        delete panel.dataset.epKeyboard;
+      }
+      if(log&&inlineInput.current&&active===inlineInput.current)keepChatElementVisible(log,inlineInput.current);
+      else if(log&&atEnd)log.scrollTop=log.scrollHeight;
+    };
+    const schedule=()=>{window.cancelAnimationFrame(frame);frame=window.requestAnimationFrame(update);};
+    viewport.addEventListener('resize',schedule);viewport.addEventListener('scroll',schedule);
+    window.addEventListener('resize',schedule);panel.addEventListener('focusin',schedule);panel.addEventListener('focusout',schedule);
+    update();
+    return ()=>{
+      window.cancelAnimationFrame(frame);
+      viewport.removeEventListener('resize',schedule);viewport.removeEventListener('scroll',schedule);
+      window.removeEventListener('resize',schedule);panel.removeEventListener('focusin',schedule);panel.removeEventListener('focusout',schedule);
+    };
+  },[dialog,live,login]);
   useEffect(()=>{
     if(live)return;
     try{
@@ -224,8 +263,8 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   useEffect(()=>{
     if(!current.current)current.current=empty();
     current.current={...current.current,entries};
-    if(entries.length) report.current?.scrollIntoView({block:'end'});
-  },[entries,busy]);
+    if(entries.length&&chatLog.current)chatLog.current.scrollTop=chatLog.current.scrollHeight;
+  },[entries,busy,dialog,mode,historyOpen]);
   useEffect(()=>{
     if(testAccount && current.current?.entries.length)
       setHist(old=>{
@@ -254,11 +293,22 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     resetLive();setHistoryError(false);setSaveError(false);setSaving(false);setHist([]);setAccount(null);setLoginRequested(false);
     setAccess(next);
   }
+  function hideChat(){
+    cancelDictation();setDialog(false);
+    requestAnimationFrame(()=>launcher.current?.focus({preventScroll:true}));
+  }
   function closeChat(){
+    if(live&&access!=='account')selectAccess('choose');
+    else resetLive();
+    setShareReview(false);setExpanded(false);hideChat();
+  }
+  function openInline(id:string){
     cancelDictation();
-    if(live&&access!=='account') {selectAccess('choose');setShareReview(false);}
-    setDialog(false);setExpanded(false);
-    requestAnimationFrame(()=>launcher.current?.focus());
+    // Keeping focus in the tap handler lets iOS open its keyboard without
+    // scrolling the entire storefront to the field.
+    flushSync(()=>setReplyFor(id));
+    inlineInput.current?.focus({preventScroll:true});
+    if(chatLog.current&&inlineInput.current)keepChatElementVisible(chatLog.current,inlineInput.current);
   }
   function enterAccount(){
     if(userId){selectAccess('account');return;}
@@ -334,7 +384,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   function closeInline(restoreFocus=false){
     cancelDictation();
     setReplyFor(null);setInlineReply('');
-    if(restoreFocus)requestAnimationFrame(()=>replyButton.current?.focus());
+    if(restoreFocus)requestAnimationFrame(()=>replyButton.current?.focus({preventScroll:true}));
   }
   function choose(tab:Mode){
     closeInline();
@@ -409,6 +459,8 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     </section>;
   }
   const Wrapper=live?'div':'main';
+  const compactDetail=live&&(mode==='tracking'||mode==='team')&&!historyOpen;
+  const renderedExpanded=expanded&&!compactDetail&&!needsAccess;
   const chatLabel=live?t('Парфюмерный помощник','Duftassistent'):t('Чат EURO PERFUME','EURO PERFUME Chat');
   return <Wrapper className={live?'ep-assistant ep-assistant-live':'ep-assistant'}>
     {!live&&<div aria-hidden="true" className="ep-preview-backdrop">
@@ -417,14 +469,15 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     </div>}
     {live&&login&&<AuthModal open onClose={()=>setLogin(false)}/>}
     {!dialog&&!login&&<button ref={launcher} type="button" className="ep-reopen" onClick={()=>setDialog(true)}><MessageCircle size={18}/>{chatLabel}</button>}
-    {dialog&&!login&&<article className={`ep-assistant-shell ${expanded?'ep-assistant-expanded':''} ${live&&(needsAccess||(!historyOpen&&!entries.length&&mode==='chat'&&!expanded))?'ep-assistant-compact':''}`} aria-label={chatLabel}>
+    {dialog&&!login&&<article ref={shell} className={`ep-assistant-shell ${renderedExpanded?'ep-assistant-expanded':''} ${compactDetail?'ep-assistant-service':''}`} aria-label={chatLabel}>
       <header className="ep-assistant-header">
         <div className="ep-head-name"><span className="ep-avatar"><Image src="/assets/logo-mobile.png" alt="" width={36} height={36}/></span><div><strong>EURO PERFUME</strong><small>{live?chatLabel:t('Закрытый тест','Private Vorschau')}</small></div></div>
         <div className="ep-head-actions">
           {(!live||readyAccount)&&<button type="button" disabled={busy} className="ep-icon" title={t('История чата','Chatverlauf')} aria-label={t('История чата','Chatverlauf')} aria-pressed={historyOpen} onClick={()=>setHistoryOpen(!historyOpen)}><History size={17}/></button>}
           {!needsAccess&&(Boolean(entries.length)||historyOpen||mode!=='chat')&&<button type="button" disabled={busy} className="ep-icon" title={t('Новый чат','Neuer Chat')} aria-label={t('Новый чат','Neuer Chat')} onClick={newChat}><SquarePen size={17}/></button>}
-          {!needsAccess&&<button type="button" className="ep-icon ep-expand" title={t('Размер окна','Fenstergröße')} aria-label={expanded?t('Уменьшить','Verkleinern'):t('Развернуть','Vergrößern')} onClick={()=>setExpanded(!expanded)}>{expanded?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button>}
-          <button type="button" className="ep-icon ep-close-chat" title={t('Закрыть чат','Chat schließen')} aria-label={t('Закрыть чат','Chat schließen')} onClick={closeChat}><X size={19}/></button>
+          {!needsAccess&&!compactDetail&&<button type="button" className="ep-icon ep-expand" title={renderedExpanded?t('Уменьшить окно','Fenster verkleinern'):t('Развернуть окно','Fenster vergrößern')} aria-label={renderedExpanded?t('Уменьшить окно','Fenster verkleinern'):t('Развернуть окно','Fenster vergrößern')} aria-pressed={renderedExpanded} onClick={()=>setExpanded(!expanded)}>{renderedExpanded?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button>}
+          <button type="button" className="ep-icon ep-chat-minimize" title={t('Свернуть чат, не удаляя переписку','Chat minimieren, Verlauf behalten')} aria-label={t('Свернуть чат','Chat minimieren')} onClick={hideChat}><Minus size={17}/></button>
+          <button type="button" className="ep-icon ep-close-chat" title={access==='guest'?t('Закрыть и очистить гостевой чат','Gastchat schließen und leeren'):t('Закрыть чат','Chat schließen')} aria-label={t('Закрыть чат','Chat schließen')} onClick={closeChat}><X size={19}/></button>
         </div>
       </header>
       {needsAccess?<section className="ep-start" aria-label={t('Начать разговор','Chat starten')}>
@@ -439,7 +492,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
           <button className="ep-start-guest" type="button" onClick={()=>selectAccess('guest')}>{t('Продолжить как гость','Als Gast fortfahren')}</button>
         </div>
         {historyError&&<p role="status">{t('История сейчас недоступна. Можно повторить или продолжить без сохранения.','Der Verlauf ist gerade nicht verfügbar. Versuch es erneut oder fahre ohne Speicherung fort.')}</p>}
-        <small>{t('История в аккаунте доступна до 30 дней. Гостевой чат удаляется при закрытии.','Im Konto bleibt der Verlauf bis zu 30 Tage verfügbar. Der Gastchat wird beim Schließen verworfen.')}</small>
+        <small>{t('История в аккаунте доступна до 30 дней. Крестик очищает гостевой чат, а при сворачивании он остаётся до выхода с сайта.','Im Konto bleibt der Verlauf bis zu 30 Tage verfügbar. Das Kreuz löscht den Gastchat. Beim Minimieren bleibt er bis zum Verlassen der Seite erhalten.')}</small>
       </section> : historyOpen?<section className="ep-history">
         <div className="ep-pane-title"><button type="button" className="ep-icon" aria-label={t('Назад','Zurück')} onClick={()=>setHistoryOpen(false)}><ChevronLeft size={17}/></button><h2>{t('История чата','Chatverlauf')}</h2></div>
         {live?<><div className="ep-history-head"><span>{t('Видно только в вашем аккаунте','Nur in deinem Konto sichtbar')}</span></div>
@@ -456,7 +509,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
           {hist.length>0&&<button type="button" className="ep-text-button" onClick={()=>{persist([]);newChat();setHistoryOpen(true);}}>{t('Очистить тестовую историю','Testverlauf löschen')}</button>}</>}
       </section> : <>
         <nav className="ep-channels" aria-label={t('Канал помощи','Support-Kanal')}><button type="button" aria-pressed={mode!=='team'} onClick={()=>setMode('chat')}><Sparkles size={14}/>{t('Ассистент','Assistent')}</button><button type="button" aria-pressed={mode==='team'} onClick={()=>choose('team')}><UsersRound size={15}/>{t('Наша команда','Unser Team')}</button></nav>
-        <div className="ep-assistant-log" role="log" aria-label={t('Переписка','Unterhaltung')} aria-live="polite">
+        {!compactDetail&&<div ref={chatLog} className="ep-assistant-log" role="log" aria-label={t('Переписка','Unterhaltung')} aria-live="polite">
           {!entries.length&&mode==='chat'&&<div className="ep-assistant-welcome">
             <h2>{t('Здравствуйте!','Hallo!')}</h2>
             <p>{t('Помогу найти аромат в каталоге, посмотреть ноты или отследить заказ. С чего начнём?','Ich helfe bei der Duftsuche, mit Duftnoten und beim Bestellstatus. Womit beginnen wir?')}</p>
@@ -516,7 +569,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                     <NameOptions suggestions={inlineSuggestions} label={namesLabel}/>
                     <button type="button" className="ep-text-button" onClick={()=>closeInline(true)}>{t('Отмена','Abbrechen')}</button>
                   </form>
-                  :<button ref={replyButton} type="button" className="ep-inline-reply-trigger" onClick={()=>{cancelDictation();setReplyFor(e.id);}}>
+                  :<button ref={replyButton} type="button" className="ep-inline-reply-trigger" onClick={()=>openInline(e.id)}>
                     <MessageCircle size={13} aria-hidden="true"/>{t('Ответить','Antworten')}
                   </button>
               )}
@@ -528,13 +581,12 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
               {e.vote==='down'&&<button className="ep-text-button" type="button" onClick={()=>choose('team')}>{t('Написать команде','Dem Team schreiben')}</button>}
             </div>}
             {lastPoll===e.id&&!entries.at(-1)?.answer?.catalogOptions?.length&&mode==='chat'&&!busy&&<div className="ep-help-next">
-              {helpDone===e.id?<small>{t('Хорошо. Если появится вопрос, я здесь.','Alles klar. Ich bin da, wenn du noch Fragen hast.')}</small>:<><small>{t('Нужна ещё помощь?','Brauchst du noch Hilfe?')}</small><button type="button" onClick={()=>inputRef.current?.focus()}>{t('Да, задать вопрос','Ja, eine Frage stellen')}</button><button type="button" onClick={()=>setHelpDone(e.id)}>{t('Нет, спасибо','Nein, danke')}</button></>}
+              {helpDone===e.id?<small>{t('Хорошо. Если появится вопрос, я здесь.','Alles klar. Ich bin da, wenn du noch Fragen hast.')}</small>:<><small>{t('Нужна ещё помощь?','Brauchst du noch Hilfe?')}</small><button type="button" onClick={()=>inputRef.current?.focus({preventScroll:true})}>{t('Да, задать вопрос','Ja, eine Frage stellen')}</button><button type="button" onClick={()=>setHelpDone(e.id)}>{t('Нет, спасибо','Nein, danke')}</button></>}
             </div>}
           </div>)}
           {busy&&<div className="ep-msg-bot" role="status">{t('Проверяю…','Ich prüfe…')}</div>}
-          <div ref={report}/>
-        </div>
-        {live&&mode==='tracking'&&<section className="ep-flow-form"><div className="ep-pane-title"><Truck size={18}/><h2>{t('Отследить заказ','Bestellung verfolgen')}</h2></div><p>{t('Войди в личный кабинет и открой «Мои заказы». Данные заказа в чат вводить не нужно.','Melde dich an und öffne „Meine Bestellungen“. Gib keine Bestelldaten im Chat ein.')}</p><a className="ep-text-button" href={href('profile')}>{t('Открыть личный кабинет','Mein Konto öffnen')} <ArrowUpRight size={13}/></a></section>}
+        </div>}
+        {live&&mode==='tracking'&&<section className="ep-flow-form ep-order-overview"><div className="ep-pane-title"><Truck size={18}/><h2>{t('Отследить заказ','Bestellung verfolgen')}</h2></div><p>{t('Войди в личный кабинет и открой «Мои заказы». Данные заказа в чат вводить не нужно.','Melde dich an und öffne „Meine Bestellungen“. Gib keine Bestelldaten im Chat ein.')}</p><div className="ep-order-overview-actions"><a className="ep-text-button" href={href('profile')}>{t('Открыть личный кабинет','Mein Konto öffnen')} <ArrowUpRight size={13}/></a><button type="button" className="ep-text-button" onClick={()=>setMode('chat')}>{t('Назад к чату','Zurück zum Chat')}</button></div></section>}
         {!live&&mode==='tracking'&&<form className="ep-flow-form" onSubmit={track}>
           <div className="ep-pane-title"><Truck size={18}/><h2>{t('Отследить заказ','Bestellung verfolgen')}</h2><button className="ep-icon ep-close-flow" type="button" aria-label={t('Закрыть форму','Formular schließen')} onClick={()=>setMode('chat')}><X size={15}/></button></div>
           <p>{t('Введите номер и email, указанный при оформлении. Для теста используйте #10026, #10027 или #10028 и demo@example.com. Реальные данные не нужны.','Bestellnummer und Bestell-E-Mail eingeben. Testdaten: #10026, #10027 oder #10028 und demo@example.com. Keine echten Daten nötig.')}</p>
@@ -567,7 +619,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
         </>}
       </>}
       {live&&saveError&&!needsAccess&&<p className="ep-history-error" role="status">{t('Не удалось обновить историю.','Der Verlauf konnte nicht aktualisiert werden.')}</p>}
-      {live?<footer className="ep-live-footer">{!needsAccess&&<label><input type="checkbox" checked={shareReview} onChange={e=>setShareReview(e.target.checked)}/>{t('Передавать вопросы без ответа для улучшения','Offene Fragen zur Verbesserung teilen')}</label>}<a href={href('data-protection')+'#duftassistent'}>{t('Конфиденциальность','Datenschutz')}</a></footer>:<footer><button type="button" className="ep-text-button" onClick={()=>{const blob=new Blob([localStorage.getItem(reviewKey)??'[]'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='assistant-review.json';a.click();URL.revokeObjectURL(url);}}>{t('Скачать вопросы теста','Testfragen exportieren')}</button><span><Clock3 size={11}/>{t('Тест. На витрине не опубликовано.','Test. Nicht im Shop veröffentlicht.')}</span>
+      {live?<footer className="ep-live-footer">{!needsAccess&&!compactDetail&&<label><input type="checkbox" checked={shareReview} onChange={e=>setShareReview(e.target.checked)}/>{t('Передавать вопросы без ответа для улучшения','Offene Fragen zur Verbesserung teilen')}</label>}<a href={href('data-protection')+'#duftassistent'}>{t('Конфиденциальность','Datenschutz')}</a></footer>:<footer><button type="button" className="ep-text-button" onClick={()=>{const blob=new Blob([localStorage.getItem(reviewKey)??'[]'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='assistant-review.json';a.click();URL.revokeObjectURL(url);}}>{t('Скачать вопросы теста','Testfragen exportieren')}</button><span><Clock3 size={11}/>{t('Тест. На витрине не опубликовано.','Test. Nicht im Shop veröffentlicht.')}</span>
         <div className="ep-assistant-lang" aria-label="Language"><Link href="/ru/assistant-preview" aria-current={language==='ru'?'page':undefined}>RU</Link><Link href="/de/assistant-preview" aria-current={language==='de'?'page':undefined}>DE</Link></div>
       </footer>}
     </article>}
