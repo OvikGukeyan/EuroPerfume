@@ -1,8 +1,11 @@
 'use client';
 import Link from 'next/link';
+import Image from 'next/image';
+import {useSession} from 'next-auth/react';
+import {AuthModal} from '@/src/shared/components/shared/modals/auth-modal';
 import {AssistantDirections} from './directions';
 import {FormEvent,type KeyboardEvent,useEffect,useId,useRef,useState} from 'react';
-import {ArrowUp,ArrowUpRight,Check,ChevronLeft,Clock3,History,Maximize2,MessageCircle,Minimize2,Minus,Package,Plus,Search,Sparkles,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
+import {ArrowUp,ArrowUpRight,Check,ChevronLeft,Clock3,History,Maximize2,MessageCircle,Minimize2,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
 import {findCatalogNames,type CatalogName} from '@/src/shared/lib/assistant-name-search';
 import type {Answer,Language} from '@/src/shared/lib/store-assistant';
 import {archiveConversation,fixtureEmail,guidedQuestion,previewTracking,type Conversation,type Entry,type Mode,type TrackResult} from '@/src/shared/lib/assistant-conversation';
@@ -10,6 +13,11 @@ import {archiveConversation,fixtureEmail,guidedQuestion,previewTracking,type Con
 const store='https://euro-perfume-inky.vercel.app';
 const demoKey='europ-assistant-preview-v2';
 const reviewKey='europ-assistant-review-v1';
+const accountHistory='/api/store-assistant/history';
+const accountHeader='X-Europerfume-History-Account';
+type Access='choose'|'guest'|'account';
+type AccountHistory={history:Conversation[];account:string};
+
 type ReviewItem={question:string;answer:string;reason:string;date:number};
 function saveReview(question:string,answer:string,reason:string){
   // Owner-only synthetic preview; never send raw chat messages to third parties.
@@ -77,7 +85,25 @@ const newId=()=>crypto.randomUUID();
 const empty=():Conversation=>({id:newId(),date:Date.now(),entries:[],query:''});
 
 export function AssistantPreview({language,live=false}:{language:Language;live?:boolean}) {
+  const {data:session,status:sessionStatus}=useSession();
+  const userId=session?.user?.id;
   const [dialog,setDialog]=useState(!live);
+  const [access,setAccess]=useState<Access>('choose');
+  const [login,setLogin]=useState(false);
+  const [loginRequested,setLoginRequested]=useState(false);
+  const [account,setAccount]=useState<{userId:string;token:string}|null>(null);
+  const [loadingHistory,setLoadingHistory]=useState(false);
+  const [historyError,setHistoryError]=useState(false);
+  const [saveError,setSaveError]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const [clearConfirm,setClearConfirm]=useState(false);
+  const [attempt,setAttempt]=useState(0);
+  const scope=useRef(0);
+  const pendingRequest=useRef<AbortController|null>(null);
+  const writeTail=useRef<Promise<void>>(Promise.resolve());
+  const writeVersion=useRef(0);
+  const launcher=useRef<HTMLButtonElement>(null);
+
   const [shareReview,setShareReview]=useState(false);
   const [expanded,setExpanded]=useState(false);
   const [entries,setEntries]=useState<Entry[]>([]);
@@ -103,6 +129,8 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const current=useRef<Conversation|null>(null);
   const pending=useRef(false);
   const t=(ru:string,de:string)=>language==='ru'?ru:de;
+  const readyAccount=access==='account'&&account?.userId===userId&&Boolean(userId);
+  const needsAccess=live&&access!=='guest'&&!readyAccount;
   const namesLabel=t('Варианты из каталога','Vorschläge aus dem Katalog');
   const selectName=(item:CatalogName)=>void ask([item.name,catalogDetail(item)].filter(Boolean).join(' · '),'chat','@catalog-item:'+item.id);
   const inlineSuggestions=useNameSuggestions(inlineReply,catalogNames??[],Boolean(replyFor)&&!busy,selectName);
@@ -158,7 +186,98 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     setTestAccount(on);
     try{on?sessionStorage.setItem(demoSessionKey,'1'):sessionStorage.removeItem(demoSessionKey);}catch{/* optional demo session */}
   }
-  function add(entry:Omit<Entry,'id'>){setEntries(old=>[...old,{...entry,id:newId()}].slice(-30));}
+  function add(entry:Omit<Entry,'id'>){
+    const c=current.current??empty();
+    const next={...c,entries:[...c.entries,{...entry,id:newId()}].slice(-30)};
+    current.current=next;
+    setEntries(next.entries);
+    return next;
+  }
+  function resetLive(){
+    scope.current+=1;pendingRequest.current?.abort();pendingRequest.current=null;pending.current=false;
+    current.current=empty();setEntries([]);setMode('chat');setQuestion('');setHistoryOpen(false);
+    setBusy(false);setHelpDone(null);setClearConfirm(false);closeInline();
+  }
+  function selectAccess(next:Access){
+    resetLive();setHistoryError(false);setSaveError(false);setSaving(false);setHist([]);setAccount(null);setLoginRequested(false);
+    setAccess(next);
+  }
+  function closeChat(){
+    if(live&&access!=='account') {selectAccess('choose');setShareReview(false);}
+    setDialog(false);setExpanded(false);
+    requestAnimationFrame(()=>launcher.current?.focus());
+  }
+  function enterAccount(){
+    if(userId){selectAccess('account');return;}
+    setLoginRequested(true);setLogin(true);
+  }
+  useEffect(()=>{
+    if(!live||!loginRequested||!userId)return;
+    setLogin(false);setLoginRequested(false);setAccess('account');
+  },[live,loginRequested,userId]);
+  useEffect(()=>{
+    if(!live||access!=='account'||sessionStatus==='loading'||userId)return;
+    pendingRequest.current?.abort();scope.current+=1;pending.current=false;
+    current.current=null;setEntries([]);setBusy(false);setQuestion('');setReplyFor(null);setInlineReply('');
+    setHist([]);setAccount(null);setHistoryOpen(false);setAccess('choose');setSaving(false);setMode('chat');
+  },[live,access,sessionStatus,userId]);
+  useEffect(()=>{
+    if(!live||access!=='account'||!userId||account?.userId===userId)return;
+    const controller=new AbortController();
+    const epoch=++scope.current;
+    pendingRequest.current?.abort();pending.current=false;
+    current.current=null;setEntries([]);setBusy(false);setQuestion('');setReplyFor(null);setInlineReply('');
+    setAccount(null);setHist([]);setHistoryOpen(false);setSaving(false);setSaveError(false);setMode('chat');
+    setLoadingHistory(true);setHistoryError(false);
+    void fetch(accountHistory,{cache:'no-store',signal:controller.signal}).then(async res=>{
+      if(!res.ok)throw Error();
+      const result:AccountHistory=await res.json();
+      if(!Array.isArray(result.history)||typeof result.account!=='string')throw Error();
+      if(controller.signal.aborted||epoch!==scope.current)return;
+      setAccount({userId,token:result.account});setHist(result.history);
+      const last=result.history[0];
+      if(last){current.current=last;setEntries(last.entries);}
+    }).catch(()=>{if(!controller.signal.aborted&&epoch===scope.current)setHistoryError(true);})
+      .finally(()=>{if(!controller.signal.aborted&&epoch===scope.current)setLoadingHistory(false);});
+    return ()=>controller.abort();
+  },[live,access,userId,account?.userId,attempt]);
+  function saveConversation(conversation:Conversation){
+    if(!readyAccount||!account)return;
+    const epoch=scope.current;
+    const version=++writeVersion.current;
+    const token=account.token;
+    const entries=conversation.entries.flatMap<Entry>(e=> e.user
+      ?[{id:e.id,user:e.user.slice(0,350)}]
+      :e.answer?[{id:e.id,answer:{text:e.answer.text.slice(0,2500),replyPrompt:e.answer.replyPrompt}}]:[]);
+    if(!entries.length)return;
+    const payload={conversation:{...conversation,entries}};
+    setSaving(true);setSaveError(false);
+    writeTail.current=writeTail.current.then(async()=>{
+      if(epoch!==scope.current)return;
+      try{
+        const res=await fetch(accountHistory,{method:'PUT',headers:{'Content-Type':'application/json',[accountHeader]:token},body:JSON.stringify(payload)});
+        if(!res.ok)throw Error();
+        const result:{conversation?:Conversation}=await res.json();
+        if(epoch!==scope.current||!result.conversation)return;
+        setHist(old=>archiveConversation(old,result.conversation!));
+      }catch{if(epoch===scope.current&&version===writeVersion.current)setSaveError(true);}
+      finally{if(epoch===scope.current&&version===writeVersion.current)setSaving(false);}
+    });
+  }
+  async function clearHistory(){
+    if(!readyAccount||!account||saving||pending.current)return;
+    const epoch=scope.current;
+    setSaving(true);setSaveError(false);
+    try{
+      const res=await fetch(accountHistory,{method:'DELETE',headers:{[accountHeader]:account.token}});
+      if(!res.ok)throw Error();
+      const token=res.headers.get(accountHeader);
+      if(!token)throw Error();
+      if(epoch!==scope.current)return;
+      setAccount({...account,token});setHist([]);newChat();setHistoryOpen(true);
+    }catch{if(epoch===scope.current)setSaveError(true);}
+    finally{if(epoch===scope.current){setSaving(false);setClearConfirm(false);}}
+  }
   function closeInline(restoreFocus=false){
     setReplyFor(null);setInlineReply('');
     if(restoreFocus)requestAnimationFrame(()=>replyButton.current?.focus());
@@ -174,7 +293,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   }
   function newChat(){
     if(pending.current)return;
-    closeInline();
+    closeInline();setClearConfirm(false);
     current.current=empty();setEntries([]);setMode('chat');setHistoryOpen(false);setQuestion('');setOrderNo('');setEmail('');setSupportNote('');setHelpDone(null);setTrackError(false);setSimulated(false);
   }
   function openConversation(item:Conversation){
@@ -183,22 +302,26 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     current.current=item;setEntries(item.entries);setMode('chat');setHistoryOpen(false);setHelpDone(null);
   }
   async function ask(raw:string,channel:Mode=mode,wire?:string) {
-    const value=raw.trim(); if(!value||pending.current)return;
+    const value=raw.trim(); if(!value||pending.current||needsAccess)return;
     const q=(wire??guidedQuestion(value,channel,language)).slice(0,400);
     if(!current.current)current.current=empty();
     const previous=channel==='chat'?current.current.query:'';
     pending.current=true;
+    const epoch=scope.current;
+    const controller=new AbortController();pendingRequest.current=controller;
     closeInline();
     add({user:value});setQuestion('');setBusy(true);setMode('chat');setHelpDone(null);
     try {
-      const r=await fetch(live?'/api/store-assistant':'/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,language,previous:previous||undefined,...(live?{shareReview}: {})})});
+      const r=await fetch(live?'/api/store-assistant':'/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,language,previous:previous||undefined,...(live?{shareReview}: {})}),signal:controller.signal});
       const a:Answer=await r.json();
+      if(epoch!==scope.current||controller.signal.aborted)return;
       if(typeof a.text!=='string')throw Error();
       if(!live && (a.support || (!a.cards?.length && /не удалось надёжно определить|nicht sicher zuordnen|не нашлось|nicht[s]? Ähnliches|не нашёл|не удалось получить|Keine Antwort/iu.test(a.text))))saveReview(value,a.text,'unresolved');
       if(a.followup&&current.current)current.current.query=a.followup.slice(-450);
-      add({answer:a,poll:Boolean(a.cards?.length)||(!a.choices?.length&&!a.catalogOptions?.length&&!a.followup?.startsWith('@duft:'))});
-    } catch {if(!live)saveReview(value,'','request_error');add({answer:{text:t('Не удалось получить ответ. Можно задать вопрос ещё раз или обратиться в команду.','Keine Antwort. Versuch es erneut oder wende dich an unser Team.'),support:true},poll:true});}
-    finally {pending.current=false;setBusy(false);}
+      const next=add({answer:a,poll:Boolean(a.cards?.length)||(!a.choices?.length&&!a.catalogOptions?.length&&!a.followup?.startsWith('@duft:'))});
+      if(r.ok)saveConversation(next);
+    } catch {if(epoch!==scope.current||controller.signal.aborted)return;if(!live)saveReview(value,'','request_error');add({answer:{text:t('Не удалось получить ответ. Можно задать вопрос ещё раз или обратиться в команду.','Keine Antwort. Versuch es erneut oder wende dich an unser Team.'),support:true},poll:true});}
+    finally {if(epoch===scope.current){pendingRequest.current=null;pending.current=false;setBusy(false);}}
   }
   function track(e:FormEvent){
     e.preventDefault();
@@ -228,20 +351,42 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
       <div className="ep-store-nav"><div><span className="ep-store-logo">EP</span><strong>EURO PERFUME</strong></div><div className="ep-store-navlinks"><span>{t('Главная','Startseite')}</span><span>{t('Новинки','Neu')}</span><span>{t('Парфюмерия','Parfümerie')}</span></div></div>
       <section className="ep-store-hero"><div className="ep-decor"><div className="ep-decor-frame"><Sparkles size={58}/><span>EURO PERFUME</span></div></div><div><p>EURO PERFUME STUDIO</p><h2>{t('Нишевая парфюмерия','Nischenparfümerie')}</h2><p>{t('Знакомьтесь, сравнивайте и находите свой аромат.','Entdecken, vergleichen und den eigenen Duft finden.')}</p></div></section>
     </div>}
-    {!dialog&&<button type="button" className="ep-reopen" onClick={()=>setDialog(true)}><MessageCircle size={18}/>{chatLabel}</button>}
-    {dialog&&<article className={`ep-assistant-shell ${expanded?'ep-assistant-expanded':''}`} aria-label={chatLabel}>
+    {live&&login&&<AuthModal open onClose={()=>setLogin(false)}/>}
+    {!dialog&&!login&&<button ref={launcher} type="button" className="ep-reopen" onClick={()=>setDialog(true)}><MessageCircle size={18}/>{chatLabel}</button>}
+    {dialog&&!login&&<article className={`ep-assistant-shell ${expanded?'ep-assistant-expanded':''} ${live&&(needsAccess||(!historyOpen&&!entries.length&&mode==='chat'&&!expanded))?'ep-assistant-compact':''}`} aria-label={chatLabel}>
       <header className="ep-assistant-header">
-        <div className="ep-head-name"><span className="ep-avatar">EP</span><div><strong>EURO PERFUME</strong><small>{live?chatLabel:t('Закрытый тест','Private Vorschau')}</small></div></div>
+        <div className="ep-head-name"><span className="ep-avatar"><Image src="/assets/logo-mobile.png" alt="" width={36} height={36}/></span><div><strong>EURO PERFUME</strong><small>{live?chatLabel:t('Закрытый тест','Private Vorschau')}</small></div></div>
         <div className="ep-head-actions">
-          {!live&&<button type="button" className="ep-icon" title={t('История чата','Chatverlauf')} aria-label={t('История чата','Chatverlauf')} aria-pressed={historyOpen} onClick={()=>setHistoryOpen(!historyOpen)}><History size={17}/></button>}
-          <button type="button" disabled={busy} className="ep-icon" title={t('Новый чат','Neuer Chat')} aria-label={t('Новый чат','Neuer Chat')} onClick={newChat}><Plus size={19}/></button>
-          <button type="button" className="ep-icon ep-expand" title={t('Размер окна','Fenstergröße')} aria-label={expanded?t('Уменьшить','Verkleinern'):t('Развернуть','Vergrößern')} onClick={()=>setExpanded(!expanded)}>{expanded?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button>
-          <button type="button" className="ep-icon" title={t('Свернуть','Minimieren')} aria-label={t('Свернуть','Minimieren')} onClick={()=>setDialog(false)}><Minus size={17}/></button>
+          {(!live||readyAccount)&&<button type="button" disabled={busy} className="ep-icon" title={t('История чата','Chatverlauf')} aria-label={t('История чата','Chatverlauf')} aria-pressed={historyOpen} onClick={()=>setHistoryOpen(!historyOpen)}><History size={17}/></button>}
+          {!needsAccess&&(Boolean(entries.length)||historyOpen||mode!=='chat')&&<button type="button" disabled={busy} className="ep-icon" title={t('Новый чат','Neuer Chat')} aria-label={t('Новый чат','Neuer Chat')} onClick={newChat}><SquarePen size={17}/></button>}
+          {!needsAccess&&<button type="button" className="ep-icon ep-expand" title={t('Размер окна','Fenstergröße')} aria-label={expanded?t('Уменьшить','Verkleinern'):t('Развернуть','Vergrößern')} onClick={()=>setExpanded(!expanded)}>{expanded?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button>}
+          <button type="button" className="ep-icon ep-close-chat" title={t('Закрыть чат','Chat schließen')} aria-label={t('Закрыть чат','Chat schließen')} onClick={closeChat}><X size={19}/></button>
         </div>
       </header>
-      {historyOpen?<section className="ep-history">
+      {needsAccess?<section className="ep-start" aria-label={t('Начать разговор','Chat starten')}>
+        <div className="ep-start-eyebrow"><Sparkles size={15}/>{t('Персональный подбор','Persönliche Duftberatung')}</div>
+        <h2>{t('Здравствуйте!','Hallo!')}</h2>
+        <p>{t('Помогу найти аромат, разобрать его ноты и подобрать что-то новое.','Ich helfe dir, einen Duft zu finden, seine Noten zu entdecken und Neues auszuprobieren.')}</p>
+        <div className="ep-start-actions">
+          <button className="ep-primary" type="button" disabled={sessionStatus==='loading'||(access==='account'&&loadingHistory&&!historyError)} onClick={()=>access==='account'?setAttempt(x=>x+1):enterAccount()}>
+            {access==='account'&&loadingHistory&&!historyError?t('Загружаю историю…','Verlauf wird geladen…'):
+              historyError?t('Повторить загрузку','Erneut versuchen'):userId?t('Продолжить с аккаунтом','Mit Konto fortfahren'):t('Войти или зарегистрироваться','Anmelden oder registrieren')}
+          </button>
+          <button className="ep-start-guest" type="button" onClick={()=>selectAccess('guest')}>{t('Продолжить как гость','Als Gast fortfahren')}</button>
+        </div>
+        {historyError&&<p role="status">{t('История сейчас недоступна. Можно повторить или продолжить без сохранения.','Der Verlauf ist gerade nicht verfügbar. Versuch es erneut oder fahre ohne Speicherung fort.')}</p>}
+        <small>{t('История в аккаунте доступна до 30 дней. Гостевой чат удаляется при закрытии.','Im Konto bleibt der Verlauf bis zu 30 Tage verfügbar. Der Gastchat wird beim Schließen verworfen.')}</small>
+      </section> : historyOpen?<section className="ep-history">
         <div className="ep-pane-title"><button type="button" className="ep-icon" aria-label={t('Назад','Zurück')} onClick={()=>setHistoryOpen(false)}><ChevronLeft size={17}/></button><h2>{t('История чата','Chatverlauf')}</h2></div>
-        {!testAccount ? <><p>{t('Проверь, как зарегистрированный клиент увидит свои беседы. В тесте история хранится только в этом браузере.','Teste, wie angemeldete Kunden ihre Gespräche sehen. Die Vorschau speichert nur in diesem Browser.')}</p><button className="ep-primary" type="button" onClick={()=>changeAccount(true)}>{t('Войти как тестовый клиент','Als Testkunde anmelden')}</button></> :
+        {live?<><div className="ep-history-head"><span>{t('Видно только в вашем аккаунте','Nur in deinem Konto sichtbar')}</span></div>
+          {hist.length?<ul>{hist.map(item=><li key={item.id}><button type="button" className="ep-history-item" onClick={()=>openConversation(item)}><MessageCircle size={15}/><span>{item.entries.find(e=>e.user)?.user??t('Беседа','Gespräch')}</span><small>{new Date(item.date).toLocaleDateString(language==='ru'?'ru-RU':'de-DE')}</small></button></li>)}</ul>:
+            <p>{t('Здесь будут ваши разговоры с помощником.','Hier erscheinen deine Gespräche mit dem Assistenten.')}</p>}
+          {hist.length>0&&(clearConfirm?<div className="ep-history-clear"><p>{t('Удалить все сохранённые разговоры?','Alle gespeicherten Gespräche löschen?')}</p>
+            <button type="button" className="ep-primary" disabled={saving} onClick={()=>void clearHistory()}>{t('Да, удалить','Ja, löschen')}</button>
+            <button type="button" className="ep-text-button" disabled={saving} onClick={()=>setClearConfirm(false)}>{t('Отмена','Abbrechen')}</button></div>:
+            <button type="button" className="ep-text-button" disabled={saving} onClick={()=>setClearConfirm(true)}>{t('Удалить историю','Verlauf löschen')}</button>)}
+          <button type="button" className="ep-text-button ep-history-guest" disabled={saving||busy} onClick={()=>selectAccess('guest')}>{t('Открыть гостевой чат','Gastchat öffnen')}</button>
+        </>:!testAccount ? <><p>{t('Проверь, как зарегистрированный клиент увидит свои беседы. В тесте история хранится только в этом браузере.','Teste, wie angemeldete Kunden ihre Gespräche sehen. Die Vorschau speichert nur in diesem Browser.')}</p><button className="ep-primary" type="button" onClick={()=>changeAccount(true)}>{t('Войти как тестовый клиент','Als Testkunde anmelden')}</button></> :
           <><div className="ep-history-head"><span>{t('Тестовый клиент','Testkunde')}</span><button type="button" className="ep-text-button" onClick={()=>{changeAccount(false);newChat();setHistoryOpen(true);}}>{t('Выйти','Abmelden')}</button></div>
           {hist.length ? <ul>{hist.map(item=><li key={item.id}><button type="button" className="ep-history-item" onClick={()=>openConversation(item)}><MessageCircle size={15}/><span>{item.entries.find(e=>e.user)?.user??t('Беседа','Gespräch')}</span><small>{new Date(item.date).toLocaleDateString(language==='ru'?'ru-RU':'de-DE')}</small></button></li>)}</ul> : <p>{t('История пуста. Начни беседу, и она появится здесь.','Noch keine Unterhaltungen. Beginne einen Chat.')}</p>}
           {hist.length>0&&<button type="button" className="ep-text-button" onClick={()=>{persist([]);newChat();setHistoryOpen(true);}}>{t('Очистить тестовую историю','Testverlauf löschen')}</button>}</>}
@@ -291,7 +436,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                         placeholder={t('Напишите ответ…','Antwort eingeben…')} value={inlineReply}
                         onChange={event=>{setInlineReply(event.target.value);inlineSuggestions.changed();}} maxLength={350}
                         onKeyDown={event=>{if(!inlineSuggestions.handleKey(event)&&event.key==='Escape'){event.preventDefault();closeInline(true);}}}/>
-                      <button type="submit" className="ep-primary" aria-label={t('Отправить ответ','Antwort senden')} disabled={!inlineReply.trim()}><ArrowUp size={16}/></button>
+                      <button type="submit" className="ep-primary" aria-label={t('Отправить ответ','Antwort senden')} onMouseDown={event=>{if(inlineSuggestions.options.length)event.preventDefault();}} disabled={!inlineReply.trim()}><ArrowUp size={16}/></button>
                     </div>
                     <NameOptions suggestions={inlineSuggestions} label={namesLabel}/>
                     <button type="button" className="ep-text-button" onClick={()=>closeInline(true)}>{t('Отмена','Abbrechen')}</button>
@@ -339,12 +484,13 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
           </div>
           {!replyFor&&<form className="ep-assistant-input" onSubmit={e=>{e.preventDefault();void ask(question);}}>
             <input ref={inputRef} {...mainSuggestions.input} onKeyDown={mainSuggestions.handleKey} aria-label={t('Твой вопрос','Deine Frage')} placeholder={mode==='catalog'||mode==='details'?t('Точное название аромата…','Genauer Name des Dufts…'):t('Задайте любой вопрос…','Stelle deine Frage…')} value={question} onChange={e=>{setQuestion(e.target.value);mainSuggestions.changed();}} maxLength={350}/>
-            <button aria-label={t('Отправить','Senden')} type="submit" disabled={!question.trim()||busy}><ArrowUp size={18}/></button>
+            <button aria-label={t('Отправить','Senden')} type="submit" onMouseDown={event=>{if(mainSuggestions.options.length)event.preventDefault();}} disabled={!question.trim()||busy}><ArrowUp size={18}/></button>
             <NameOptions suggestions={mainSuggestions} label={namesLabel}/>
           </form>}
         </>}
       </>}
-      {live?<footer className="ep-live-footer"><label><input type="checkbox" checked={shareReview} onChange={e=>setShareReview(e.target.checked)}/>{t('Передавать вопросы без ответа для улучшения','Offene Fragen zur Verbesserung teilen')}</label><a href={href('data-protection')}>{t('Конфиденциальность','Datenschutz')}</a></footer>:<footer><button type="button" className="ep-text-button" onClick={()=>{const blob=new Blob([localStorage.getItem(reviewKey)??'[]'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='assistant-review.json';a.click();URL.revokeObjectURL(url);}}>{t('Скачать вопросы теста','Testfragen exportieren')}</button><span><Clock3 size={11}/>{t('Тест. На витрине не опубликовано.','Test. Nicht im Shop veröffentlicht.')}</span>
+      {live&&saveError&&!needsAccess&&<p className="ep-history-error" role="status">{t('Не удалось обновить историю.','Der Verlauf konnte nicht aktualisiert werden.')}</p>}
+      {live?<footer className="ep-live-footer">{!needsAccess&&<label><input type="checkbox" checked={shareReview} onChange={e=>setShareReview(e.target.checked)}/>{t('Передавать вопросы без ответа для улучшения','Offene Fragen zur Verbesserung teilen')}</label>}<a href={href('data-protection')+'#duftassistent'}>{t('Конфиденциальность','Datenschutz')}</a></footer>:<footer><button type="button" className="ep-text-button" onClick={()=>{const blob=new Blob([localStorage.getItem(reviewKey)??'[]'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='assistant-review.json';a.click();URL.revokeObjectURL(url);}}>{t('Скачать вопросы теста','Testfragen exportieren')}</button><span><Clock3 size={11}/>{t('Тест. На витрине не опубликовано.','Test. Nicht im Shop veröffentlicht.')}</span>
         <div className="ep-assistant-lang" aria-label="Language"><Link href="/ru/assistant-preview" aria-current={language==='ru'?'page':undefined}>RU</Link><Link href="/de/assistant-preview" aria-current={language==='de'?'page':undefined}>DE</Link></div>
       </footer>}
     </article>}
