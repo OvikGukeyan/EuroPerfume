@@ -8,10 +8,11 @@ export type Format = {ml: number; cents: number; kind: 'decant' | 'bottle'; phys
 export type Fragrance = {
   id: number; name: string; brand: string; perfumer: string | null;
   concentration: string | null; tags: Label[]; gender: string | null;
-  notes: (Label & {stage: string})[]; families: Label[]; formats: Format[];
+  notes: (Label & {stage: string})[]; families: Label[]; formats: Format[]; image?:string;
 };
-export type Card = Omit<Fragrance, 'gender' | 'tags' | 'formats' | 'notes' | 'families'> & {
+export type Card = Omit<Fragrance, 'gender' | 'tags' | 'formats' | 'notes' | 'families' | 'image'> & {
   formats: Format[]; matches: string[]; pyramid?: {name: string; stage: string}[]; group?: string[];
+  detail?:{description:string;image?:string;priceOpen?:boolean};
 };
 export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean; choices?: string[]; catalogOptions?: CatalogName[]; replyPrompt?: boolean; directionPicker?: DirectionPicker; referenceSource?: string};
 export const fold = (s: string) => s.toLowerCase().replace(/ß/g,'ss').replace(/ё/g,'е').normalize('NFD')
@@ -116,6 +117,27 @@ const ru = (lang:Language,a:string,b:string) => lang==='ru'?a:b;
 const noMatch = (lang:Language):Answer => ({text:ru(lang,'По этим условиям сейчас нет доступных совпадений в нашем каталоге. Могу поискать в нашем каталоге, если изменить объём, бюджет или одну из нот.','Aktuell ist kein passender Duft in unserem Sortiment verfügbar. Wir können mit einer anderen Größe, einem anderen Budget oder einer anderen Duftnote weitersuchen.')});
 const unsure = (lang:Language):Answer => ({text:ru(lang,'Не хочу гадать. Напиши название, бренд или парфюмера, либо укажи 1–2 ноты, объём и бюджет. Если вопрос не о подборе, могу показать, как обратиться в поддержку.','Ich möchte nicht raten. Nenne mir einen Duft, eine Marke oder einen Parfümeur, oder beschreibe 1–2 Noten, Größe und Budget. Bei anderen Fragen helfe ich dir, den Support zu erreichen.'),support:true});
 const scentKey = (note:Label) => [norm(note.ru), norm(note.de)].join('|');
+const priceIntent=/(?:^| )(?:цен[ауые]|ценник|стоимость|сколько(?: .{0,42})? стоит|preis(?:e)?|kostet|wie viel|price|cost)(?: |$)/u;
+const priceOnly=/^(?:(?:а |и |а вот |und )?(?:цена|какая цена|сколько стоит|сколько он стоит|стоимость|preis|wie viel kostet er|wie viel kostet das|price|how much))$/u;
+const detailCard=(r:Fragrance,lang:Language,priceOpen:boolean):Required<Pick<Card,'pyramid'|'group'|'detail'>>=>{
+  const label=(n:Label)=>(n[lang]||n.ru).trim();
+  const group=[...new Set(r.families.map(label).filter(Boolean))];
+  const pyramid=r.notes.flatMap(n=>label(n)?[{name:label(n),stage:n.stage}]:[]);
+  const list=new Intl.ListFormat(lang==='ru'?'ru-RU':'de-DE',{type:'conjunction'});
+  const describe=(stage:string)=>{
+    const notes=[...new Set(pyramid.filter(n=>n.stage===stage).map(n=>n.name))].slice(0,2);
+    return notes.length?list.format(notes.map(n=>lang==='ru'?n.toLocaleLowerCase('ru-RU'):n)):'';
+  };
+  const top=describe('TOP'),heart=describe('HEART'),base=describe('BASE');
+  // Only derive text from the storefront's own family and pyramid entries.
+  const character=group.length?ru(lang,`Направление: ${group.join(', ').toLocaleLowerCase('ru-RU')}.`,`Duftrichtung: ${group.join(', ')}.`):'';
+  const segments=[top&&ru(lang,`в начале ${top}`,`im Auftakt ${top}`),heart&&ru(lang,`в сердце ${heart}`,`im Herzen ${heart}`),
+    base&&ru(lang,`в базе ${base}`,`in der Basis ${base}`)].filter(Boolean);
+  const notes=segments.length?ru(lang,`По нотам: ${segments.join('; ')}.`,`Die Noten: ${segments.join('; ')}.`):pyramid.length
+    ?ru(lang,`Ноты: ${list.format(pyramid.slice(0,3).map(n=>n.name.toLocaleLowerCase('ru-RU')))}.`,`Duftnoten: ${list.format(pyramid.slice(0,3).map(n=>n.name))}.`)
+    :ru(lang,'Ноты в карточке пока не указаны.','In der Duftkarte sind noch keine Noten hinterlegt.');
+  return {pyramid,group,detail:{description:[character,notes].filter(Boolean).join(' '),...r.image&&{image:r.image},...priceOpen&&{priceOpen:true}}};
+};
 
 export function faq(q0:string,lang:Language,giftState?:PersianGoldGiftState, live=false): Answer | null {
   const rules=checkoutFaq(q0,lang,giftState);
@@ -146,9 +168,10 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
   const selectedProduct=pickedId?data.find(r=>r.id===Number(pickedId)&&r.formats.length):undefined;
   if(pickedId&&!selectedProduct)return {text:ru(lang,'Этой карточки больше нет в каталоге. Введите название ещё раз.','Dieser Duft steht nicht mehr im Katalog. Gib den Namen bitte erneut ein.'),replyPrompt:true};
   const choiceQuery=previous?.startsWith('@catalog-name:')?previous.slice(14):'';
-  const q0=selectedProduct?[selectedProduct.name,choiceQuery].filter(Boolean).join(' '):(previous && !previous.startsWith('@catalog-name:') && /^(а |и |тогда |лучше |только |теперь |а$|und |statt |lieber |nur |дешевле|без |ohne |\d+\s*(ml|мл)|до \d|bis \d)/u.test(current))?previous+' '+input:input;
+  const q0=selectedProduct?[selectedProduct.name,choiceQuery].filter(Boolean).join(' '):(previous && !previous.startsWith('@catalog-name:') && (/^(а |и |тогда |лучше |только |теперь |а$|und |statt |lieber |nur |дешевле|без |ohne |\d+\s*(ml|мл)|до \d|bis \d)/u.test(current)||priceOnly.test(current)))?previous+' '+input:input;
   const q=norm(q0);
   const raw=fold(q0);
+  const priceOpen=priceIntent.test(raw);
   const wantsPyramid=/(?:пирамид|какие ноты|ноты у|какой парфюмер|кто создал|wer hat|duftpyramide|kopfnoten|welche noten|what notes)/u.test(current);
   const numeric=[...q0.matchAll(/(\d{1,4})\s*(мл|ml|milliliter|миллилитров)(?![\p{L}\p{N}])/giu)].at(-1)?.[1];
   const budget=[...q0.matchAll(/(?:до|бюджет|не дороже|bis(?: zu)?|unter|unterhalb|up to|max(?:imal)?|under)\s*(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:€|евро|eur|euro|(?=$))/giu)].at(-1)?.[1]
@@ -206,9 +229,9 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
     const r=fragrances.find(x=>x.id===available[0].id)!;
     return {
       text:selectedProduct?ru(lang,'Вот что указано в карточке аромата.','Das steht in unserer Duftkarte.'):
-        ru(lang,`Похоже, вы имели в виду ${r.name} от ${r.brand}. Вот его карточка.`,`Du meinst vermutlich ${r.name} von ${r.brand}. Hier sind die Details.`),
+        ru(lang,`Нашёл в каталоге: ${r.name} от ${r.brand}.`,`Im Katalog gefunden: ${r.name} von ${r.brand}.`),
       cards:[{...catalogName(r),perfumer:r.perfumer,formats:matchedFormats(r.id).slice(0,8),matches:[],
-        pyramid:r.notes.map(n=>({name:n[lang]||n.ru,stage:n.stage})),group:r.families.map(f=>f[lang]||f.ru)}],
+        ...detailCard(r,lang,priceOpen)}],
       followup:(selectedProduct?q0:`${r.name} ${q0}`).slice(-450),
     };
   }
@@ -250,6 +273,10 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
     text:ru(lang,'По этим условиям не нашёл ароматов с подтверждённым складским остатком. Можешь уточнить наличие у команды магазина.','Zu diesen Filtern finde ich keinen Duft mit bestätigtem Lagerbestand. Unser Team kann den Bestand prüfen.'),
     followup:q0.slice(-450),support:true,
   } : {...noMatch(lang),followup:q0.slice(-450)};
+  if(exact&&rows.length>1&&!directionIds?.length&&!similarity){
+    return {text:ru(lang,'В каталоге несколько вариантов с этим названием. О каком рассказать?','Im Katalog gibt es mehrere Varianten mit diesem Namen. Welche meinst du?'),
+      catalogOptions:rows.slice(0,7).map(({r})=>catalogName(r)),followup:'@catalog-name:'+q0.slice(-400)};
+  }
   const picked=rows.slice(0,3);
   if(directionIds && directionIds.length>1){
     const balanced=[rows[0]];
@@ -267,13 +294,13 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
   return {
     text: directionIds?.length && !exact
      ? ru(lang,'Вот варианты из нашего каталога по выбранным направлениям. Под каждым указано, что именно совпало.','Hier sind Düfte aus unserem Katalog in den gewählten Duftrichtungen. Unter jedem steht, was genau passt.')
-     : exact?ru(lang,'Вот доступные варианты по этому названию.','Diese Varianten sind unter diesem Namen verfügbar.')
+     : exact?ru(lang,'Нашёл этот аромат в каталоге.','Diesen Duft habe ich im Katalog gefunden.')
     :ru(lang,'Вот подходящие варианты из нашего каталога. Цены за указанный объём, без доставки.','Diese verfügbaren Düfte passen zu deiner Suche. Die Preise gelten für die angezeigte Größe, ohne Versand.'),
     cards:picked.map(({r,formats,related,directions,accent})=>({
       id:r.id,name:r.name,brand:r.brand,perfumer:r.perfumer,concentration:r.concentration,
       formats:formats.slice(0,exact?8:3),
       matches:[...new Set([...filters.filter(f=>!f.exclude).map(f=>f.labels),...related].map(l=>l[lang]||l.ru).concat(directions.map(d=>d.label),accent?[accent.label]:[]))],
-      ...(exact || wantsPyramid?{pyramid:r.notes.map(n=>({name:n[lang]||n.ru,stage:n.stage})),group:r.families.map(f=>f[lang]||f.ru)}:{})
+      ...(exact || wantsPyramid?detailCard(r,lang,priceOpen):{})
     })),followup:q0.slice(-450)
   };
 }

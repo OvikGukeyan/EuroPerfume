@@ -10,8 +10,23 @@ const words=(s:string)=>plain(s).match(/[\p{L}\p{N}]+/gu)??[];
 const sound=(s:string)=>s.replace(/[а-яё]/gu,c=>cyr[c]??c)
   .replace(/x/gu,'ks').replace(/qu/gu,'k').replace(/ck/gu,'k').replace(/ph/gu,'f')
   .replace(/c(?=[aou])/gu,'k').replace(/eu/gu,'e').replace(/(.)\1+/gu,'$1');
-const ignored=new Set(words('какие ноты у какой парфюмер кто создал есть ли вас имеется в наличии на складе точно только духи аромат аромата парфюм парфюма вроде что кто о про какой-нибудь какая-нибудь какие-нибудь что-нибудь кто-нибудь как называется назывался какой какая какие а и вот такой пожалуйста хочу ищу найти покажи покажите подскажите скажи расскажи из от мне купить отдельно есть ли пробник отливант флакон оригинальный оригинальн экстракт мл миллилитров до евро не дороже бюджет welche noten hat gibt es habt ihr auf lager von der die das ein eine einen duft parfum bitte suche zeig beschreibe nach etwas irgendein irgendeinen irgendeine ich mochte will kaufen abfullung duftprobe originalflakon extrait edp edt ml milliliter bis zu eur euro up to max under was ist what notes does any do you have is there the about please looking for and maybe something decant full bottle'));
-const queryWords=(q:string)=>words(q).filter(w=>!ignored.has(w)&&!/^[0-9]+$/u.test(w));
+const ignored=new Set(words('какие ноты у какой парфюмер кто создал есть ли вас имеется в наличии на складе точно только духи аромат аромата парфюм парфюма вроде что кто о про какой-нибудь какая-нибудь какие-нибудь что-нибудь кто-нибудь как называется назывался какой какая какие а и вот такой пожалуйста хочу ищу найти покажи покажите подскажите скажи расскажи из от мне купить отдельно есть ли пробник отливант флакон оригинальный оригинальн экстракт мл миллилитров до евро не дороже бюджет welche noten hat gibt es habt ihr auf lager von der die das ein eine einen duft parfum bitte suche zeig beschreibe nach etwas irgendein irgendeinen irgendeine ich mochte will kaufen abfullung duftprobe originalflakon extrait edp edt ml milliliter bis zu eur euro up to max under was ist what notes does any do you have is there the about please looking for and maybe something decant full bottle ну эм мм это там имел имела виду я хотела хочу название вот цена цену стоит сколько стоимость ценник preis kostet kosten wie viel kostet price cost'));
+// Recognition may split the perfume house name. A more distant mishearing
+// is corrected only next to the exact title, never on a sound-alike alone.
+function nameWords(q:string){
+  const tokens=words(q);
+  const out:string[]=[];
+  for(let i=0;i<tokens.length;i++){
+    const a=tokens[i],b=tokens[i+1],next=tokens[i+2];
+    if((a==='со'&&/^(?:спиро|спира|сперо|спера)$/u.test(b??''))||
+      (a==='с'&&/^(?:первой|первои)$/u.test(b??'')&&/^kontralto$/u.test(sound(next??'')))){
+      out.push('sospiro');i++;continue;
+    }
+    out.push(a);
+  }
+  return out;
+}
+const queryWords=(tokens:string[])=>tokens.filter(w=>!ignored.has(w)&&!/^[0-9]+$/u.test(w));
 const split=(s:string)=>words(s).map(raw=>({raw,key:sound(raw)})).filter(w=>Boolean(w.key));
 
 function distance(a:string,b:string):number {
@@ -39,8 +54,8 @@ function match(a:Word,b:Word,prefix:boolean):number {
 }
 const unique=<T>(a:T[])=>[...new Set(a)];
 function rank(query:string,names:readonly CatalogName[],typeahead:boolean,allowPartial:boolean) {
-  const parts=words(query);
-  const q=unique(typeahead&&parts.length===1 ? parts : queryWords(query)).map(raw=>({raw,key:sound(raw)}))
+  const parts=nameWords(query);
+  const q=unique(typeahead&&parts.length===1 ? parts : queryWords(parts)).map(raw=>({raw,key:sound(raw)}))
     .filter(x=>x.key.length>=(typeahead?2:3)&&x.key.length<=28);
   if(!q.length||q.length>(typeahead?5:7))return [];
   const partial=allowPartial&&q.length<=4;

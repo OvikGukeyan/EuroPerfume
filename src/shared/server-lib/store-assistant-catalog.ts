@@ -10,13 +10,26 @@ export function storeAssistantPreviewAllowed() {
     process.env.VERCEL_GIT_COMMIT_REF === 'dot/europerfume-assistant-preview';
 }
 
+function assistantBottleImage(images:string[]):string|undefined {
+  return images.find(image=>{
+    if(/^\/(?!\/)(?:assets|images)\//u.test(image))return !image.includes('..')&&!/[\\%]/u.test(image);
+    try {
+      const url=new URL(image);
+      if(url.protocol!=='https:'||url.port||url.username||url.password)return false;
+      if(['tlppllvnvzjgxgbzlwnh.supabase.co','thgjecpmxhqwfoknvjiu.supabase.co'].includes(url.hostname))
+        return url.pathname.startsWith('/storage/v1/object/public/');
+      return ['www.xerjoff.com','parfums-de-marly.com'].includes(url.hostname)&&url.pathname.startsWith('/cdn/shop/files/');
+    }catch{return false;}
+  });
+}
+
 export async function storeAssistantCatalog():Promise<Fragrance[]> {
   const rows=await prisma.product.findMany({
     where:{categoryId:1,bottleParentId:null,id:{notIn:catalogDraftProductIds},
       productGroupId:{in:[1,2,3,31]},
       OR:[{available:true},{fullBottles:{some:{available:true,stockPieces:{gt:0},id:{notIn:catalogDraftProductIds}}}}]},
     orderBy:{id:'asc'},
-    select:{id:true,name:true,perfumer:true,concentration:true,gender:true,available:true,
+    select:{id:true,name:true,imageUrl:true,perfumer:true,concentration:true,gender:true,available:true,
       productGroupId:true,stockMl:true,stockPieces:true,volume:true,price:true,discountPrice:true,
       dayOfferStartsAt:true,dayOfferEndsAt:true,
       productGroup:{select:{onTap:true,labelRu:true,labelDe:true}},
@@ -42,7 +55,7 @@ export async function storeAssistantCatalog():Promise<Fragrance[]> {
       if(bottle.available && bottle.stockPieces>0) append('bottle',Number(bottle.volume),bottle,1,true);
     }
     return {id:p.id,name:fragranceName(p.name),brand:p.brand.name,perfumer:p.perfumer,
-      concentration:p.concentration,gender:p.gender,formats,
+      concentration:p.concentration,gender:p.gender,formats,image:assistantBottleImage(p.imageUrl),
       tags:[labels(p.productGroup),...p.classification.map(labels)],families:p.aromas.map(labels),
       notes:p.productNotes.map(n=>({...labels(n.note),stage:n.noteType})),
     };
