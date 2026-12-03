@@ -7,6 +7,17 @@ import {archiveConversation,fixtureEmail,guidedQuestion,previewTracking,type Con
 
 const store='https://euro-perfume-inky.vercel.app';
 const demoKey='europ-assistant-preview-v2';
+const reviewKey='europ-assistant-review-v1';
+type ReviewItem={question:string;answer:string;reason:string;date:number};
+function saveReview(question:string,answer:string,reason:string){
+  // Owner-only synthetic preview; never send raw chat messages to third parties.
+  if(!question || /@|\d{5,}|https?:|(?:адрес|adresse|телефон|telefon|email|e-mail)/iu.test(question))return;
+  try {
+    const old:ReviewItem[]=JSON.parse(localStorage.getItem(reviewKey)??'[]');
+    const fresh={question:question.slice(0,350),answer:answer.slice(0,500),reason,date:Date.now()};
+    localStorage.setItem(reviewKey,JSON.stringify([fresh,...old.filter(x=>x.question!==fresh.question||x.reason!==reason)].slice(0,200)));
+  }catch{/* local storage may be unavailable */}
+}
 const demoSessionKey='europ-assistant-test-account';
 const newId=()=>crypto.randomUUID();
 const empty=():Conversation=>({id:newId(),date:Date.now(),entries:[],query:''});
@@ -89,9 +100,10 @@ export function AssistantPreview({language}:{language:Language}) {
       const r=await fetch('/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,language,previous:previous||undefined})});
       const a:Answer=await r.json();
       if(typeof a.text!=='string')throw Error();
+      if(a.support || (!a.cards?.length && /не удалось надёжно определить|nicht sicher zuordnen|не нашлось|nicht[s]? Ähnliches|не нашёл|не удалось получить|Keine Antwort/iu.test(a.text)))saveReview(value,a.text,'unresolved');
       if(a.followup&&current.current)current.current.query=a.followup.slice(-450);
       add({answer:a,poll:Boolean(a.cards?.length)||(!a.choices?.length&&!a.followup?.startsWith('@duft:'))});
-    } catch {add({answer:{text:t('Не удалось получить ответ. Можно задать вопрос ещё раз или обратиться в команду.','Keine Antwort. Versuch es erneut oder wende dich an unser Team.'),support:true},poll:true});}
+    } catch {saveReview(value,'','request_error');add({answer:{text:t('Не удалось получить ответ. Можно задать вопрос ещё раз или обратиться в команду.','Keine Antwort. Versuch es erneut oder wende dich an unser Team.'),support:true},poll:true});}
     finally {pending.current=false;setBusy(false);}
   }
   function track(e:FormEvent){
@@ -169,7 +181,7 @@ export function AssistantPreview({language}:{language:Language}) {
             </div>
             {e.poll&&<div className="ep-votes" aria-label={t('Оценить ответ','Antwort bewerten')}>
               <button type="button" className="ep-icon" aria-label={t('Полезно','Hilfreich')} aria-pressed={e.vote==='up'} onClick={()=>setEntries(old=>old.map(x=>x.id===e.id?{...x,vote:x.vote==='up'?undefined:'up'}:x))}><ThumbsUp size={14}/></button>
-              <button type="button" className="ep-icon" aria-label={t('Не помогло','Nicht hilfreich')} aria-pressed={e.vote==='down'} onClick={()=>setEntries(old=>old.map(x=>x.id===e.id?{...x,vote:x.vote==='down'?undefined:'down'}:x))}><ThumbsDown size={14}/></button>
+              <button type="button" className="ep-icon" aria-label={t('Не помогло','Nicht hilfreich')} aria-pressed={e.vote==='down'} onClick={()=>{if(e.vote!=='down'){const prior=entries.slice(0,entries.findIndex(x=>x.id===e.id)).reverse().find(x=>x.user);saveReview(prior?.user??'',e.answer?.text??'','negative_feedback');}setEntries(old=>old.map(x=>x.id===e.id?{...x,vote:x.vote==='down'?undefined:'down'}:x));}}><ThumbsDown size={14}/></button>
               {e.vote==='down'&&<button className="ep-text-button" type="button" onClick={()=>choose('team')}>{t('Написать команде','Dem Team schreiben')}</button>}
             </div>}
             {lastPoll===e.id&&mode==='chat'&&!busy&&<div className="ep-help-next">
@@ -206,7 +218,7 @@ export function AssistantPreview({language}:{language:Language}) {
           </form>
         </>}
       </>}
-      <footer><span><Clock3 size={11}/>{t('Тест. На витрине не опубликовано.','Test. Nicht im Shop veröffentlicht.')}</span>
+      <footer><button type="button" className="ep-text-button" onClick={()=>{const blob=new Blob([localStorage.getItem(reviewKey)??'[]'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='assistant-review.json';a.click();URL.revokeObjectURL(url);}}>{t('Скачать вопросы теста','Testfragen exportieren')}</button><span><Clock3 size={11}/>{t('Тест. На витрине не опубликовано.','Test. Nicht im Shop veröffentlicht.')}</span>
         <div className="ep-assistant-lang" aria-label="Language"><Link href="/ru/assistant-preview" aria-current={language==='ru'?'page':undefined}>RU</Link><Link href="/de/assistant-preview" aria-current={language==='de'?'page':undefined}>DE</Link></div>
       </footer>
     </article>}
