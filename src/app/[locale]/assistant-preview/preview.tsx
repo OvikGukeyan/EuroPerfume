@@ -22,8 +22,9 @@ const demoSessionKey='europ-assistant-test-account';
 const newId=()=>crypto.randomUUID();
 const empty=():Conversation=>({id:newId(),date:Date.now(),entries:[],query:''});
 
-export function AssistantPreview({language}:{language:Language}) {
-  const [dialog,setDialog]=useState(true);
+export function AssistantPreview({language,live=false}:{language:Language;live?:boolean}) {
+  const [dialog,setDialog]=useState(!live);
+  const [shareReview,setShareReview]=useState(false);
   const [expanded,setExpanded]=useState(false);
   const [entries,setEntries]=useState<Entry[]>([]);
   const [historyOpen,setHistoryOpen]=useState(false);
@@ -43,18 +44,19 @@ export function AssistantPreview({language}:{language:Language}) {
   const current=useRef<Conversation|null>(null);
   const pending=useRef(false);
   const t=(ru:string,de:string)=>language==='ru'?ru:de;
-  const href=(path:string)=>path.startsWith('/')?store+path:`${store}/${language}/${path}`;
+  const href=(path:string)=>path.startsWith('/')?(live?'':store)+path:`${live?'':store}/${language}/${path}`;
   const persist=(next:Conversation[])=>{
     setHist(next);
     try{localStorage.setItem(demoKey,JSON.stringify(next));}catch{/* optional demo history */}
   };
   useEffect(()=>{
+    if(live)return;
     try{
       setTestAccount(sessionStorage.getItem(demoSessionKey)==='1');
       const history=JSON.parse(localStorage.getItem(demoKey)??'[]');
       if(Array.isArray(history))setHist(history.filter(x=>x&&Array.isArray(x.entries)&&typeof x.id==='string').slice(0,12));
     }catch{/* reset malformed demo data */}
-  },[]);
+  },[live]);
   useEffect(()=>{
     if(!current.current)current.current=empty();
     current.current={...current.current,entries};
@@ -97,13 +99,13 @@ export function AssistantPreview({language}:{language:Language}) {
     pending.current=true;
     add({user:value});setQuestion('');setBusy(true);setMode('chat');setHelpDone(null);
     try {
-      const r=await fetch('/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,language,previous:previous||undefined})});
+      const r=await fetch(live?'/api/store-assistant':'/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,language,previous:previous||undefined,...(live?{shareReview}: {})})});
       const a:Answer=await r.json();
       if(typeof a.text!=='string')throw Error();
-      if(a.support || (!a.cards?.length && /не удалось надёжно определить|nicht sicher zuordnen|не нашлось|nicht[s]? Ähnliches|не нашёл|не удалось получить|Keine Antwort/iu.test(a.text)))saveReview(value,a.text,'unresolved');
+      if(!live && (a.support || (!a.cards?.length && /не удалось надёжно определить|nicht sicher zuordnen|не нашлось|nicht[s]? Ähnliches|не нашёл|не удалось получить|Keine Antwort/iu.test(a.text))))saveReview(value,a.text,'unresolved');
       if(a.followup&&current.current)current.current.query=a.followup.slice(-450);
       add({answer:a,poll:Boolean(a.cards?.length)||(!a.choices?.length&&!a.followup?.startsWith('@duft:'))});
-    } catch {saveReview(value,'','request_error');add({answer:{text:t('Не удалось получить ответ. Можно задать вопрос ещё раз или обратиться в команду.','Keine Antwort. Versuch es erneut oder wende dich an unser Team.'),support:true},poll:true});}
+    } catch {if(!live)saveReview(value,'','request_error');add({answer:{text:t('Не удалось получить ответ. Можно задать вопрос ещё раз или обратиться в команду.','Keine Antwort. Versuch es erneut oder wende dich an unser Team.'),support:true},poll:true});}
     finally {pending.current=false;setBusy(false);}
   }
   function track(e:FormEvent){
@@ -128,17 +130,19 @@ export function AssistantPreview({language}:{language:Language}) {
       <ol aria-label={t('Этапы доставки','Versandstatus')}>{steps.map((s,i)=><li className={i<=active?'ep-step-on':''} key={s} aria-current={i===active?'step':undefined}><span>{i<active?<Check size={10}/>:i+1}</span>{s}</li>)}</ol>
     </section>;
   }
-  return <main className="ep-assistant">
-    <div aria-hidden="true" className="ep-preview-backdrop">
+  const Wrapper=live?'div':'main';
+  const chatLabel=live?t('Парфюмерный помощник','Duftassistent'):t('Чат EURO PERFUME','EURO PERFUME Chat');
+  return <Wrapper className={live?'ep-assistant ep-assistant-live':'ep-assistant'}>
+    {!live&&<div aria-hidden="true" className="ep-preview-backdrop">
       <div className="ep-store-nav"><div><span className="ep-store-logo">EP</span><strong>EURO PERFUME</strong></div><div className="ep-store-navlinks"><span>{t('Главная','Startseite')}</span><span>{t('Новинки','Neu')}</span><span>{t('Парфюмерия','Parfümerie')}</span></div></div>
       <section className="ep-store-hero"><div className="ep-decor"><div className="ep-decor-frame"><Sparkles size={58}/><span>EURO PERFUME</span></div></div><div><p>EURO PERFUME STUDIO</p><h2>{t('Нишевая парфюмерия','Nischenparfümerie')}</h2><p>{t('Знакомьтесь, сравнивайте и находите свой аромат.','Entdecken, vergleichen und den eigenen Duft finden.')}</p></div></section>
-    </div>
-    {!dialog&&<button type="button" className="ep-reopen" onClick={()=>setDialog(true)}><MessageCircle size={18}/>{t('Чат EURO PERFUME','EURO PERFUME Chat')}</button>}
-    {dialog&&<article className={`ep-assistant-shell ${expanded?'ep-assistant-expanded':''}`} aria-label={t('Чат EURO PERFUME','EURO PERFUME Chat')}>
+    </div>}
+    {!dialog&&<button type="button" className="ep-reopen" onClick={()=>setDialog(true)}><MessageCircle size={18}/>{chatLabel}</button>}
+    {dialog&&<article className={`ep-assistant-shell ${expanded?'ep-assistant-expanded':''}`} aria-label={chatLabel}>
       <header className="ep-assistant-header">
-        <div className="ep-head-name"><span className="ep-avatar">EP</span><div><strong>EURO PERFUME</strong><small>{t('Закрытый тест','Private Vorschau')}</small></div></div>
+        <div className="ep-head-name"><span className="ep-avatar">EP</span><div><strong>EURO PERFUME</strong><small>{live?chatLabel:t('Закрытый тест','Private Vorschau')}</small></div></div>
         <div className="ep-head-actions">
-          <button type="button" className="ep-icon" title={t('История чата','Chatverlauf')} aria-label={t('История чата','Chatverlauf')} aria-pressed={historyOpen} onClick={()=>setHistoryOpen(!historyOpen)}><History size={17}/></button>
+          {!live&&<button type="button" className="ep-icon" title={t('История чата','Chatverlauf')} aria-label={t('История чата','Chatverlauf')} aria-pressed={historyOpen} onClick={()=>setHistoryOpen(!historyOpen)}><History size={17}/></button>}
           <button type="button" disabled={busy} className="ep-icon" title={t('Новый чат','Neuer Chat')} aria-label={t('Новый чат','Neuer Chat')} onClick={newChat}><Plus size={19}/></button>
           <button type="button" className="ep-icon ep-expand" title={t('Размер окна','Fenstergröße')} aria-label={expanded?t('Уменьшить','Verkleinern'):t('Развернуть','Vergrößern')} onClick={()=>setExpanded(!expanded)}>{expanded?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button>
           <button type="button" className="ep-icon" title={t('Свернуть','Minimieren')} aria-label={t('Свернуть','Minimieren')} onClick={()=>setDialog(false)}><Minus size={17}/></button>
@@ -156,7 +160,7 @@ export function AssistantPreview({language}:{language:Language}) {
           {!entries.length&&mode==='chat'&&<div className="ep-assistant-welcome">
             <h2>{t('Здравствуйте!','Hallo!')}</h2>
             <p>{t('Помогу найти аромат в каталоге, посмотреть ноты или отследить заказ. С чего начнём?','Ich helfe bei der Duftsuche, mit Duftnoten und beim Bestellstatus. Womit beginnen wir?')}</p>
-            <div className="ep-entry-note"><small>{t('Подбор по живому каталогу. Заказы, история аккаунта и почта в тестовом режиме.','Live-Katalog. Bestellungen, Kontoverlauf und Support laufen im Testmodus.')}</small></div>
+            <div className="ep-entry-note"><small>{live?t('Тестовая версия на сайте. Не вводите в чат личные данные или номера заказов.','Testversion im Shop. Bitte keine persönlichen Daten oder Bestellnummern im Chat eingeben.'):t('Подбор по живому каталогу. Заказы, история аккаунта и почта в тестовом режиме.','Live-Katalog. Bestellungen, Kontoverlauf und Support laufen im Testmodus.')}</small></div>
           </div>}
           {entries.map(e=>e.user?<div key={e.id} className="ep-msg-user">{e.user}</div>:<div key={e.id} className="ep-answer-wrap">
             <div className="ep-msg-bot">
@@ -181,7 +185,7 @@ export function AssistantPreview({language}:{language:Language}) {
             </div>
             {e.poll&&<div className="ep-votes" aria-label={t('Оценить ответ','Antwort bewerten')}>
               <button type="button" className="ep-icon" aria-label={t('Полезно','Hilfreich')} aria-pressed={e.vote==='up'} onClick={()=>setEntries(old=>old.map(x=>x.id===e.id?{...x,vote:x.vote==='up'?undefined:'up'}:x))}><ThumbsUp size={14}/></button>
-              <button type="button" className="ep-icon" aria-label={t('Не помогло','Nicht hilfreich')} aria-pressed={e.vote==='down'} onClick={()=>{if(e.vote!=='down'){const prior=entries.slice(0,entries.findIndex(x=>x.id===e.id)).reverse().find(x=>x.user);saveReview(prior?.user??'',e.answer?.text??'','negative_feedback');}setEntries(old=>old.map(x=>x.id===e.id?{...x,vote:x.vote==='down'?undefined:'down'}:x));}}><ThumbsDown size={14}/></button>
+              <button type="button" className="ep-icon" aria-label={t('Не помогло','Nicht hilfreich')} aria-pressed={e.vote==='down'} onClick={()=>{if(e.vote!=='down'){const prior=entries.slice(0,entries.findIndex(x=>x.id===e.id)).reverse().find(x=>x.user);if(live){void fetch('/api/store-assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({feedback:'negative',question:shareReview?prior?.user??'':'',language,shareReview})}).catch(()=>undefined);}else saveReview(prior?.user??'',e.answer?.text??'','negative_feedback');}setEntries(old=>old.map(x=>x.id===e.id?{...x,vote:x.vote==='down'?undefined:'down'}:x));}}><ThumbsDown size={14}/></button>
               {e.vote==='down'&&<button className="ep-text-button" type="button" onClick={()=>choose('team')}>{t('Написать команде','Dem Team schreiben')}</button>}
             </div>}
             {lastPoll===e.id&&mode==='chat'&&!busy&&<div className="ep-help-next">
@@ -191,14 +195,16 @@ export function AssistantPreview({language}:{language:Language}) {
           {busy&&<div className="ep-msg-bot" role="status">{t('Проверяю…','Ich prüfe…')}</div>}
           <div ref={report}/>
         </div>
-        {mode==='tracking'&&<form className="ep-flow-form" onSubmit={track}>
+        {live&&mode==='tracking'&&<section className="ep-flow-form"><div className="ep-pane-title"><Truck size={18}/><h2>{t('Отследить заказ','Bestellung verfolgen')}</h2></div><p>{t('Войди в личный кабинет и открой «Мои заказы». Данные заказа в чат вводить не нужно.','Melde dich an und öffne „Meine Bestellungen“. Gib keine Bestelldaten im Chat ein.')}</p><a className="ep-text-button" href={href('profile')}>{t('Открыть личный кабинет','Mein Konto öffnen')} <ArrowUpRight size={13}/></a></section>}
+        {!live&&mode==='tracking'&&<form className="ep-flow-form" onSubmit={track}>
           <div className="ep-pane-title"><Truck size={18}/><h2>{t('Отследить заказ','Bestellung verfolgen')}</h2><button className="ep-icon ep-close-flow" type="button" aria-label={t('Закрыть форму','Formular schließen')} onClick={()=>setMode('chat')}><X size={15}/></button></div>
           <p>{t('Введите номер и email, указанный при оформлении. Для теста используйте #10026, #10027 или #10028 и demo@example.com. Реальные данные не нужны.','Bestellnummer und Bestell-E-Mail eingeben. Testdaten: #10026, #10027 oder #10028 und demo@example.com. Keine echten Daten nötig.')}</p>
           <div className="ep-track-fields"><label>{t('Номер заказа','Bestellnummer')}<input value={orderNo} maxLength={14} onChange={e=>{setOrderNo(e.target.value);setTrackError(false);}} placeholder="#10026" required/></label><label>Email<input type="email" inputMode="email" autoComplete="off" maxLength={120} value={email} onChange={e=>{setEmail(e.target.value);setTrackError(false);}} placeholder={fixtureEmail} required/></label></div>
           <div className="ep-flow-actions"><button type="button" className="ep-text-button" onClick={()=>{setOrderNo('10026');setEmail(fixtureEmail);setTrackError(false);}}>{t('Подставить тестовые данные','Testdaten einsetzen')}</button><button type="submit" className="ep-primary">{t('Отследить','Verfolgen')}</button></div>
           {trackError&&<p role="alert">{t('Не нашли заказ с такой парой номера и email. Проверьте тестовые данные.','Für diese Kombination wurde keine Bestellung gefunden. Prüfe die Testdaten.')}</p>}
         </form>}
-        {mode==='team'&&<form className="ep-flow-form" onSubmit={e=>{e.preventDefault();if(supportNote.trim())setSimulated(true);}}>
+        {live&&mode==='team'&&<section className="ep-flow-form"><div className="ep-pane-title"><UsersRound size={18}/><h2>{t('Поддержка магазина','Shop-Support')}</h2></div><p>{t('Напиши нашей команде по почте. Чат не отправляет переписку автоматически.','Schreib unserem Team per E-Mail. Der Chat leitet keine Unterhaltung automatisch weiter.')}</p><a className="ep-text-button" href="mailto:europerfumeshop@gmail.com">{t('Открыть почту','E-Mail öffnen')} <ArrowUpRight size={13}/></a></section>}
+        {!live&&mode==='team'&&<form className="ep-flow-form" onSubmit={e=>{e.preventDefault();if(supportNote.trim())setSimulated(true);}}>
           <div className="ep-pane-title"><UsersRound size={18}/><h2>{t('Чат с нашей командой','Chat mit unserem Team')}</h2><button className="ep-icon ep-close-flow" type="button" aria-label={t('Закрыть форму','Formular schließen')} onClick={()=>setMode('chat')}><X size={15}/></button></div>
           <p>{t('Опиши вопрос, который не решил ассистент. Это тест: сообщение не уйдёт, реальные данные не вводи.','Beschreibe, wobei der Assistent nicht helfen konnte. Dies ist ein Test; es wird nichts versendet. Keine echten Daten eingeben.')}</p>
           <textarea aria-label={t('Сообщение команде','Nachricht an das Team')} placeholder={t('Напишите сообщение…','Nachricht schreiben…')} rows={2} maxLength={400} value={supportNote} onChange={e=>{setSupportNote(e.target.value);setSimulated(false);}} required/>
@@ -218,9 +224,9 @@ export function AssistantPreview({language}:{language:Language}) {
           </form>
         </>}
       </>}
-      <footer><button type="button" className="ep-text-button" onClick={()=>{const blob=new Blob([localStorage.getItem(reviewKey)??'[]'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='assistant-review.json';a.click();URL.revokeObjectURL(url);}}>{t('Скачать вопросы теста','Testfragen exportieren')}</button><span><Clock3 size={11}/>{t('Тест. На витрине не опубликовано.','Test. Nicht im Shop veröffentlicht.')}</span>
+      {live?<footer className="ep-live-footer"><label><input type="checkbox" checked={shareReview} onChange={e=>setShareReview(e.target.checked)}/>{t('Передавать вопросы без ответа для улучшения','Offene Fragen zur Verbesserung teilen')}</label><a href={href('data-protection')}>{t('Конфиденциальность','Datenschutz')}</a></footer>:<footer><button type="button" className="ep-text-button" onClick={()=>{const blob=new Blob([localStorage.getItem(reviewKey)??'[]'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='assistant-review.json';a.click();URL.revokeObjectURL(url);}}>{t('Скачать вопросы теста','Testfragen exportieren')}</button><span><Clock3 size={11}/>{t('Тест. На витрине не опубликовано.','Test. Nicht im Shop veröffentlicht.')}</span>
         <div className="ep-assistant-lang" aria-label="Language"><Link href="/ru/assistant-preview" aria-current={language==='ru'?'page':undefined}>RU</Link><Link href="/de/assistant-preview" aria-current={language==='de'?'page':undefined}>DE</Link></div>
-      </footer>
+      </footer>}
     </article>}
-  </main>;
+  </Wrapper>;
 }
