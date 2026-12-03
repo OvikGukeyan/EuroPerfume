@@ -82,7 +82,7 @@ export function findCatalogNames(query:string,names:readonly CatalogName[],optio
 export function lookupCatalogName(query:string,names:readonly CatalogName[],allowPartial:boolean){
   const ranked=rank(query,names,false,allowPartial);
   const first=ranked[0];
-  return {options:ranked.slice(0,7).map(x=>x.item), confident:Boolean(first?.complete&&first.full&&
+  return {options:ranked.map(x=>x.item), confident:Boolean(first?.complete&&first.full&&
     (ranked.length===1||first.score-ranked[1].score>=5))};
 }
 export function catalogName({id,name,brand,concentration}:CatalogName):CatalogName{

@@ -96,6 +96,18 @@ function DictationButton({active,label,onClick,keepFocus=false}:{active:boolean;
     {active?<Square size={15} aria-hidden="true"/>:<Mic size={17} aria-hidden="true"/>}
   </button>;
 }
+function CatalogChoices({options,language,onSelect,disabled,label}:{options:CatalogName[];language:Language;onSelect:(item:CatalogName)=>void;disabled:boolean;label:string}){
+  const [limit,setLimit]=useState(7);
+  const more=options.length-limit;
+  return <div className="ep-catalog-options" role="group" aria-label={label}>
+    {options.slice(0,limit).map(item=><button type="button" key={item.id} onClick={()=>onSelect(item)} disabled={disabled}>
+      <strong>{item.name}</strong><small>{catalogDetail(item)}</small>
+    </button>)}
+    {more>0&&<button type="button" className="ep-catalog-more" onClick={()=>setLimit(n=>n+7)} disabled={disabled}>
+      {language==='ru'?'Показать ещё':'Mehr anzeigen'} ({more})
+    </button>}
+  </div>;
+}
 function NotePictures({notes,language}:{notes:NonNullable<Card['pyramid']>;language:Language}){
   const available=notes.map(note=>{
     const visual=fragranceNoteVisual({labelRu:note.name,labelDe:note.name});
@@ -484,12 +496,8 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                   unknown={e.answer.choices?.find(x=>[t('Пока не знаю','Weiß ich noch nicht'),t('Любой гурманский','Jede Gourmand-Richtung')].includes(x))}
                   onChoose={(label,wire)=>void ask(label,'chat',wire)} onUnknown={label=>void ask(label,'chat')}/>}
               {!e.answer.directionPicker&&e.answer.choices?.length&&entries.at(-1)?.id===e.id&&mode==='chat'&&<div className="ep-help-next">{e.answer.choices.map(choice=><button type="button" key={choice} disabled={busy} onClick={()=>void ask(choice)}>{choice}</button>)}</div>}
-              {Boolean(e.answer.catalogOptions?.length)&&entries.at(-1)?.id===e.id&&mode==='chat'&&
-                <div className="ep-catalog-options" role="group" aria-label={namesLabel}>{e.answer.catalogOptions?.map(item=>
-                  <button type="button" key={item.id} onClick={()=>selectName(item)} disabled={busy}>
-                    <strong>{item.name}</strong><small>{catalogDetail(item)}</small>
-                  </button>
-                )}</div>}
+              {e.answer.catalogOptions?.length&&entries.at(-1)?.id===e.id&&mode==='chat'
+                ?<CatalogChoices options={e.answer.catalogOptions} language={language} onSelect={selectName} disabled={busy} label={namesLabel}/>:null}
               {e.answer.link&&<a className="ep-text-button" href={href(e.answer.link)} target="_blank" rel="noreferrer">{t('Открыть на сайте','Im Shop ansehen')} <ArrowUpRight size={13}/></a>}
               {e.answer.replyPrompt&&!e.answer.choices?.length&&!e.answer.catalogOptions?.length&&!e.answer.directionPicker&&entries.at(-1)?.id===e.id&&
                 mode!=='tracking'&&mode!=='team'&&!busy&&(

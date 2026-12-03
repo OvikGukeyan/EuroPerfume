@@ -62,3 +62,10 @@ test('a matched name never overrides an unavailable format or confirmed stock fi
  a.equal(recommend('Есть ли с первой контральто 5 мл только в наличии','ru',rows).cards,undefined);
  a.equal(recommend('Есть ли неизвестный аромат','ru',rows).cards,undefined);
 });
+
+test('ambiguous lookup keeps all reliable matches rather than truncating to seven',()=>{
+ const rows=Array.from({length:10},(_,i)=>row(10+i,'Fleur '+['Aube','Bleue','Ciel','Douce','Etoile','Froide','Glace','Hiver','Iris','Jasmin'][i],'Test'));
+ const result=guideFragrance('Какие ноты у Fleur','ru',rows);
+ a.equal(result.catalogOptions?.length,10);
+ a.equal(result.cards,undefined);
+});
