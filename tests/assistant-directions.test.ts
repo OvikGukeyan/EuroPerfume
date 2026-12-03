@@ -125,7 +125,7 @@ for(const lang of ['ru','de'] as const){
   const accent=ask(ru?'Кофе без ванили':'Kaffee ohne Vanille',flavor.followup);
   assert.match(accent.text,ru?/акцент/:/Akzent/);
   const correction=ask(ru?'А лучше орехи и карамель':'Lieber Nüsse und Karamell',accent.followup);
-  assert.deepEqual(correction.catalogOptions?.map(c=>c.id),[11,18]);
+  assert.deepEqual(correction.catalogOptions?.map(c=>c.id),[18,11]);
   assert.doesNotMatch(correction.followup??'',/g-coffee|кофе|kaffee/iu);
   const afterCorrection=ask(ru?'Ваниль можно':'Vanille ist okay',correction.followup);
   assert.ok(afterCorrection.catalogOptions?.some(c=>c.id===19));

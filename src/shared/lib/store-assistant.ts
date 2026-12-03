@@ -14,7 +14,7 @@ export type Card = Omit<Fragrance, 'gender' | 'tags' | 'formats' | 'notes' | 'fa
   formats: Format[]; matches: string[]; pyramid?: {name: string; stage: string}[]; group?: string[];
   detail?:{description:string;image?:string;priceOpen?:boolean};
 };
-export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean; choices?: string[]; catalogOptions?: CatalogName[]; consultationChoices?:boolean; replyPrompt?: boolean; directionPicker?: DirectionPicker; referenceSource?: string};
+export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean; choices?: string[]; catalogOptions?: CatalogName[]; consultationChoices?:boolean; replyPrompt?: boolean; directionPicker?: DirectionPicker; referenceSource?: string; moreRecommendationIds?: number[]};
 export const fold = (s: string) => s.toLowerCase().replace(/ß/g,'ss').replace(/ё/g,'е').normalize('NFD')
   .replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const stem = (s:string) => s.replace(/(?<=[а-я]{4})(иями|ями|ами|ого|ому|ыми|ими|ый|ий|ая|ое|ые|ый|ом|ой|ою|ую|ей|ью|ий|ые|и|ы|у|е|а|я|о)$/u,'');
@@ -161,8 +161,15 @@ export function faq(q0:string,lang:Language,giftState?:PersianGoldGiftState, liv
 }
 
 export const requiresConfirmedStock=(text:string)=>/(?:точно в налич|только в налич|на складе|точно можно отправить|можно сразу отправить|готов[а-я]* к отправке|подтвержденн[а-я]* остат|sofort verfugbar|bestand bestatigt|sofort lieferbar|sofort versandfertig|physisch auf lager|tatsachlich auf lager)/u.test(fold(text));
+export const recommendationPageSize=3;
+export const recommendationBrowseLimit=24;
+export type RecommendationPage={seenIds:number[]};
+export function nextRecommendationCursor(ids:number[],seen:readonly number[],totalRemaining:number){
+  const next=[...new Set([...seen,...ids])];
+  return ids.length&&totalRemaining>ids.length&&next.length<recommendationBrowseLimit?next:undefined;
+}
 export type Similarity = {notes:Label[]; families:Label[]; excludeIds:number[]};
-export function recommend(input:string,lang:Language,data:Fragrance[],previous?:string,similarity?:Similarity,directionIds?:string[],gourmandAccent?:GourmandAccent): Answer {
+export function recommend(input:string,lang:Language,data:Fragrance[],previous?:string,similarity?:Similarity,directionIds?:string[],gourmandAccent?:GourmandAccent,page?:RecommendationPage): Answer {
   const current=fold(input);
   const pickedId=input.match(/^@catalog-item:(\d{1,10})$/u)?.[1];
   const selectedProduct=pickedId?data.find(r=>r.id===Number(pickedId)&&r.formats.length):undefined;
@@ -264,11 +271,11 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
       const directions=directionIds?matchDirections(r,directionIds,lang):[];
       const accent=gourmandAccent?gourmandAccentMatch(r,gourmandAccent,lang):undefined;
       const sweetness=gourmandAccent==='less-sweet'&&gourmandAccentMatch(r,'sweet',lang)?1:0;
-      return {r,directions,accent,sweetness,related:[...notes,...families],score:3*notes.length+2*families.length+directions.length,
+      return {r,directions,accent,sweetness,relevance:directions.reduce((sum,d)=>sum+d.strength,0),related:[...notes,...families],score:3*notes.length+2*families.length+directions.length,
         formats:r.formats.filter(o=>(!kind||o.kind===kind)&&(!ml||o.ml===ml)&&o.cents<=max&&(!confirmedOnly||o.physicalStock===true)).sort((a,b)=>a.cents-b.cents||a.ml-b.ml)};
     })
     .filter(x=>x.formats.length&&(!similarity||x.score>0)&&(!directionIds?.length||x.directions.length>0)&&(!gourmandAccent||gourmandAccent==='less-sweet'||x.accent))
-    .sort((a,b)=>b.score-a.score||a.sweetness-b.sweetness||a.formats[0].cents-b.formats[0].cents||a.r.id-b.r.id);
+    .sort((a,b)=>b.score-a.score||a.sweetness-b.sweetness||b.relevance-a.relevance||a.formats[0].cents-b.formats[0].cents||a.r.id-b.r.id);
   if(!rows.length) return confirmedOnly ? {
     text:ru(lang,'По этим условиям не нашёл ароматов с подтверждённым складским остатком. Можешь уточнить наличие у команды магазина.','Zu diesen Filtern finde ich keinen Duft mit bestätigtem Lagerbestand. Unser Team kann den Bestand prüfen.'),
     followup:q0.slice(-450),support:true,
@@ -277,21 +284,33 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
     return {text:ru(lang,'В каталоге несколько вариантов с этим названием. О каком рассказать?','Im Katalog gibt es mehrere Varianten mit diesem Namen. Welche meinst du?'),
       catalogOptions:rows.slice(0,7).map(({r})=>catalogName(r)),followup:'@catalog-name:'+q0.slice(-400)};
   }
-  const picked=rows.slice(0,3);
-  if(directionIds && directionIds.length>1){
-    const balanced=[rows[0]];
-    const seen=new Set(rows[0].directions.map(d=>d.id));
-    for(const row of rows){
-      if(balanced.length>=3)break;
-      if(row.directions.some(d=>!seen.has(d.id))){
-        balanced.push(row);
-        row.directions.forEach(d=>seen.add(d.id));
-      }
-    }
-    for(const row of rows)if(balanced.length<3&&!balanced.includes(row))balanced.push(row);
-    picked.splice(0,picked.length,...balanced);
+  const seen=page?.seenIds??[];
+  const seenIds=new Set(seen);
+  const remaining=rows.filter(({r})=>!seenIds.has(r.id));
+  const picked:typeof rows=[];
+  const brands=new Map<string,number>();
+  for(const item of data)if(seenIds.has(item.id)){
+    const brand=fold(item.brand);
+    brands.set(brand,(brands.get(brand)??0)+1);
   }
+  const available=[...remaining];
+  const represented=new Set<string>();
+  while(available.length&&picked.length<Math.min(recommendationPageSize,recommendationBrowseLimit-seen.length)){
+    const lead=available[0];
+    const equal=available.filter(item=>item.score===lead.score&&item.sweetness===lead.sweetness&&item.relevance===lead.relevance);
+    const freshDirection=(item:typeof lead)=>item.directions.some(d=>!represented.has(d.id));
+    const pool=directionIds&&directionIds.length>1&&equal.some(freshDirection)?equal.filter(freshDirection):equal;
+    const novelBrand=(item:typeof lead)=>brandMatch||perfumerMatch||exact?0:brands.get(fold(item.r.brand))??0;
+    const item=pool.reduce((a,b)=>novelBrand(b)<novelBrand(a)?b:a);
+    available.splice(available.indexOf(item),1);
+    picked.push(item);
+    brands.set(fold(item.r.brand),novelBrand(item)+1);
+    item.directions.forEach(d=>represented.add(d.id));
+  }
+  const browse=!exact&&!wantsPyramid;
+  const moreRecommendationIds=browse?nextRecommendationCursor(picked.map(({r})=>r.id),seen,remaining.length):undefined;
   return {
+    ...(moreRecommendationIds&&{moreRecommendationIds}),
     text: directionIds?.length && !exact
      ? ru(lang,'Вот варианты из нашего каталога по выбранным направлениям. Под каждым указано, что именно совпало.','Hier sind Düfte aus unserem Katalog in den gewählten Duftrichtungen. Unter jedem steht, was genau passt.')
      : exact?ru(lang,'Нашёл этот аромат в каталоге.','Diesen Duft habe ich im Katalog gefunden.')
