@@ -146,3 +146,17 @@
 .ep-assistant .ep-photo-button:hover{background:#eee9e4}
 @media(max-width:620px){.ep-assistant .ep-photo-button{width:37px;height:37px}}
 @media(max-width:355px){.ep-assistant-input{gap:4px}.ep-inline-reply-field{gap:3px}}
+
+
+/* Both recording entry points share this dock outside the scrolling message log. */
+.ep-voice-dock{
+  display:flex;flex:0 0 auto;flex-direction:column;min-width:0;
+  max-height:calc(var(--ep-available-chat-height,100dvh) - 65px);
+  margin:4px 14px 9px;
+}
+.ep-voice-dock:focus{outline:none}
+.ep-assistant-shell[data-ep-voice][data-ep-keyboard=open] .ep-assistant-log{display:none}
+.ep-assistant-shell[data-ep-voice] :is(.ep-channels,.ep-assistant-ideas,footer,.ep-history-error){display:none}
+@media(max-width:620px){
+  .ep-voice-dock{margin:4px 9px 7px;max-height:calc(var(--ep-available-chat-height,100dvh) - 60px)}
+}

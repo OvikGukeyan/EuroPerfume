@@ -1,6 +1,9 @@
 .panel {
-  display: grid;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
   gap: 5px;
+  min-height: 0;
   min-width: 0;
   padding: 6px;
   border: 1px solid #e8e1de;
@@ -14,6 +17,7 @@
   align-items: center;
   gap: 9px;
   min-width: 0;
+  flex: none;
   height: 34px;
   padding: 0 12px;
   border-radius: 999px;
@@ -53,6 +57,7 @@
 }
 
 .panel .status {
+  flex: none;
   margin: 0 3px;
   color: #61575e;
   font-size: 11px;
@@ -64,6 +69,8 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
+  flex: 0 1 auto;
+  min-height: 27px;
   max-height: 85px;
   padding: 5px 7px;
   resize: vertical;
@@ -84,6 +91,7 @@
 
 .controls {
   display: grid;
+  flex: none;
   grid-template-columns: repeat(3,minmax(0,1fr));
   align-items: center;
 }
@@ -106,3 +114,30 @@
 .controls .delete { justify-self: start; color: #ff8994; background: #322c31; }
 .controls .toggle { justify-self: center; color: #503c55; background: #eee5e2; }
 .controls .send { justify-self: end; color: #fff; background: #16704c; }
+
+/* The on-screen keyboard need not consume a row for the already-announced status. */
+:global([data-ep-keyboard="open"]) .panel {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  grid-template-areas: "capsule controls" "transcript transcript";
+  align-items: center;
+  gap: 3px 5px;
+  padding: 4px;
+}
+:global([data-ep-keyboard="open"]) .capsule { grid-area: capsule; }
+:global([data-ep-keyboard="open"]) .controls {
+  grid-area: controls;
+  grid-template-columns: repeat(3,44px);
+  gap: 3px;
+}
+:global([data-ep-keyboard="open"]) .transcript { grid-area: transcript; max-height: 53px; }
+:global([data-ep-keyboard="open"]) .panel .status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
