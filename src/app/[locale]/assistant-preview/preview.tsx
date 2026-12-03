@@ -33,6 +33,8 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const [hist,setHist]=useState<Conversation[]>([]);
   const [mode,setMode]=useState<Mode>('chat');
   const [question,setQuestion]=useState('');
+  const [replyFor,setReplyFor]=useState<string|null>(null);
+  const [inlineReply,setInlineReply]=useState('');
   const [busy,setBusy]=useState(false);
   const [orderNo,setOrderNo]=useState('');
   const [email,setEmail]=useState('');
@@ -42,6 +44,8 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const [helpDone,setHelpDone]=useState<string|null>(null);
   const report=useRef<HTMLDivElement>(null);
   const inputRef=useRef<HTMLInputElement>(null);
+  const inlineInput=useRef<HTMLInputElement>(null);
+  const replyButton=useRef<HTMLButtonElement>(null);
   const current=useRef<Conversation|null>(null);
   const pending=useRef(false);
   const t=(ru:string,de:string)=>language==='ru'?ru:de;
@@ -50,6 +54,9 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     setHist(next);
     try{localStorage.setItem(demoKey,JSON.stringify(next));}catch{/* optional demo history */}
   };
+  useEffect(()=>{
+    if(replyFor)inlineInput.current?.focus();
+  },[replyFor]);
   useEffect(()=>{
     if(live)return;
     try{
@@ -76,20 +83,27 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     try{on?sessionStorage.setItem(demoSessionKey,'1'):sessionStorage.removeItem(demoSessionKey);}catch{/* optional demo session */}
   }
   function add(entry:Omit<Entry,'id'>){setEntries(old=>[...old,{...entry,id:newId()}].slice(-30));}
+  function closeInline(restoreFocus=false){
+    setReplyFor(null);setInlineReply('');
+    if(restoreFocus)requestAnimationFrame(()=>replyButton.current?.focus());
+  }
   function choose(tab:Mode){
+    closeInline();
     setMode(tab);setQuestion('');setHistoryOpen(false);setTrackError(false);setSimulated(false);
     if(tab==='catalog'||tab==='details') {
       add({user:tab==='catalog'?t('Проверка товара в каталоге','Produkt im Katalog prüfen'):t('Детали парфюма','Details zum Duft')});
-      add({answer:{text:tab==='catalog'?t('Уточни точное название, как на флаконе. Можно указать бренд и нужный объём.','Wie lautet der genaue Name? Nenne gerne auch Marke und gewünschte Größe.') : t('О каком аромате рассказать? Напиши название, и я проверю ноты, семейство и парфюмера в нашей карточке.','Welchen Duft soll ich erklären? Schreib den Namen, dann prüfe ich Noten, Duftfamilie und Parfümeur im Katalog.')}});
+      add({answer:{text:tab==='catalog'?t('Уточни точное название, как на флаконе. Можно указать бренд и нужный объём.','Wie lautet der genaue Name? Nenne gerne auch Marke und gewünschte Größe.') : t('О каком аромате рассказать? Напиши название, и я проверю ноты, семейство и парфюмера в нашей карточке.','Welchen Duft soll ich erklären? Schreib den Namen, dann prüfe ich Noten, Duftfamilie und Parfümeur im Katalog.'),replyPrompt:true}});
       requestAnimationFrame(()=>inputRef.current?.focus());
     }
   }
   function newChat(){
     if(pending.current)return;
+    closeInline();
     current.current=empty();setEntries([]);setMode('chat');setHistoryOpen(false);setQuestion('');setOrderNo('');setEmail('');setSupportNote('');setHelpDone(null);setTrackError(false);setSimulated(false);
   }
   function openConversation(item:Conversation){
     if(pending.current)return;
+    closeInline();
     current.current=item;setEntries(item.entries);setMode('chat');setHistoryOpen(false);setHelpDone(null);
   }
   async function ask(raw:string,channel:Mode=mode,wire?:string) {
@@ -98,6 +112,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     if(!current.current)current.current=empty();
     const previous=channel==='chat'?current.current.query:'';
     pending.current=true;
+    closeInline();
     add({user:value});setQuestion('');setBusy(true);setMode('chat');setHelpDone(null);
     try {
       const r=await fetch(live?'/api/store-assistant':'/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,language,previous:previous||undefined,...(live?{shareReview}: {})})});
@@ -186,6 +201,23 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                   onChoose={(label,wire)=>void ask(label,'chat',wire)} onUnknown={label=>void ask(label,'chat')}/>}
               {!e.answer.directionPicker&&e.answer.choices?.length&&entries.at(-1)?.id===e.id&&mode==='chat'&&<div className="ep-help-next">{e.answer.choices.map(choice=><button type="button" key={choice} disabled={busy} onClick={()=>void ask(choice)}>{choice}</button>)}</div>}
               {e.answer.link&&<a className="ep-text-button" href={href(e.answer.link)} target="_blank" rel="noreferrer">{t('Открыть на сайте','Im Shop ansehen')} <ArrowUpRight size={13}/></a>}
+              {e.answer.replyPrompt&&!e.answer.choices?.length&&!e.answer.directionPicker&&entries.at(-1)?.id===e.id&&
+                mode!=='tracking'&&mode!=='team'&&!busy&&(
+                replyFor===e.id
+                  ?<form className="ep-inline-reply" onSubmit={event=>{event.preventDefault();void ask(inlineReply);}}>
+                    <div className="ep-inline-reply-field">
+                      <input ref={inlineInput} aria-label={t('Ответ на вопрос','Antwort auf die Frage')}
+                        placeholder={t('Напишите ответ…','Antwort eingeben…')} value={inlineReply}
+                        onChange={event=>setInlineReply(event.target.value)} maxLength={350}
+                        onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();closeInline(true);}}} required/>
+                      <button type="submit" className="ep-primary" aria-label={t('Отправить ответ','Antwort senden')} disabled={!inlineReply.trim()}><ArrowUp size={16}/></button>
+                    </div>
+                    <button type="button" className="ep-text-button" onClick={()=>closeInline(true)}>{t('Отмена','Abbrechen')}</button>
+                  </form>
+                  :<button ref={replyButton} type="button" className="ep-inline-reply-trigger" onClick={()=>setReplyFor(e.id)}>
+                    <MessageCircle size={13} aria-hidden="true"/>{t('Ответить','Antworten')}
+                  </button>
+              )}
               {e.answer.support&&<button className="ep-text-button" type="button" onClick={()=>choose('team')}>{t('Обратиться в команду','Team kontaktieren')} <ArrowUpRight size={13}/></button>}</>}
             </div>
             {e.poll&&<div className="ep-votes" aria-label={t('Оценить ответ','Antwort bewerten')}>
@@ -223,10 +255,10 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
             <button type="button" disabled={busy} onClick={()=>choose('catalog')}><Search size={14}/>{t('Проверка товара в каталоге','Produkt im Katalog prüfen')}</button>
             <button type="button" disabled={busy} onClick={()=>choose('details')}><Sparkles size={14}/>{t('Детали парфюма','Details zum Duft')}</button>
           </div>
-          <form className="ep-assistant-input" onSubmit={e=>{e.preventDefault();void ask(question);}}>
+          {!replyFor&&<form className="ep-assistant-input" onSubmit={e=>{e.preventDefault();void ask(question);}}>
             <input ref={inputRef} aria-label={t('Твой вопрос','Deine Frage')} placeholder={mode==='catalog'||mode==='details'?t('Точное название аромата…','Genauer Name des Dufts…'):t('Задайте любой вопрос…','Stelle deine Frage…')} value={question} onChange={e=>setQuestion(e.target.value)} maxLength={350}/>
             <button aria-label={t('Отправить','Senden')} type="submit" disabled={!question.trim()||busy}><ArrowUp size={18}/></button>
-          </form>
+          </form>}
         </>}
       </>}
       {live?<footer className="ep-live-footer"><label><input type="checkbox" checked={shareReview} onChange={e=>setShareReview(e.target.checked)}/>{t('Передавать вопросы без ответа для улучшения','Offene Fragen zur Verbesserung teilen')}</label><a href={href('data-protection')}>{t('Конфиденциальность','Datenschutz')}</a></footer>:<footer><button type="button" className="ep-text-button" onClick={()=>{const blob=new Blob([localStorage.getItem(reviewKey)??'[]'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='assistant-review.json';a.click();URL.revokeObjectURL(url);}}>{t('Скачать вопросы теста','Testfragen exportieren')}</button><span><Clock3 size={11}/>{t('Тест. На витрине не опубликовано.','Test. Nicht im Shop veröffentlicht.')}</span>
