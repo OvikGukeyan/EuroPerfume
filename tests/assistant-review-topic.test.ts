@@ -5,6 +5,12 @@ import {assistantReviewTopics,classifyUnansweredAssistantQuestion,isAssistantRev
 test('unanswered RU and DE requests become useful fixed categories',()=>{
   for(const [q,topic] of [
     ['Подберите аромат с орехом','topic:recommendation'],
+    ['Sofort lieferbar','topic:availability'],
+    ['Ist das lieferbar?','topic:availability'],
+    ['Wo bleibt meine Lieferung?','topic:store-help'],
+    ['Отправка сегодня','topic:availability'],
+    ['Почему моя посылка ещё не отправлена?','topic:store-help'],
+    ['Holzig ohne Vanille','topic:recommendation'],
     ['Есть ли этот аромат в наличии?','topic:availability'],
     ['Какие ноты у этого аромата?','topic:product-details'],
     ['Где мой заказ №12345?','topic:store-help'],
