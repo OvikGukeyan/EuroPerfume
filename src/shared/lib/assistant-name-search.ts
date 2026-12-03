@@ -26,6 +26,23 @@ function nameWords(q:string){
   }
   return out;
 }
+const hesitation=[
+  'не помню','не помню название','не могу вспомнить','не вспомню','не знаю','не знаю названия','не уверен','не уверена','пока не знаю','без понятия',
+  'я не помню','я не могу вспомнить','я не знаю','я не уверен','я не уверена','название не помню','забыл название','забыла название',
+  'weiss nicht','weiss ich nicht','weiss nicht mehr','ich weiss nicht','ich weiss nicht mehr','ich weiss den namen nicht','keine ahnung',
+  'mir fallt der name nicht ein','ich erinnere mich nicht','name vergessen','namen vergessen',
+  'i dont remember','i do not remember','i dont know','i am not sure',
+];
+export function isCatalogFreeText(query:string):boolean{
+  const phrase=words(query).join(' ')
+    .replace(/^(?:(?:какие ноты у|есть ли|welche noten hat|gibt es)(?: |$))/u,'')
+    .replace(/^(?:(?:ну|эм|мм|ээ|вот|also|ahm|hm) +)+/u,'').trim();
+  if(!phrase)return true;
+  if(/^(?:без|ohne|without|не хочу|не люблю|mag ich nicht|kein(?:e|en)?)(?: |$)/u.test(phrase))return true;
+  if(/^(?:не(?: |$)|я не(?: |$)|пока(?: |$)|название(?: |$)|без понят|забыл|weiss(?: |$)|ich(?: |$)|keine(?: |$)|mir fallt(?: |$)|name(?:n)?(?: |$)|i(?: |$))/u.test(phrase)&&
+    hesitation.some(reply=>reply.startsWith(phrase)))return true;
+  return hesitation.includes(phrase);
+}
 const queryWords=(tokens:string[])=>tokens.filter(w=>!ignored.has(w)&&!/^[0-9]+$/u.test(w));
 const split=(s:string)=>words(s).map(raw=>({raw,key:sound(raw)})).filter(w=>Boolean(w.key));
 
@@ -54,6 +71,7 @@ function match(a:Word,b:Word,prefix:boolean):number {
 }
 const unique=<T>(a:T[])=>[...new Set(a)];
 function rank(query:string,names:readonly CatalogName[],typeahead:boolean,allowPartial:boolean) {
+  if(isCatalogFreeText(query))return [];
   const parts=nameWords(query);
   const q=unique(typeahead&&parts.length===1 ? parts : queryWords(parts)).map(raw=>({raw,key:sound(raw)}))
     .filter(x=>x.key.length>=(typeahead?2:3)&&x.key.length<=28);

@@ -4,15 +4,19 @@ import {externalReferences} from './assistant-fragrance-references';
 import {catalogName,lookupCatalogName} from './assistant-name-search';
 
 type Ref={name:string; notes:Label[]; families:Label[]; ids:number[]; source?:string; key:string; variant:string};
-type Stage='pref'|'recent'|'direction'|'contrast'|'clarify'|'pick'|'styles'|'gourmand'|'gourmand-accent'|'intent'|'name'|'order'|'reference-catalog';
-type Context={stage:Stage; limit:string; key?:string; variantKeys?:string[]; directions?:string[]; screen?:string; flavor?:string; accent?:GourmandAccent; exclusions?:string; retried?:boolean; step?:0|1|2; target?:'details'|'catalog'; fragment?:string};
+type Stage='pref'|'recent'|'direction'|'contrast'|'clarify'|'pick'|'styles'|'gourmand'|'gourmand-accent'|'intent'|'name'|'order'|'reference-catalog'|'consult';
+type Context={stage:Stage; limit:string; key?:string; variantKeys?:string[]; directions?:string[]; screen?:string; flavor?:string; accent?:GourmandAccent; exclusions?:string; retried?:boolean; step?:0|1|2; target?:'details'|'catalog'; fragment?:string; occasion?:'daily'|'evening'|'gift'; intensity?:'light'|'pronounced'; optionIds?:number[]; selectedId?:number};
 const marker='@duft:';
 const invalid=(x:unknown)=>typeof x!=='string'||x.length>70;
 function decode(value?:string):Context|undefined {
  if(!value?.startsWith(marker))return;
  try {
   const x=JSON.parse(value.slice(marker.length));
-  if(['pref','recent','direction','contrast','clarify','pick','styles','gourmand','gourmand-accent','intent','name','order','reference-catalog'].includes(x?.stage) &&
+  if(['pref','recent','direction','contrast','clarify','pick','styles','gourmand','gourmand-accent','intent','name','order','reference-catalog','consult'].includes(x?.stage) &&
+   (x.occasion===undefined||['daily','evening','gift'].includes(x.occasion)) &&
+   (x.intensity===undefined||['light','pronounced'].includes(x.intensity)) &&
+   (x.selectedId===undefined||Number.isSafeInteger(x.selectedId)) &&
+   (x.optionIds===undefined||(Array.isArray(x.optionIds)&&x.optionIds.length<=3&&x.optionIds.every((id:unknown)=>typeof id==='number'&&Number.isSafeInteger(id)))) &&
    (x.step===undefined||[0,1,2].includes(x.step)) && (x.target===undefined||['details','catalog'].includes(x.target)) &&
    (x.fragment===undefined||(typeof x.fragment==='string'&&x.fragment.length<=90)) && !invalid(x.limit) && (x.exclusions===undefined||(typeof x.exclusions==='string'&&x.exclusions.length<=90)) &&
    (x.retried===undefined||typeof x.retried==='boolean') && (x.accent===undefined||['sweet','wood-spice','less-sweet'].includes(x.accent)) && (x.directions===undefined||validDirectionIds(x.directions)) &&
@@ -67,6 +71,23 @@ const newTopic=/^(?:а |у вас |скажите |подскажите |ich |ab
 const stripLead=(q:string)=>q.replace(/^(?:(?:ну|мм|эм|ой|а|ээ|вот|типа|скажите|подскажите|пожалуйста|also|ahm|hm|bitte|mal)[, .!]+)+/iu,'');
 const trimIntent=(q:string)=>stripLead(q).replace(new RegExp(detailsIntent.source,'iu'),'').replace(new RegExp(catalogIntent.source,'iu'),'').replace(/^[\s,:;.-]+/u,'').trim();
 const missingName=(answer:Answer)=>!answer.cards?.length&&!answer.catalogOptions?.length&&/(?:не нашёл такого названия|ich finde diesen namen nicht|нет доступных совпадений|kein passender duft)/iu.test(answer.text);
+const noRecall=/(?:не (?:по)?мню|не вспомн[а-я]*|забыл[аи]?|названи[ея] не знаю|name[s]? vergessen|weiss den namen nicht|erinnere mich nicht|vergessen wie)/u;
+const muskRequest=/^(?:(?:ну |я |хочу |ищу |можно |мне |мне нравится |люблю |интересует |аромат |ароматы |с нотами |с нотой |с |что нибудь |покажи(?:те)? |мне бы |ich |mag |suche |etwas |mit |duft |noten von |nach )*)(?:мускус(?:ом|ные|ный|ная|а|ные ароматы)?|moschus(?:duft)?|musk)$/u;
+const refinement=/^(?:@consultation:refine|уточнить подбор|duftauswahl verfeinern)$/u;
+const broaden=/^(?:покажи(?:те)? (?:три )?разн[а-я]*|давай(?:те)? (?:три )?разн[а-я]*|три разных|просто варианты|разные варианты|drei verschiedene|verschiedene dufte|zeig(?:e)? verschiedene|ein paar verschiedene)$/u;
+const barePrice=/^(?:(?:а |и |und )?(?:цена|какая цена|сколько стоит|сколько он стоит|стоимость|preis|wie viel kostet er|wie viel kostet das|price|how much))$/u;
+const priceRequest=/(?:^| )(?:цен[ауые]|ценник|стоимость|сколько(?: .{0,26})? стоит|preis(?:e)?|kostet|wie viel|price|cost)(?: |$)/u;
+function scentOccasion(q:string):Context['occasion']{
+ if(/(?:вечер|свидани|на выход|auftritt|fur .*(?:abend|treffen)|abends|ausgehen|date)/u.test(q))return 'evening';
+ if(/(?:для подарка|в подарок|кому то|geschenk|verschenken)/u.test(q))return 'gift';
+ if(/(?:повседнев|на каждый день|на работу|в офис|для офиса|alltag|furs buro|fur die arbeit|im buro|taglich)/u.test(q))return 'daily';
+}
+function scentIntensity(q:string):Context['intensity']{
+ if(/(?:легк[а-я]*|ненавязчив[а-я]*|деликатн[а-я]*|не душн[а-я]*|тихи[йе]|nicht (?:aufdringlich|zu stark)|leicht|dezent|unaufdringlich)/u.test(q))return 'light';
+ if(/(?:ярк[а-я]*|насыщенн[а-я]*|заметн[а-я]*|выразительн[а-я]*|auffallig|intensiv|kraftig|markant)/u.test(q))return 'pronounced';
+}
+const browseOnly=(answer:Answer)=>Boolean(answer.cards?.length&&answer.cards.every(card=>!card.detail));
+
 // Browser recognizers can write unambiguous amounts as words. Only rewrite
 // words next to a measured unit or a budget cue, never part of a perfume name.
 const quantities:Record<string,number>={
@@ -93,6 +114,19 @@ const normalizeQuantities=(q:string)=>q
 
 
 export function guideFragrance(input:string,lang:Language,data:Fragrance[],previous?:string):Answer {
+ const answer=consultFragrance(input,lang,data,previous);
+ if(!browseOnly(answer))return answer;
+ const options=answer.cards!.slice(0,3).map(catalogName);
+ const old=decode(answer.followup);
+ const filters=old??{stage:'consult' as const,limit:readLimit('',normalizeQuantities(answer.followup??input)),
+  screen:(answer.followup??input).replace(/[\p{Cc}"\\]/gu,' ').slice(-110)};
+ const text=answer.text
+  .replace(/ Цены за указанный объём, без доставки\./u,'')
+  .replace(/ Die Preise gelten für die angezeigte Größe, ohne Versand\./u,'');
+ return {text,followup:marker+JSON.stringify({...filters,optionIds:options.map(o=>o.id)}),
+  catalogOptions:options,consultationChoices:true};
+}
+function consultFragrance(input:string,lang:Language,data:Fragrance[],previous?:string):Answer {
  const question=normalizeQuantities(input);
  const q=fold(question), ctx=decode(previous), t=(ru:string,de:string)=>say(lang,ru,de);
  const limit=readLimit(ctx?.limit??'',question);
@@ -136,6 +170,56 @@ export function guideFragrance(input:string,lang:Language,data:Fragrance[],previ
   ...flowReply(t('Какой из этих ароматов взять за ориентир?','Welchen dieser Düfte soll ich als Ausgangspunkt nehmen?'),
    {stage:'reference-catalog',limit,fragment}),replyPrompt:false,catalogOptions:options,
  });
+ const consultState=(extra:Partial<Context>={}):Context=>({
+  ...ctx,stage:'consult',limit,...scentOccasion(spoken)&&{occasion:scentOccasion(spoken)},
+  ...scentIntensity(spoken)&&{intensity:scentIntensity(spoken)},...extra,
+ });
+ const askConsult=(turn:0|1|2=0,message?:string,screen?:string)=>flowReply(
+  message??(turn===0
+   ?t('Название не обязательно. Какой запах вам нравится, даже если вы не знаете его название?','Der Name ist nicht nötig. Welche Duftnote oder welcher Geruch gefällt Ihnen?')
+   :turn===1?t('Тогда начнём с ситуации: для чего вы выбираете аромат? Например, на каждый день, на вечер или в подарок.','Dann beginnen wir mit dem Anlass: Suchen Sie etwas für den Alltag, den Abend oder als Geschenk?')
+   :t('Предпочитаете лёгкий, ненавязчивый аромат или более заметный? Если пока не знаете, скажите «покажи разные».','Mögen Sie es eher leicht und dezent oder darf der Duft auffallen? Wenn Sie noch unsicher sind, sagen Sie „zeig verschiedene“.')),
+  consultState({step:turn,...screen!==undefined&&{screen}}));
+ const positiveTerms=(value:string)=>{
+  const raw=norm(value);
+  return [...new Set(data.flatMap(r=>[...r.notes,...r.families,...r.tags]).flatMap(scentAliases))]
+   .filter(term=>contains(raw,term)&&!contains(norm(rememberScentExclusions('',value,data,lang)),term))
+   .filter((term,_,terms)=>!terms.some(other=>other!==term&&contains(other,term))).join(' ').slice(-110);
+ };
+ const askRefine=()=>{
+  const text=ctx?.stage==='styles'&&ctx.directions?.length
+   ?t('Что изменить в подборе? Назовите одну ноту, которую хочется добавить или исключить.','Was soll sich ändern? Nennen Sie eine Note, die Sie hinzufügen oder ausschließen möchten.')
+   :t('Что хочется изменить: добавить любимую ноту или исключить ту, которая не нравится?','Möchten Sie eine Lieblingsnote hinzufügen oder eine Note ausschließen?');
+  return flowReply(text,{...ctx,stage:ctx?.stage==='styles'||ctx?.stage==='direction'?ctx.stage:'consult',limit});
+ };
+ const consultResult=(value:string,screen=''):Answer=>{
+  const result=recommend([value,excluded,limit].filter(Boolean).join(' '),lang,data);
+  if(!result.cards?.length)return askConsult(2,result.text+' '+t('Хотите изменить ноту или попробовать другое направление?','Möchten Sie eine Note ändern oder eine andere Richtung ausprobieren?'),screen);
+  if(result.cards.some(c=>c.detail))return result;
+  return {...result,text:t('Вот варианты по вашему запросу. Можно выбрать аромат или уточнить подбор.','Hier sind passende Vorschläge. Wählen Sie einen Duft oder verfeinern Sie Ihre Auswahl.'),
+   followup:marker+JSON.stringify({...consultState({screen,step:2}),...excluded&&{exclusions:excluded}})};
+ };
+ const varied=():Answer=>{
+  // A deliberately broad shortlist is opt-in. Prefer different directions,
+  // but never imply specific intensity or wearability if it isn't catalogued.
+  const eligible=(r:Fragrance)=>r.formats.length>0&&(!excluded&&!limit||
+   !!recommend('@catalog-item:'+r.id,lang,[r],limit?'@catalog-name:'+limit:undefined).cards?.length&&
+   !excluded.split(/(?:^| )(?:без|ohne) +/u).filter(Boolean).some(value=>
+    [...r.notes,...r.families].some(term=>scentAliases(term).includes(norm(value.trim())))));
+  const available=data.filter(eligible);
+  const seen=new Set<string>(), options:Fragrance[]=[];
+  for(const item of available){
+   const key=item.families.map(f=>norm(f[lang]??f.ru)).sort().join('|');
+   if(!key||seen.has(key))continue;
+   seen.add(key);options.push(item);
+   if(options.length===3)break;
+  }
+  for(const item of available)if(options.length<3&&!options.includes(item))options.push(item);
+  if(!options.length)return askConsult(2,t('Не нашёл вариантов по этим условиям. Какое ограничение можно изменить?','Zu diesen Bedingungen finde ich keine Auswahl. Welche Einschränkung dürfen wir ändern?'));
+  return {text:t('Вот несколько разных вариантов из каталога, чтобы сравнить направления.','Hier sind verschiedene Vorschläge aus unserem Katalog zum Vergleichen.'),
+   catalogOptions:options.map(catalogName),consultationChoices:true,
+   followup:marker+JSON.stringify({...consultState({step:2,optionIds:options.map(o=>o.id)}),...excluded&&{exclusions:excluded}})};
+ };
  const optionSame=t('В том же направлении','In derselben Richtung');
  const optionDifferent=t('В другом направлении','In eine andere Richtung');
  const openPicker=(stage:'pref'|'contrast'|'pick',msg:string)=>{
@@ -209,8 +293,26 @@ export function guideFragrance(input:string,lang:Language,data:Fragrance[],previ
   const ref=found&&profile.find(r=>r.key==='p'+found.id);
   if(ref)return askDirection(ref);
  }
- if(picked)return run();
+ if(picked){
+  if(ctx?.optionIds?.includes(Number(picked))){
+   const card=recommend(question,lang,data,limit?'@catalog-name:'+limit:undefined);
+   return card.cards?.length?{...card,followup:marker+JSON.stringify({...ctx,limit,selectedId:Number(picked)})}:card;
+  }
+  return run();
+ }
+ if(refinement.test(fold(question))||question==='@consultation:refine')return askRefine();
+ if(ctx?.selectedId&&barePrice.test(q)){
+  const card=recommend('@catalog-item:'+ctx.selectedId,lang,data,'@catalog-name:'+[limit,question].filter(Boolean).join(' '));
+  if(card.cards?.length)return {...card,followup:marker+JSON.stringify({...ctx,limit})};
+ }
+ if(priceRequest.test(q)){
+  const directPrice=run();
+  if(directPrice.cards?.some(c=>c.detail)||directPrice.catalogOptions?.length)return directPrice;
+ }
  const clues=directionCluesFromText(question);
+ const muskPhrase=muskRequest.test(spoken)||(catalogIntent.test(spoken)&&muskRequest.test(fold(trimIntent(question))));
+ if((!ctx||['pref','pick','recent'].includes(ctx.stage))&&muskPhrase)
+  return askConsult(0,t('Мускус хочется чистый и лёгкий, или ближе тёплый и обволакивающий?','Wie soll der Moschus wirken: eher sauber und leicht oder warm und weich?'),t('Мускус','Moschus'));
  const directTarget=detailsIntent.test(spoken)||/^(?:ноты|состав|детали|описание|noten|duftnoten|details|duftpyramide)$/u.test(spoken)?'details'
   :catalogIntent.test(spoken)||/^(?:наличие|каталог|в наличии|bestand|verfugbarkeit|katalog)$/u.test(spoken)?'catalog':undefined;
  if(directTarget){
@@ -223,6 +325,27 @@ export function guideFragrance(input:string,lang:Language,data:Fragrance[],previ
   if(missingName(direct))return nameLookup(directTarget,question,ctx?.stage==='name'?ctx.fragment:undefined,ctx?.step===1?1:0);
  }
  if(shoppingIntent.test(q))return run();
+ const shopConsult=ctx?.stage==='consult';
+ if(ctx&&['recent','clarify','reference-catalog'].includes(ctx.stage)&&(unsure.test(spoken)||noRecall.test(spoken))&&!clues.length&&!positiveTerms(spoken)){
+  return askConsult(scentOccasion(spoken)?2:0);
+ }
+ if(shopConsult&&!newTopic.test(q)){
+  const requested=positiveTerms(question);
+  const known=positiveTerms([ctx.screen,excluded].filter(Boolean).join(' '));
+  const combine=(known&&requested&&!contains(known,requested)?known+' '+requested:requested||known).trim().slice(-110);
+  const quit=/^(?:без разницы|неважно|все равно|любые|egal|beliebig|keine pr[aä]ferenz)$/u.test(spoken);
+  if(broaden.test(spoken)||(quit&&ctx.step===2&&!combine))return varied();
+  if(known&&/мускус|moschus/u.test(known)&&/(?:чист|тепл|мягк|обволак|бель[ея]|тепл|sauber|warm|weich|wasche)/u.test(spoken))
+   return consultResult([combine,question].join(' '),combine);
+  if(combine&&(requested||excluded||limit!==ctx.limit||scentIntensity(spoken)||scentOccasion(spoken)||quit||(unsure.test(spoken)&&ctx.step!==undefined)))
+   return consultResult([combine,question].join(' '),combine);
+  if(scentOccasion(spoken))return askConsult(2);
+  if(scentIntensity(spoken))return askConsult(2,t('Понял. Если назовёте одну ноту, подберу точнее. Или скажите «покажи разные», чтобы сравнить три направления.','Verstanden. Mit einer Note kann ich genauer suchen. Oder sag „zeig verschiedene“, um drei Richtungen zu vergleichen.'));
+  if(clues.length)return styleResults(clues);
+  if(ctx.step===2)return askConsult(2,t('Можно выбрать одну знакомую ноту или попросить показать несколько разных вариантов.','Nennen Sie eine vertraute Duftnote oder lassen Sie sich einige verschiedene Vorschläge zeigen.'));
+  return askConsult(ctx.step===1?2:1);
+ }
+
  if(ctx?.stage==='name'&&ctx.target&&!start.test(q)&&!newTopic.test(q)){
   if((unsure.test(spoken)||filler.test(spoken))&&ctx.step===1)return nameQuestion(ctx.target,ctx.fragment,2);
   if(!clues.length||!perfumeSignal.test(spoken))return nameLookup(ctx.target,question,ctx.fragment,ctx.step===1?1:0);

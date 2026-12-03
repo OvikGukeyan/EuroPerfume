@@ -30,11 +30,11 @@ for(const lang of ['ru','de'] as const){
   a.match(known.referenceSource!,/^https:\/\/www\.chanel\.com/);
   a.equal(known.cards,undefined);
   const same=ask(known.choices![0],known.followup);
-  a.deepEqual(same.cards?.map(c=>c.id),[1,6]);a.ok(same.cards?.every(c=>c.matches.length));
+  a.deepEqual(same.catalogOptions?.map(c=>c.id),[1,6]);a.ok(same.consultationChoices);
   const different=ask(known.choices![1],same.followup);
   a.match(different.text,ru?/другое направление/:/andere Richtung/);
   const chosen=ask(different.choices![0],different.followup);
-  a.deepEqual(chosen.cards?.map(c=>c.id),[2]);
+  a.deepEqual(chosen.catalogOptions?.map(c=>c.id),[2]);
  });
 }
 test('unknown refs and unverified editions neither invent notes nor recommend external products',()=>{
@@ -51,7 +51,7 @@ test('unknown refs and unverified editions neither invent notes nor recommend ex
 test('an in-catalog favorite is not recommended to itself; exact checks still work',()=>{
  const recent=guideFragrance('Люблю Synthetic Favorite','ru',catalog);
  const same=guideFragrance('В том же направлении, 5 мл до 25 евро','ru',catalog,recent.followup);
- a.deepEqual(same.cards?.map(c=>c.id),[1]);
+ a.deepEqual(same.catalogOptions?.map(c=>c.id),[1]);
  a.deepEqual(guideFragrance('Есть ли Synthetic Favorite?','ru',catalog).cards?.map(c=>c.id),[6]);
 });
 for(const lang of ['ru','de'] as const){
@@ -64,12 +64,12 @@ for(const lang of ['ru','de'] as const){
   const recent=ask(intro.choices!.at(-1)!,intro.followup);
   const reference=ask('Bleu de Chanel EDP',recent.followup);
   const same=ask(reference.choices![0],reference.followup);
-  a.deepEqual(same.cards?.map(c=>c.id),[8]);
+  a.deepEqual(same.catalogOptions?.map(c=>c.id),[8]);
   const missing=ask(reference.choices![0],reference.followup,catalog);
   a.equal(missing.cards,undefined);
   a.match(missing.text,ru?/подтверждённым складским остатком/:/bestätigtem Lagerbestand/);
   const other=ask(reference.choices![1],reference.followup);
-  a.deepEqual(ask(other.choices![0],other.followup).cards?.map(c=>c.id),[9]);
+  a.deepEqual(ask(other.choices![0],other.followup).catalogOptions?.map(c=>c.id),[9]);
   a.equal(ask(other.choices![0],other.followup,catalog).cards,undefined);
  });
 }

@@ -25,3 +25,10 @@ test('handles permission, no-speech and network failure without clearing typed t
   a.equal(dictationFailure('network'),'unavailable');
   a.equal(combineSpeechResults('Мой текст',{results:[]}),'Мой текст');
 });
+
+test('voice draft keeps original typing separate and paused time does not accumulate',async()=>{
+ const {voiceDraftText,dictationSeconds}=await import('../src/app/[locale]/assistant-preview/use-dictation');
+ a.equal(voiceDraftText('По нотам ', 'мускус без ванили'),'По нотам мускус без ванили');
+ a.equal(dictationSeconds(2200,null,18000),2);
+ a.equal(dictationSeconds(2200,18000,20000),4);
+});
