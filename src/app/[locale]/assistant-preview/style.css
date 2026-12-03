@@ -110,3 +110,4 @@
 .ep-detail-price>summary::-webkit-details-marker{display:none}
 .ep-detail-price .ep-price-open,.ep-detail-price[open] .ep-price-closed{display:none}
 .ep-detail-price[open] .ep-price-open{display:inline}
+.ep-catalog-options .ep-catalog-more{width:fit-content;margin-top:3px;padding:5px 9px;color:#262422;background:#f8f6f3}
