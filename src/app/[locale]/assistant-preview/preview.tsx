@@ -8,7 +8,8 @@ import {useDictation,type DictationStatus} from './use-dictation';
 import {FormEvent,type KeyboardEvent,useEffect,useId,useRef,useState} from 'react';
 import {ArrowUp,ArrowUpRight,Check,ChevronLeft,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Package,Search,Sparkles,SquarePen,Square,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
 import {findCatalogNames,type CatalogName} from '@/src/shared/lib/assistant-name-search';
-import type {Answer,Language} from '@/src/shared/lib/store-assistant';
+import {fragranceNoteBackground,fragranceNoteVisual} from '@/src/shared/lib/fragrance-note-visual';
+import type {Answer,Card,Language} from '@/src/shared/lib/store-assistant';
 import {archiveConversation,fixtureEmail,guidedQuestion,previewTracking,type Conversation,type Entry,type Mode,type TrackResult} from '@/src/shared/lib/assistant-conversation';
 
 const store='https://euro-perfume-inky.vercel.app';
@@ -94,6 +95,22 @@ function DictationButton({active,label,onClick,keepFocus=false}:{active:boolean;
   return <button className="ep-dictation-button" type="button" aria-label={label} aria-pressed={active} title={label} onMouseDown={event=>{if(keepFocus)event.preventDefault();}} onClick={onClick}>
     {active?<Square size={15} aria-hidden="true"/>:<Mic size={17} aria-hidden="true"/>}
   </button>;
+}
+function NotePictures({notes,language}:{notes:NonNullable<Card['pyramid']>;language:Language}){
+  const available=notes.map(note=>{
+    const visual=fragranceNoteVisual({labelRu:note.name,labelDe:note.name});
+    return {...note,visual};
+  });
+  const featured=Array.from(new Set([
+    ...['TOP','HEART','BASE'].flatMap(stage=>available.find(n=>n.stage===stage&&n.visual)??[]),
+    ...available.filter(n=>n.visual),...available,
+  ])).slice(0,4);
+  return <ul className="ep-detail-notes" aria-label={language==='ru'?'Ноты аромата':'Duftnoten'}>
+    {featured.map((note,i)=><li className="ep-detail-note" key={note.name+'-'+i}>
+      {note.visual&&<span className="ep-detail-note-photo" aria-hidden="true" style={fragranceNoteBackground(note.visual)}/>}
+      <span>{note.name}</span>
+    </li>)}
+  </ul>;
 }
 const demoSessionKey='europ-assistant-test-account';
 const newId=()=>crypto.randomUUID();
@@ -362,6 +379,15 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const stages:Record<string,string>={TOP:t('Верхние','Kopf'),HEART:t('Сердце','Herz'),BASE:t('База','Basis')};
   const price=(cents:number)=>new Intl.NumberFormat(language==='ru'?'ru-RU':'de-DE',{style:'currency',currency:'EUR'}).format(cents/100);
   const lastPoll=[...entries].reverse().find(e=>e.poll)?.id;
+  const formatList=(c:Card)=><ul className="ep-format-list">{c.formats.map((f,j)=><li key={j}>{f.kind==='decant'?t('Отливант','Abfüllung'):t('Флакон','Flakon')} · {f.ml} {t('мл','ml')} · <strong>{price(f.cents)}</strong>{f.physicalStock===false&&<small> · {t('остаток не подтверждён','Bestand nicht bestätigt')}</small>}</li>)}</ul>;
+  const notePyramid=(c:Card,open:boolean)=>c.pyramid?.length?<details open={open||undefined} className={c.detail?'ep-detail-all-notes':undefined}>
+    <summary>{c.detail?t('Все ноты','Alle Duftnoten'):t('Пирамида нот','Duftpyramide')}</summary>
+    {Object.entries(stages).map(([stage,label])=>{
+      const names=c.pyramid?.filter(x=>x.stage===stage).map(x=>x.name);
+      return names?.length?<p key={stage}>{label}: {names.join(', ')}</p>:null;
+    })}
+  </details>:null;
+
   function trackingCard(tracking:TrackResult){
     const steps=[t('Этикетка создана','Etikett erstellt'),t('В пути с DHL','Mit DHL unterwegs'),t('Доставлено','Zugestellt')];
     const active=tracking.stage==='label'?0:tracking.stage==='transit'?1:2;
@@ -427,18 +453,30 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
           {entries.map(e=>e.user?<div key={e.id} className="ep-msg-user">{e.user}</div>:<div key={e.id} className="ep-answer-wrap">
             <div className="ep-msg-bot">
               {e.tracking&&trackingCard(e.tracking)}
-              {e.answer&&<><p>{e.answer.text}</p>
-              {e.answer.cards?.map(c=><article key={c.id} className="ep-duft">
-                <small>{c.brand}{c.concentration?` · ${concentrations[c.concentration]??c.concentration}`:''}</small>
-                <a href={href('product/'+c.id)} target="_blank" rel="noreferrer">{c.name} <ArrowUpRight size={14}/></a>
-                {c.perfumer&&<p>{t('Парфюмер','Parfümeur')}: {c.perfumer}</p>}
-                {c.group?.length?<p>{t('Семейство','Duftfamilie')}: {c.group.join(', ')}</p>:null}
-                {c.matches.length>0&&<p>{t('Совпало','Passt zu')}: {c.matches.join(', ')}</p>}
-                {c.pyramid?.length?<details open><summary>{t('Пирамида нот','Duftpyramide')}</summary>{Object.entries(stages).map(([stage,label])=>{
-                  const names=c.pyramid?.filter(x=>x.stage===stage).map(x=>x.name);
-                  return names?.length?<p key={stage}>{label}: {names.join(', ')}</p>:null;
-                })}</details>:null}
-                <ul>{c.formats.map((f,j)=><li key={j}>{f.kind==='decant'?t('Отливант','Abfüllung'):t('Флакон','Flakon')} · {f.ml} {t('мл','ml')} · <strong>{price(f.cents)}</strong>{f.physicalStock===false && <small> · {t('остаток не подтверждён','Bestand nicht bestätigt')}</small>}</li>)}</ul>
+              {e.answer&&<>{e.answer.text&&!(e.answer.cards?.length===1&&e.answer.cards[0].detail?.description===e.answer.text)&&<p>{e.answer.text}</p>}
+              {e.answer.cards?.map(c=><article key={c.id} className={c.detail?'ep-duft ep-duft-detail':'ep-duft'}>
+                <div className={c.detail?'ep-detail-heading':undefined}>
+                  <div>
+                    <small>{c.brand}{c.concentration?` · ${concentrations[c.concentration]??c.concentration}`:''}</small>
+                    <a href={href('product/'+c.id)} target="_blank" rel="noreferrer">{c.name} <ArrowUpRight size={14}/></a>
+                    {c.perfumer&&<p>{t('Парфюмер','Parfümeur')}: {c.perfumer}</p>}
+                  </div>
+                  {c.detail?.image&&<Image className="ep-detail-bottle" src={c.detail.image} alt="" width={58} height={72}/>}
+                </div>
+                {c.detail?<>
+                  {c.detail.description&&<p className="ep-detail-description">{c.detail.description}</p>}
+                  {Boolean(c.pyramid?.length)&&<NotePictures notes={c.pyramid!} language={language}/>}
+                  {notePyramid(c,false)}
+                  {Boolean(c.formats.length)&&<details className="ep-detail-price" open={c.detail.priceOpen||undefined}>
+                    <summary><span className="ep-price-closed">{t('Узнать цену','Preis ansehen')}</span><span className="ep-price-open">{t('Скрыть цены','Preise ausblenden')}</span></summary>
+                    {formatList(c)}
+                  </details>}
+                </>:<>
+                  {c.group?.length?<p>{t('Семейство','Duftfamilie')}: {c.group.join(', ')}</p>:null}
+                  {c.matches.length>0&&<p>{t('Совпало','Passt zu')}: {c.matches.join(', ')}</p>}
+                  {notePyramid(c,true)}
+                  {formatList(c)}
+                </>}
               </article>)}
               {e.answer.referenceSource&&/^https:\/\//.test(e.answer.referenceSource)&&<a className="ep-text-button" href={e.answer.referenceSource} target="_blank" rel="noreferrer">{t('Источник профиля аромата','Quelle zum Duftprofil')} <ArrowUpRight size={13}/></a>}
               {e.answer.directionPicker&&entries.at(-1)?.id===e.id&&mode==='chat'&&
