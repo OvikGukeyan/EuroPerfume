@@ -126,7 +126,7 @@ export function guideFragrance(question:string,lang:Language,data:Fragrance[],pr
   return {...answer,text:preference+answer.text,followup:marker+JSON.stringify({stage:'styles',limit,directions:dirs,screen:filter,flavor,accent,...excluded&&{exclusions:excluded}})};
  };
  if(restart.test(q))return intro();
- if(shoppingIntent.test(q))return run();
+ if(shoppingIntent.test(q)||/^@catalog-item:\d{1,10}$/u.test(question))return run();
  const clues=directionCluesFromText(question);
  const bareDirection=/^(?:вроде |скорее |eher |etwas )?(?:кожан[а-я]*|кожа|замш[а-я]*|древесн[а-я]*|цветоч[а-я]*|ledrig[\p{L}]*|wildleder|holzig[\p{L}]*|blumig[\p{L}]*|zitrisch[\p{L}]*)$/u.test(q);
  const pastReference=clues.length&&(memoryClue.test(q)||bareDirection||['recent','clarify','pref','pick','contrast'].includes(ctx?.stage??''));

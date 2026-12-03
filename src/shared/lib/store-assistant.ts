@@ -1,5 +1,6 @@
 import {gourmandAccentMatch,hasListedSpice,matchDirections,type DirectionPicker,type GourmandAccent} from './assistant-directions';
 import {checkoutFaq} from './assistant-checkout-faq';
+import {catalogName,lookupCatalogName,type CatalogName} from './assistant-name-search';
 import type {PersianGoldGiftState} from './persian-gold-gift';
 export type Language = 'ru' | 'de';
 export type Label = Record<Language, string>;
@@ -12,7 +13,7 @@ export type Fragrance = {
 export type Card = Omit<Fragrance, 'gender' | 'tags' | 'formats' | 'notes' | 'families'> & {
   formats: Format[]; matches: string[]; pyramid?: {name: string; stage: string}[]; group?: string[];
 };
-export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean; choices?: string[]; replyPrompt?: boolean; directionPicker?: DirectionPicker; referenceSource?: string};
+export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean; choices?: string[]; catalogOptions?: CatalogName[]; replyPrompt?: boolean; directionPicker?: DirectionPicker; referenceSource?: string};
 export const fold = (s: string) => s.toLowerCase().replace(/ß/g,'ss').replace(/ё/g,'е').normalize('NFD')
   .replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const stem = (s:string) => s.replace(/(?<=[а-я]{4})(иями|ями|ами|ого|ому|ыми|ими|ый|ий|ая|ое|ые|ый|ом|ой|ою|ую|ей|ью|ий|ые|и|ы|у|е|а|я|о)$/u,'');
@@ -141,7 +142,11 @@ export const requiresConfirmedStock=(text:string)=>/(?:точно в налич|
 export type Similarity = {notes:Label[]; families:Label[]; excludeIds:number[]};
 export function recommend(input:string,lang:Language,data:Fragrance[],previous?:string,similarity?:Similarity,directionIds?:string[],gourmandAccent?:GourmandAccent): Answer {
   const current=fold(input);
-  const q0=(previous && /^(а |и |тогда |лучше |только |теперь |а$|und |statt |lieber |nur |дешевле|без |ohne |\d+\s*(ml|мл)|до \d|bis \d)/u.test(current))?previous+' '+input:input;
+  const pickedId=input.match(/^@catalog-item:(\d{1,10})$/u)?.[1];
+  const selectedProduct=pickedId?data.find(r=>r.id===Number(pickedId)&&r.formats.length):undefined;
+  if(pickedId&&!selectedProduct)return {text:ru(lang,'Этой карточки больше нет в каталоге. Введите название ещё раз.','Dieser Duft steht nicht mehr im Katalog. Gib den Namen bitte erneut ein.'),replyPrompt:true};
+  const choiceQuery=previous?.startsWith('@catalog-name:')?previous.slice(14):'';
+  const q0=selectedProduct?[selectedProduct.name,choiceQuery].filter(Boolean).join(' '):(previous && !previous.startsWith('@catalog-name:') && /^(а |и |тогда |лучше |только |теперь |а$|und |statt |lieber |nur |дешевле|без |ohne |\d+\s*(ml|мл)|до \d|bis \d)/u.test(current))?previous+' '+input:input;
   const q=norm(q0);
   const raw=fold(q0);
   const wantsPyramid=/(?:пирамид|какие ноты|ноты у|какой парфюмер|кто создал|wer hat|duftpyramide|kopfnoten|welche noten|what notes)/u.test(current);
@@ -175,12 +180,45 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
   // Prefer family over an identically spelled grouping; otherwise use the exact catalog term.
   const filters=[...noteMap.values()].filter(x=>x.type!=='tag'||![...noteMap.values()].some(y=>y.type==='family'&&x.term===y.term));
   const unknownPerfumer=!perfumerMatch && !exact && /(?:парфюмер[а-я]* |kreiert von |parfumeur |parfumer |perfumer )/u.test(raw);
-  if(unknownPerfumer) return {...noMatch(lang),followup:q0};
   const availabilityQuestion=/(?:^(?:есть|имеется) |есть ли|у вас есть|в наличии ли|купить отдельно|habt ihr|gibt es|separat kaufen|einzeln kaufen|is .*available|do you have)/u.test(raw);
+  // The guided details/catalog modes are explicitly about a name. Ordinary
+  // recommendation requests still use note/family filters, not near-spellings.
+  const enabledNameSearch=!directionIds?.length&&!similarity&&!perfumerMatch&&!exact&&
+    (wantsPyramid||(availabilityQuestion&&!filters.length)||(!filters.length&&!gender&&!kind&&!confirmedOnly));
+  const resolveName=enabledNameSearch
+    ?lookupCatalogName(q0,(brandMatch?fragrances.filter(r=>r.brand===brandMatch):fragrances).map(catalogName),true)
+    :undefined;
+  if(selectedProduct||resolveName?.options.length){
+    const hits=selectedProduct?[catalogName(selectedProduct)]:resolveName!.options;
+    const matchedFormats=(id:number)=>fragrances.find(r=>r.id===id)!.formats
+      .filter(o=>(!kind||o.kind===kind)&&(!ml||o.ml===ml)&&o.cents<=max&&(!confirmedOnly||o.physicalStock===true))
+      .sort((a,b)=>a.cents-b.cents||a.ml-b.ml);
+    const available=hits.filter(o=>(!concentration||fold(o.concentration??'').includes(concentration))&&matchedFormats(o.id).length>0);
+    if(!available.length){
+      return {text:ru(lang,confirmedOnly?'Совпадение по названию есть, но подтвердить нужный остаток не могу.':'Нашёл совпадение по названию, но не по запрошенному объёму, формату или бюджету.',
+        confirmedOnly?'Der Name passt, aber der angefragte Bestand ist nicht bestätigt.':'Der Name passt, aber nicht die gewünschte Größe, Variante oder das Budget.'),
+        followup:q0.slice(-450),replyPrompt:true};
+    }
+    if(!selectedProduct&&(!resolveName!.confident||available[0].id!==hits[0].id)){
+      return {text:ru(lang,'Нашёл похожие названия в нашем каталоге. О каком аромате рассказать?','Ich habe ähnliche Namen in unserem Katalog gefunden. Welchen Duft möchtest du sehen?'),
+        catalogOptions:available,followup:'@catalog-name:'+q0.slice(-400)};
+    }
+    const r=fragrances.find(x=>x.id===available[0].id)!;
+    return {
+      text:selectedProduct?ru(lang,'Вот что указано в карточке аромата.','Das steht in unserer Duftkarte.'):
+        ru(lang,`Похоже, вы имели в виду ${r.name} от ${r.brand}. Вот его карточка.`,`Du meinst vermutlich ${r.name} von ${r.brand}. Hier sind die Details.`),
+      cards:[{...catalogName(r),perfumer:r.perfumer,formats:matchedFormats(r.id).slice(0,8),matches:[],
+        pyramid:r.notes.map(n=>({name:n[lang]||n.ru,stage:n.stage})),group:r.families.map(f=>f[lang]||f.ru)}],
+      followup:(selectedProduct?q0:`${r.name} ${q0}`).slice(-450),
+    };
+  }
+  if(unknownPerfumer) return {...noMatch(lang),followup:q0};
+  if(wantsPyramid&&!exact&&!perfumerMatch&&!filters.length)
+    return {text:ru(lang,'Не нашёл такого названия в каталоге. Напишите хотя бы часть названия или бренд, и я проверю ещё раз.',
+      'Ich finde diesen Namen nicht im Katalog. Nenne einen Teil des Namens oder die Marke.'),replyPrompt:true};
   if(availabilityQuestion && !exact && !perfumerMatch && !filters.length && (!brandMatch || q
     .split(' ').filter(Boolean).some(word=>!aliases(brandMatch).some(k=>k.split(' ').includes(word)) &&
     !/^(?:есть|ли|у|вас|в|налич|наличии|от|что|аромат|духи|парфюм|бренд|отливант|пробник|флакон|оригинальн|мл|ml|\d+|habt|ihr|gibt|es|auf|lager|von|duft|parfum|do|you|have|any|from|is|available|the|brand|abfullung)$/u.test(word)))) return {...noMatch(lang),followup:q0};
-  if(wantsPyramid&&!exact&&!perfumerMatch&&!filters.length) return noMatch(lang);
   if(!directionIds?.length&&!similarity&&!exact&&!brandMatch&&!perfumerMatch&&!filters.length&&!gender&&!kind&&!ml&&max===Infinity) return unsure(lang);
   if (!directionIds?.length && !exact && !brandMatch && !perfumerMatch && !filters.length && /(?:[\p{L}] с нот|с ароматом |mit duftnoten |ohne |без )/u.test(raw)) return unsure(lang);
   const compare=(target:Label[],items:Label[])=>target.filter((ref,i)=>target.findIndex(other=>scentKey(other)===scentKey(ref))===i && items.some(item=>scentAliases(ref).some(k=>scentAliases(item).includes(k))));

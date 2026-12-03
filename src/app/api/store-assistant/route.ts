@@ -2,6 +2,7 @@ import {NextRequest, NextResponse} from 'next/server';
 import {z} from 'zod';
 import {isGiftCampaignQuestion} from '@/src/shared/lib/assistant-checkout-faq';
 import {guideFragrance} from '@/src/shared/lib/assistant-guided-selection';
+import {catalogName} from '@/src/shared/lib/assistant-name-search';
 import {faq,type Answer} from '@/src/shared/lib/store-assistant';
 import {persianGoldGiftState} from '@/src/shared/server-lib/persian-gold-gift';
 import {storeAssistantCatalog} from '@/src/shared/server-lib/store-assistant-catalog';
@@ -34,7 +35,17 @@ function freshCatalog(){
   }
   return catalog;
 }
-const isUnanswered=(a:Answer)=>Boolean(a.support||(!a.cards?.length&&!a.choices?.length&&/не удалось надёжно определить|nicht sicher zuordnen|не нашлось|нет доступных совпадений|kein passender Duft|nicht[s]? Ähnliches|не нашёл|не удалось получить|Keine Antwort/iu.test(a.text)));
+// Only fields already visible to shoppers. Typeahead runs in the browser,
+// keeping partially typed queries out of requests and review storage.
+export async function GET() {
+  try {
+    const names=(await freshCatalog()).filter(row=>row.formats.length>0).map(catalogName);
+    return NextResponse.json({names},{headers:{...headers,'Cache-Control':'public, max-age=60, s-maxage=60'}});
+  }catch{
+    return NextResponse.json({names:[]},{status:503,headers});
+  }
+}
+const isUnanswered=(a:Answer)=>Boolean(a.support||(!a.cards?.length&&!a.choices?.length&&!a.catalogOptions?.length&&/не нашёл такого названия|ich finde diesen namen nicht|не удалось надёжно определить|nicht sicher zuordnen|не нашлось|нет доступных совпадений|kein passender Duft|nicht[s]? Ähnliches|не нашёл|не удалось получить|Keine Antwort/iu.test(a.text)));
 
 export async function POST(req:NextRequest) {
   const origin=req.headers.get('origin');
