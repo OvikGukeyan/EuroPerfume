@@ -28,3 +28,13 @@
 .ep-live-footer a{text-decoration:underline}
 @media(min-width:621px){.ep-assistant-live .ep-reopen{right:28px;bottom:82px}}
 @media(max-width:620px){.ep-assistant-live .ep-assistant-shell{right:6px;bottom:max(6px,env(safe-area-inset-bottom));width:calc(100vw - 12px);height:calc(100dvh - max(13px,env(safe-area-inset-bottom)));}}
+
+.ep-direction-picker{margin-top:8px;min-width:0}
+.ep-direction-picker .ep-help-next{gap:5px}
+.ep-direction-picker .ep-direction-chip{display:inline-flex;gap:4px;align-items:center;padding:5px 8px;min-height:28px}
+.ep-direction-picker .ep-direction-chip[aria-pressed=true]{background:#e8dfee;border-color:#785c89;color:#3b2548;font-weight:650}
+.ep-direction-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px 11px;margin-top:8px}
+.ep-direction-actions .ep-primary{margin-left:auto;white-space:nowrap;min-height:32px}
+.ep-direction-actions .ep-primary:disabled{opacity:.52}
+.ep-direction-actions [aria-expanded=true] svg{transform:rotate(180deg)}
+@media(max-width:620px){.ep-direction-picker .ep-direction-chip{min-height:34px}}

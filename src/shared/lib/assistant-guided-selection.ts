@@ -1,17 +1,19 @@
+import {directionMarker,getDirectionPicker,getGourmandPicker,gourmandExplanation,gourmandProfilesFromText,isGourmandProfile,parseDirectionSelection,readGourmandAccent,validDirectionIds,type GourmandAccent} from './assistant-directions';
 import {aliases,contains,fold,norm,recommend,requiresConfirmedStock,type Answer,type Fragrance,type Label,type Language} from './store-assistant';
 import {externalReferences} from './assistant-fragrance-references';
 
 type Ref={name:string; notes:Label[]; families:Label[]; ids:number[]; source?:string; key:string; variant:string};
-type Stage='pref'|'recent'|'direction'|'contrast'|'clarify'|'pick';
-type Context={stage:Stage; limit:string; key?:string; variantKeys?:string[]};
+type Stage='pref'|'recent'|'direction'|'contrast'|'clarify'|'pick'|'styles'|'gourmand'|'gourmand-accent';
+type Context={stage:Stage; limit:string; key?:string; variantKeys?:string[]; directions?:string[]; screen?:string; accent?:GourmandAccent};
 const marker='@duft:';
 const invalid=(x:unknown)=>typeof x!=='string'||x.length>70;
 function decode(value?:string):Context|undefined {
  if(!value?.startsWith(marker))return;
  try {
   const x=JSON.parse(value.slice(marker.length));
-  if(['pref','recent','direction','contrast','clarify','pick'].includes(x?.stage) &&
-   !invalid(x.limit) && (x.key===undefined||!invalid(x.key)) &&
+  if(['pref','recent','direction','contrast','clarify','pick','styles','gourmand','gourmand-accent'].includes(x?.stage) &&
+   !invalid(x.limit) && (x.accent===undefined||['sweet','wood-spice'].includes(x.accent)) && (x.directions===undefined||validDirectionIds(x.directions)) &&
+   (x.screen===undefined||(typeof x.screen==='string'&&x.screen.length<=120)) && (x.key===undefined||!invalid(x.key)) &&
    (x.variantKeys===undefined||(Array.isArray(x.variantKeys)&&x.variantKeys.length<=6&&x.variantKeys.every((k:unknown)=>!invalid(k))))) return x as Context;
  } catch { /* discard obsolete or malformed client state */ }
 }
@@ -58,8 +60,12 @@ export function guideFragrance(question:string,lang:Language,data:Fragrance[],pr
  const profile=(ctx||start.test(q)||wears.test(q)||similar.test(q))?refs(data):[];
  const optionSame=t('В том же направлении','In derselben Richtung');
  const optionDifferent=t('В другом направлении','In eine andere Richtung');
- const basicOptions=[t('Цитрусовые','Zitrisch'),t('Цветочные','Blumig'),t('Древесные','Holzig'),t('Гурманские','Gourmand')];
- const askStyle=(stage:'contrast'|'pick',msg?:string)=>reply(msg??t('Какое направление хочется попробовать: цитрусовое, цветочное, древесное или гурманское? Можете также назвать ноту, которую любите.','Welche Richtung möchten Sie probieren: zitrisch, blumig, holzig oder gourmand? Sie können auch eine Lieblingsnote nennen.'),{stage,limit},basicOptions);
+ const openPicker=(stage:'pref'|'contrast'|'pick',msg:string)=>{
+  const picker=getDirectionPicker(data,lang);
+  const unknown=stage==='pref'?[t('Пока не знаю','Weiß ich noch nicht')]:[];
+  return {...reply(msg,{stage,limit},[...picker.quick.map(d=>d.label),...unknown]),...(picker.all.length?{directionPicker:picker}:{})};
+ };
+ const askStyle=(stage:'contrast'|'pick',msg?:string)=>openPicker(stage,msg??t('Какое направление хочется попробовать? Можно выбрать несколько или назвать любимую ноту.','Welche Richtung möchten Sie probieren? Sie können mehrere auswählen oder eine Lieblingsnote nennen.'));
  const askRecent=(msg?:string)=>reply(msg??t('Тогда начнём с того, что вы уже знаете. Каким ароматом вы пользуетесь сейчас или пользовались раньше? Достаточно названия с флакона.','Dann fangen wir mit einem bekannten Duft an. Welchen Duft tragen Sie gerade oder haben Sie früher gerne getragen? Der Name auf dem Flakon genügt.'),{stage:'recent',limit});
  const askDirection=(ref:Ref)=> {
   const notes=ref.notes.slice(0,3).map(n=>n[lang]||n.ru).join(', ');
@@ -87,10 +93,68 @@ export function guideFragrance(question:string,lang:Language,data:Fragrance[],pr
   const normalized=(/^(?:что нибудь |etwas )?(?:свежее|свежий|свежие|frisch|frischer)$/u.test(q))?t('Цитрусовые','Zitrisch'):question;
   return recommend(limit+' '+normalized,lang,data);
  };
+ const selected=parseDirectionSelection(question);
+ const skipFlavor=t('Любой гурманский','Jede Gourmand-Richtung');
+ const screen=(q0:string)=>[(ctx?.screen??''),q0].join(' ').replace(/[\p{Cc}"\\]/gu,' ').trim().slice(-110);
+ const askGourmand=(dirs:string[],filter='',message?:string):Answer=>{
+  const picker=getGourmandPicker(data,lang);
+  return {...reply(message??t('Какой гурманский аромат вам ближе? Например, ваниль и крем, кофе с шоколадом или что-то ореховое. Можно выбрать несколько или написать, какие ноты вам нравятся.','Welche Gourmand-Richtung mögen Sie: etwa Vanille und Creme, Kaffee und Schokolade oder etwas Nussiges? Wählen Sie gerne mehrere oder nennen Sie Ihre Lieblingsnoten.'),{stage:'gourmand',limit,directions:dirs,screen:filter},[skipFlavor]),...(picker.all.length?{directionPicker:picker}:{})};
+ };
+ const askAccent=(dirs:string[],filter='')=>reply(t('А какой акцент хочется: более сладкий, как десерт, или с древесными и пряными нотами? Можно пропустить или сразу уточнить объём и бюджет.','Welchen Akzent möchten Sie: eher süß wie ein Dessert oder holzig-würzig? Sie können auch überspringen oder Größe und Budget angeben.'),{stage:'gourmand-accent',limit,directions:dirs,screen:filter},[t('Более сладкий','Eher süß'),t('Древесно-пряный акцент','Holzig-würzig'),t('Без разницы','Egal')]);
+ const styleResults=(dirs:string[],filter='',accent?:GourmandAccent):Answer=>{
+  const answer=recommend([filter,limit].filter(Boolean).join(' '),lang,data,undefined,undefined,dirs,accent);
+  if(!answer.cards?.length){
+   if(dirs.some(d=>d==='gourmand'||isGourmandProfile(d))){
+    const parents=[...dirs.filter(d=>!isGourmandProfile(d)&&d!=='gourmand'),'gourmand'];
+    return askGourmand(parents,filter,answer.text+' '+t('Хотите выбрать другой гурманский профиль?','Möchten Sie eine andere Gourmand-Richtung probieren?'));
+   }
+   return askStyle('pick',answer.text);
+  }
+  return {...answer,followup:marker+JSON.stringify({stage:'styles',limit,directions:dirs,screen:filter,accent})};
+ };
  if(shoppingIntent.test(q))return run();
+ if(ctx?.stage==='gourmand'&&ctx.directions&&!start.test(q)){
+  const explanation=gourmandExplanation(question,lang);
+  if(explanation)return askGourmand(ctx.directions,ctx.screen,explanation+' '+t('Что вам ближе?','Was gefällt Ihnen eher?'));
+  if(q===fold(skipFlavor)||unsure.test(q))return styleResults(ctx.directions,ctx.screen);
+  const variants=selected?.every(isGourmandProfile)?selected:question.startsWith(directionMarker)?[]:gourmandProfilesFromText(question);
+  if(variants.length){
+   const dirs=[...ctx.directions.filter(d=>d!=='gourmand'),...variants];
+   const filter=selected?ctx.screen:screen(question);
+   const accent=readGourmandAccent(question);
+   return accent?styleResults(dirs,filter,accent==='any'?undefined:accent):askAccent(dirs,filter);
+  }
+  return askGourmand(ctx.directions,question.startsWith(directionMarker)?ctx.screen:screen(question),
+   t('Выберите десертное направление или назовите любимую ноту, например кофе. Можно и пропустить уточнение.','Wählen Sie eine Dessertrichtung oder nennen Sie eine Lieblingsnote, etwa Kaffee. Sie können die Frage auch überspringen.'));
+ }
+ if(ctx?.stage==='gourmand-accent'&&ctx.directions&&!start.test(q)){
+  const accent=readGourmandAccent(question);
+  const filter=accent||unsure.test(q)?ctx.screen:screen(question);
+  if(accent||unsure.test(q))return styleResults(ctx.directions,filter,accent==='any'?undefined:accent);
+  if(gourmandProfilesFromText(question).length || limit!==ctx.limit)return styleResults(ctx.directions,filter);
+  return askAccent(ctx.directions,filter);
+ }
+ if(question.startsWith(directionMarker)){
+  if(!selected||!ctx||!['pref','pick','contrast'].includes(ctx.stage)||selected.some(isGourmandProfile))return askStyle('pick');
+  return selected.includes('gourmand')&&getGourmandPicker(data,lang).all.length?askGourmand(selected):styleResults(selected);
+ }
+ if(ctx?.stage==='styles'&&ctx.directions&&!start.test(q)){
+  const accent=readGourmandAccent(question);
+  return styleResults(ctx.directions,screen(question),accent==='any'?undefined:accent??ctx.accent);
+ }
+ if(/(?:^| )(?:гурманск[а-я]*|gourmand(?:ig)?)(?: |$)/u.test(q)
+  &&!/(?:без|ohne|не люблю|не хочу) /u.test(q)&&getGourmandPicker(data,lang).all.length){
+  const variants=gourmandProfilesFromText(question);
+  const explanation=gourmandExplanation(question,lang);
+  if(explanation)return askGourmand(['gourmand'],undefined,explanation+' '+t('Что вам ближе?','Was gefällt Ihnen eher?'));
+  if(!variants.length)return askGourmand(['gourmand']);
+  const accent=readGourmandAccent(question);
+  return accent?styleResults(variants,screen(question),accent==='any'?undefined:accent):askAccent(variants,screen(question));
+ }
+
  if(ctx?.stage==='direction') {
   const ref=profile.find(r=>r.key===ctx.key);
-  if(contrast.test(q))return askStyle('contrast',t('Давайте попробуем другое направление. Что ближе: цитрусовое, цветочное, древесное или гурманское?','Probieren wir eine andere Richtung. Was liegt Ihnen näher: zitrisch, blumig, holzig oder gourmand?'));
+  if(contrast.test(q))return askStyle('contrast',t('Давайте попробуем другое направление. Что вам ближе? Можно выбрать несколько вариантов.','Probieren wir eine andere Richtung. Sie können mehrere Richtungen auswählen.'));
   if(ref&&(similar.test(q)||/^(?:да|ja|gern|gerne)$/u.test(q)||/(?:^| )(?:без|ohne) /u.test(q)||limit!==(ctx.limit??''))) {
    const screen=/(?:^| )(?:без|ohne) /u.test(q)?question:'';
    const result=recommend([limit,screen].filter(Boolean).join(' '),lang,data,undefined,{notes:ref.notes,families:ref.families,excludeIds:ref.ids});
@@ -122,7 +186,7 @@ export function guideFragrance(question:string,lang:Language,data:Fragrance[],pr
   }
   if(ctx?.stage==='pick'||ctx?.stage==='contrast')return askStyle('pick',t('Можем начать с небольшого пробника. Какое направление выбрать?','Wir können mit einer kleinen Probe beginnen. Welche Duftrichtung passt?'));
   if(ctx?.stage==='pref'&&!start.test(q))return askRecent();
-  return reply(t('Давайте подберём аромат. Что вам обычно нравится: свежие, цветочные, древесные или сладкие ароматы? Если пока не знаете, так и скажите.','Finden wir einen Duft für Sie. Was mögen Sie eher: frische, blumige, holzige oder süße Düfte? Wenn Sie es noch nicht wissen, ist das völlig in Ordnung.'),{stage:'pref',limit},[...basicOptions,t('Пока не знаю','Weiß ich noch nicht')]);
+  return openPicker('pref',t('Давайте подберём аромат. Что вам обычно нравится? Можно выбрать несколько направлений или описать их своими словами.','Finden wir einen Duft für Sie. Was mögen Sie? Sie können mehrere Duftrichtungen auswählen oder eigene Vorlieben beschreiben.'));
  }
  return run();
 }
