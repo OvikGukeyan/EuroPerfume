@@ -6,7 +6,9 @@
   "scripts": {
     "test:supplier-import": "tsx --test tests/supplier-import.test.ts tests/supplier-pilot-plan.test.ts tests/bottle-inquiry.test.ts",
     "test:supplier-ordering": "tsx --test tests/supplier-ordering.test.ts",
-    "prebuild": "prisma generate && npm run test:supplier-import && npm run test:supplier-ordering && tsx --test tests/fragrance-variants.test.ts tests/full-bottle.test.ts tests/minimum-order.test.ts tests/vat-catalog-cutover.test.ts tests/decant-packs.test.ts",
+    "prebuild": "npm run prepare:assistant-ocr && prisma generate && npm run test:supplier-import && npm run test:supplier-ordering && tsx --test tests/fragrance-variants.test.ts tests/full-bottle.test.ts tests/minimum-order.test.ts tests/vat-catalog-cutover.test.ts tests/decant-packs.test.ts",
+    "prepare:assistant-ocr": "node scripts/stage-assistant-ocr-assets.mjs",
+    "predev": "npm run prepare:assistant-ocr",
     "dev": "next dev",
     "build": "npm run test:black-friday && npm run test:day-offer && npm run test:promotions && npm run test:ingredients && npm run test:coupon-policy && npm run test:branch15-limit && npm run test:club && npm run test:club-emails && npm run test:registration-single-email && npm run test:club-workflow && npm run test:legacy-newsletter && npm run test:admin-notifications && npm run test:order-notifications && npm run test:day-offer-search && npm run test:weekly-luxury-hero && npm run test:bottle-background && npm run test:mobile-weekly-parity && npm run test:preinvoice-reservations && next build",
     "postbuild": "next-sitemap --config next-sitemap.config.cjs",
@@ -62,6 +64,8 @@
     "@radix-ui/react-tooltip": "^1.1.8",
     "@stripe/stripe-js": "^4.9.0",
     "@supabase/supabase-js": "^2.49.1",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/rus": "1.0.0",
     "@types/bcrypt": "^5.0.2",
     "@types/qs": "^6.9.16",
     "axios": "^1.7.4",
@@ -93,12 +97,14 @@
     "react-stars": "^2.2.5",
     "react-use": "^17.5.1",
     "resend": "^4.0.1-alpha.0",
+    "sharp": "^0.34.5",
     "tailwind-merge": "^2.6.0",
     "tailwindcss-animate": "^1.0.7",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0",
     "vaul": "^1.1.2",
     "zod": "^3.24.2",
-    "zustand": "^4.5.4",
-    "sharp": "^0.34.5"
+    "zustand": "^4.5.4"
   },
   "devDependencies": {
     "@prisma/client": "^7.2.0",

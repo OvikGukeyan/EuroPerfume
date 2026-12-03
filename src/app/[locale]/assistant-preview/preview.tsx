@@ -6,10 +6,11 @@ import {AuthModal} from '@/src/shared/components/shared/modals/auth-modal';
 import {AssistantDirections} from './directions';
 import {isDictationPanelStatus,useDictation,type DictationStatus} from './use-dictation';
 import {DictationPanel} from './dictation-panel';
+import {AssistantPhotoLookup} from './assistant-photo-lookup';
 import {FormEvent,type KeyboardEvent,useEffect,useId,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import {keepChatElementVisible,positionChatAboveKeyboard} from './chat-viewport';
-import {ArrowUp,ArrowUpRight,Check,ChevronLeft,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Minus,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
+import {ArrowUp,ArrowUpRight,Camera,Check,ChevronLeft,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Minus,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
 import {findCatalogNames,type CatalogName} from '@/src/shared/lib/assistant-name-search';
 import {fragranceNoteBackground,fragranceNoteVisual} from '@/src/shared/lib/fragrance-note-visual';
 import type {Answer,Card,Language} from '@/src/shared/lib/store-assistant';
@@ -132,6 +133,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const {data:session,status:sessionStatus}=useSession();
   const userId=session?.user?.id;
   const [dialog,setDialog]=useState(!live);
+  const [photoFor,setPhotoFor]=useState<'main'|'inline'|null>(null);
   const [access,setAccess]=useState<Access>('choose');
   const [login,setLogin]=useState(false);
   const [loginRequested,setLoginRequested]=useState(false);
@@ -177,6 +179,11 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const dictation=useDictation(language);
   const cancelDictation=dictation.cancel;
   const dictationLabel=t('Надиктовать сообщение','Nachricht diktieren');
+  const photoLabel=t('Найти аромат по фото','Duft per Foto finden');
+  const photoButton=(field:'main'|'inline')=><button type="button" className="ep-photo-button" aria-label={photoLabel}
+    title={photoLabel} onMouseDown={event=>event.preventDefault()} onClick={()=>{cancelDictation();setPhotoFor(field);}}>
+    <Camera size={17} aria-hidden="true"/>
+  </button>;
   const micStatus=(field:'main'|'inline')=>{
     const v=dictation.state;
     const label=v?.field===field?dictationMessages[v.status]?.[language==='ru'?0:1]:undefined;
@@ -191,12 +198,13 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const readyAccount=access==='account'&&account?.userId===userId&&Boolean(userId);
   const needsAccess=live&&access!=='guest'&&!readyAccount;
   useEffect(()=>{
-    if(!dialog||needsAccess||historyOpen||mode==='team'||mode==='tracking')cancelDictation();
+    if(!dialog||needsAccess||historyOpen||mode==='team'||mode==='tracking'){cancelDictation();setPhotoFor(null);}
   },[cancelDictation,dialog,needsAccess,historyOpen,mode]);
   const namesLabel=t('Варианты из каталога','Vorschläge aus dem Katalog');
   const selectName=(item:CatalogName)=>void ask([item.name,catalogDetail(item)].filter(Boolean).join(' · '),'chat','@catalog-item:'+item.id);
-  const inlineSuggestions=useNameSuggestions(inlineReply,catalogNames??[],Boolean(replyFor)&&!busy&&!dictation.panelField,selectName);
-  const mainSuggestions=useNameSuggestions(question,catalogNames??[],!replyFor&&!busy&&!dictation.panelField,selectName);
+  const inlineSuggestions=useNameSuggestions(inlineReply,catalogNames??[],Boolean(replyFor)&&!busy&&!dictation.panelField&&!photoFor,selectName);
+  const mainSuggestions=useNameSuggestions(question,catalogNames??[],!replyFor&&!busy&&!dictation.panelField&&!photoFor,selectName);
+  const photoPanel=<AssistantPhotoLookup language={language} names={catalogNames??[]} onSelect={selectName} onClose={()=>setPhotoFor(null)}/>;
   useEffect(()=>{
     if(!dialog||catalogNames)return;
     const controller=new AbortController();
@@ -217,8 +225,8 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   useEffect(()=>{
     const log=chatLog.current;
     const panel=log?.querySelector<HTMLElement>('.ep-inline-reply');
-    if(dictation.panelField==='inline'&&log&&panel)keepChatElementVisible(log,panel);
-  },[dictation.panelField,dictation.state?.transcript]);
+    if((dictation.panelField==='inline'||photoFor==='inline')&&log&&panel)keepChatElementVisible(log,panel);
+  },[dictation.panelField,dictation.state?.transcript,photoFor]);
   const href=(path:string)=>path.startsWith('/')?(live?'':store)+path:`${live?'':store}/${language}/${path}`;
   const persist=(next:Conversation[])=>{
     setHist(next);
@@ -316,7 +324,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     setShareReview(false);setExpanded(false);hideChat();
   }
   function openInline(id:string){
-    cancelDictation();
+    cancelDictation();setPhotoFor(null);
     // Keeping focus in the tap handler lets iOS open its keyboard without
     // scrolling the entire storefront to the field.
     flushSync(()=>setReplyFor(id));
@@ -395,7 +403,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     finally{if(epoch===scope.current){setSaving(false);setClearConfirm(false);}}
   }
   function closeInline(restoreFocus=false){
-    cancelDictation();
+    cancelDictation();setPhotoFor(null);
     setReplyFor(null);setInlineReply('');
     if(restoreFocus)requestAnimationFrame(()=>replyButton.current?.focus({preventScroll:true}));
   }
@@ -571,12 +579,13 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
               {(e.answer.consultationChoices||(e.answer.replyPrompt&&!e.answer.choices?.length&&!e.answer.catalogOptions?.length&&!e.answer.directionPicker))&&entries.at(-1)?.id===e.id&&
                 mode!=='tracking'&&mode!=='team'&&!busy&&(
                 replyFor===e.id
-                  ?<form className="ep-inline-reply" onSubmit={event=>{event.preventDefault();if(!dictation.panelField)void ask(inlineReply);}}>
-                    {dictation.panelField==='inline'?voicePanel('inline'):<div className="ep-inline-reply-field">
+                  ?<form className="ep-inline-reply" onSubmit={event=>{event.preventDefault();if(!dictation.panelField&&!photoFor)void ask(inlineReply);}}>
+                    {photoFor==='inline'?photoPanel:dictation.panelField==='inline'?voicePanel('inline'):<div className="ep-inline-reply-field">
                       <input ref={inlineInput} {...inlineSuggestions.input} aria-label={t('Ответ на вопрос','Antwort auf die Frage')}
                         placeholder={e.answer.consultationChoices?t('Что изменить в подборе?','Was soll sich ändern?'):t('Напишите ответ…','Antwort eingeben…')} value={inlineReply}
                         onChange={event=>{cancelDictation();setInlineReply(event.target.value);inlineSuggestions.changed();}} maxLength={350}
                         onKeyDown={event=>{if(!inlineSuggestions.handleKey(event)&&event.key==='Escape'){event.preventDefault();closeInline(true);}}}/>
+                      {photoButton('inline')}
                       <DictationButton keepFocus={Boolean(inlineSuggestions.options.length)} label={dictationLabel} onClick={()=>dictation.start('inline',inlineReply)}/>
                       <button type="submit" className="ep-primary" aria-label={t('Отправить ответ','Antwort senden')} onMouseDown={event=>{if(inlineSuggestions.options.length)event.preventDefault();}} disabled={!inlineReply.trim()}><ArrowUp size={16}/></button>
                     </div>}
@@ -624,9 +633,9 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
             <button type="button" disabled={busy} onClick={()=>choose('catalog')}><Search size={14}/>{t('Проверка товара в каталоге','Produkt im Katalog prüfen')}</button>
             <button type="button" disabled={busy} onClick={()=>choose('details')}><Sparkles size={14}/>{t('Детали парфюма','Details zum Duft')}</button>
           </div>
-          {!replyFor&&<>{dictation.panelField==='main'?<div className="ep-voice-main">{voicePanel('main')}</div>:<form className="ep-assistant-input" onSubmit={e=>{e.preventDefault();void ask(question);}}>
+          {!replyFor&&<>{photoFor==='main'?<div className="ep-voice-main">{photoPanel}</div>:dictation.panelField==='main'?<div className="ep-voice-main">{voicePanel('main')}</div>:<form className="ep-assistant-input" onSubmit={e=>{e.preventDefault();void ask(question);}}>
             <input ref={inputRef} {...mainSuggestions.input} onKeyDown={mainSuggestions.handleKey} aria-label={t('Твой вопрос','Deine Frage')} placeholder={mode==='catalog'||mode==='details'?t('Точное название аромата…','Genauer Name des Dufts…'):t('Задайте любой вопрос…','Stelle deine Frage…')} value={question} onChange={e=>{cancelDictation();setQuestion(e.target.value);mainSuggestions.changed();}} maxLength={350}/>
-            {!busy&&<DictationButton keepFocus={Boolean(mainSuggestions.options.length)} label={dictationLabel} onClick={()=>dictation.start('main',question)}/>}
+            {!busy&&<>{photoButton('main')}<DictationButton keepFocus={Boolean(mainSuggestions.options.length)} label={dictationLabel} onClick={()=>dictation.start('main',question)}/></>}
             <button aria-label={t('Отправить','Senden')} type="submit" onMouseDown={event=>{if(mainSuggestions.options.length)event.preventDefault();}} disabled={!question.trim()||busy}><ArrowUp size={18}/></button>
             <NameOptions suggestions={mainSuggestions} label={namesLabel}/>
           </form>}{micStatus('main')}</>}

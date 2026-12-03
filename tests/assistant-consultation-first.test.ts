@@ -57,3 +57,14 @@ for(const lang of ['ru','de'] as const){
   a.equal(item.consultationChoices,undefined);
  });
 }
+
+test('a shopper asking for musk gets a narrow question and controls any white-musk fallback',()=>{
+ const first=guideFragrance('хочу мускусный аромат','ru',rows);
+ a.match(first.text,/Мускус хочется/u);
+ const exact=guideFragrance('чистый белый мускус','ru',rows,first.followup);
+ a.match(exact.text,/белый мускус/u);
+ a.equal(exact.catalogOptions,undefined);
+ const broad=guideFragrance('да','ru',rows,exact.followup);
+ a.ok(broad.catalogOptions?.length);
+ a.match(broad.text,/не подтверждён/u);
+});
