@@ -6,14 +6,16 @@ import {catalogName} from '@/src/shared/lib/assistant-name-search';
 import {faq,type Answer} from '@/src/shared/lib/store-assistant';
 import {persianGoldGiftState} from '@/src/shared/server-lib/persian-gold-gift';
 import {storeAssistantCatalog} from '@/src/shared/server-lib/store-assistant-catalog';
+import {classifyUnansweredAssistantQuestion} from '@/src/shared/lib/assistant-review-topic';
 import {recordAssistantReview} from '@/src/shared/server-lib/assistant-review';
 
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
-const common={language:z.enum(['ru','de']),shareReview:z.boolean()};
+// Older loaded tabs may send the former opt-in; its value is ignored.
+const common={language:z.enum(['ru','de']),shareReview:z.boolean().optional()};
 const input=z.union([
   z.object({...common,question:z.string().trim().min(1).max(400),previous:z.string().max(450).optional()}).strict(),
-  z.object({...common,feedback:z.literal('negative'),question:z.string().trim().max(400)}).strict()
+  z.object({...common,feedback:z.literal('negative'),question:z.string().trim().max(400).optional()}).strict()
 ]);
 const hits=new Map<string,{n:number,until:number}>();
 function rateAllowed(req:NextRequest){
@@ -70,20 +72,20 @@ export async function POST(req:NextRequest) {
   } catch {return new NextResponse(null,{status:400,headers});}
   const parsed=input.safeParse(value);
   if(!parsed.success)return new NextResponse(null,{status:400,headers});
-  const {question,language,shareReview}=parsed.data;
+  const {language}=parsed.data;
   if('feedback' in parsed.data){
-    await recordAssistantReview({question:shareReview?question:'',language,reason:'negative_feedback'});
+    await recordAssistantReview({language,reason:'negative_feedback'});
     return new NextResponse(null,{status:204,headers});
   }
-  const {previous}=parsed.data;
+  const {question,previous}=parsed.data;
   try{
     const gift=isGiftCampaignQuestion(question)?await persianGoldGiftState().catch(()=>undefined):undefined;
     const known=faq(question,language,gift,true);
     const answer=known??guideFragrance(question,language,await freshCatalog(),previous);
-    if(!known&&isUnanswered(answer))await recordAssistantReview({question:shareReview?question:'',language,reason:'unresolved'});
+    if(!known&&isUnanswered(answer))await recordAssistantReview({topic:classifyUnansweredAssistantQuestion(question,answer.text),language,reason:'unresolved'});
     return NextResponse.json(answer,{headers});
   }catch{
-    await recordAssistantReview({question:'',language,reason:'request_error'});
+    await recordAssistantReview({language,reason:'request_error'});
     return NextResponse.json({text:language==='ru'?'Каталог сейчас недоступен. Попробуй ещё раз или напиши нашей команде.':'Der Katalog ist gerade nicht erreichbar. Versuch es erneut oder schreib unserem Team.',support:true},{status:503,headers});
   }
 }

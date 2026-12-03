@@ -150,7 +150,6 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const writeVersion=useRef(0);
   const launcher=useRef<HTMLButtonElement>(null);
 
-  const [shareReview,setShareReview]=useState(false);
   const [expanded,setExpanded]=useState(false);
   const [entries,setEntries]=useState<Entry[]>([]);
   const [historyOpen,setHistoryOpen]=useState(false);
@@ -170,6 +169,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const [helpDone,setHelpDone]=useState<string|null>(null);
   const shell=useRef<HTMLElement>(null);
   const chatLog=useRef<HTMLDivElement>(null);
+  const voiceDock=useRef<HTMLDivElement>(null);
   const inputRef=useRef<HTMLInputElement>(null);
   const inlineInput=useRef<HTMLInputElement>(null);
   const replyButton=useRef<HTMLButtonElement>(null);
@@ -225,8 +225,11 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   useEffect(()=>{
     const log=chatLog.current;
     const panel=log?.querySelector<HTMLElement>('.ep-inline-reply');
-    if((dictation.panelField==='inline'||photoFor==='inline')&&log&&panel)keepChatElementVisible(log,panel);
-  },[dictation.panelField,dictation.state?.transcript,photoFor]);
+    if(photoFor==='inline'&&log&&panel)keepChatElementVisible(log,panel);
+  },[photoFor]);
+  useEffect(()=>{
+    if(dictation.panelField)voiceDock.current?.focus({preventScroll:true});
+  },[dictation.panelField]);
   const href=(path:string)=>path.startsWith('/')?(live?'':store)+path:`${live?'':store}/${language}/${path}`;
   const persist=(next:Conversation[])=>{
     setHist(next);
@@ -321,7 +324,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   function closeChat(){
     if(live&&access!=='account')selectAccess('choose');
     else resetLive();
-    setShareReview(false);setExpanded(false);hideChat();
+    setExpanded(false);hideChat();
   }
   function openInline(id:string){
     cancelDictation();setPhotoFor(null);
@@ -438,7 +441,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     closeInline();
     add({user:value});setQuestion('');setBusy(true);setMode('chat');setHelpDone(null);
     try {
-      const r=await fetch(live?'/api/store-assistant':'/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,language,previous:previous||undefined,...(live?{shareReview}: {})}),signal:controller.signal});
+      const r=await fetch(live?'/api/store-assistant':'/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,language,previous:previous||undefined}),signal:controller.signal});
       const a:Answer=await r.json();
       if(epoch!==scope.current||controller.signal.aborted)return;
       if(typeof a.text!=='string')throw Error();
@@ -490,7 +493,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     </div>}
     {live&&login&&<AuthModal open onClose={()=>setLogin(false)}/>}
     {!dialog&&!login&&<button ref={launcher} type="button" className="ep-reopen" onClick={()=>setDialog(true)}><MessageCircle size={18}/>{chatLabel}</button>}
-    {dialog&&!login&&<article ref={shell} className={`ep-assistant-shell ${renderedExpanded?'ep-assistant-expanded':''} ${compactDetail?'ep-assistant-service':''}`} aria-label={chatLabel}>
+    {dialog&&!login&&<article ref={shell} data-ep-voice={dictation.panelField??undefined} className={`ep-assistant-shell ${renderedExpanded?'ep-assistant-expanded':''} ${compactDetail?'ep-assistant-service':''}`} aria-label={chatLabel}>
       <header className="ep-assistant-header">
         <div className="ep-head-name"><span className="ep-avatar"><Image src="/assets/logo-mobile.png" alt="" width={36} height={36}/></span><div><strong>EURO PERFUME</strong><small>{live?chatLabel:t('Закрытый тест','Private Vorschau')}</small></div></div>
         <div className="ep-head-actions">
@@ -579,8 +582,8 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
               {(e.answer.consultationChoices||(e.answer.replyPrompt&&!e.answer.choices?.length&&!e.answer.catalogOptions?.length&&!e.answer.directionPicker))&&entries.at(-1)?.id===e.id&&
                 mode!=='tracking'&&mode!=='team'&&!busy&&(
                 replyFor===e.id
-                  ?<form className="ep-inline-reply" onSubmit={event=>{event.preventDefault();if(!dictation.panelField&&!photoFor)void ask(inlineReply);}}>
-                    {photoFor==='inline'?photoPanel:dictation.panelField==='inline'?voicePanel('inline'):<div className="ep-inline-reply-field">
+                  ?dictation.panelField==='inline'?null:<form className="ep-inline-reply" onSubmit={event=>{event.preventDefault();if(!dictation.panelField&&!photoFor)void ask(inlineReply);}}>
+                    {photoFor==='inline'?photoPanel:<div className="ep-inline-reply-field">
                       <input ref={inlineInput} {...inlineSuggestions.input} aria-label={t('Ответ на вопрос','Antwort auf die Frage')}
                         placeholder={e.answer.consultationChoices?t('Что изменить в подборе?','Was soll sich ändern?'):t('Напишите ответ…','Antwort eingeben…')} value={inlineReply}
                         onChange={event=>{cancelDictation();setInlineReply(event.target.value);inlineSuggestions.changed();}} maxLength={350}
@@ -601,7 +604,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
             </div>
             {e.poll&&<div className="ep-votes" aria-label={t('Оценить ответ','Antwort bewerten')}>
               <button type="button" className="ep-icon" aria-label={t('Полезно','Hilfreich')} aria-pressed={e.vote==='up'} onClick={()=>setEntries(old=>old.map(x=>x.id===e.id?{...x,vote:x.vote==='up'?undefined:'up'}:x))}><ThumbsUp size={14}/></button>
-              <button type="button" className="ep-icon" aria-label={t('Не помогло','Nicht hilfreich')} aria-pressed={e.vote==='down'} onClick={()=>{if(e.vote!=='down'){const prior=entries.slice(0,entries.findIndex(x=>x.id===e.id)).reverse().find(x=>x.user);if(live){void fetch('/api/store-assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({feedback:'negative',question:shareReview?prior?.user??'':'',language,shareReview})}).catch(()=>undefined);}else saveReview(prior?.user??'',e.answer?.text??'','negative_feedback');}setEntries(old=>old.map(x=>x.id===e.id?{...x,vote:x.vote==='down'?undefined:'down'}:x));}}><ThumbsDown size={14}/></button>
+              <button type="button" className="ep-icon" aria-label={t('Не помогло','Nicht hilfreich')} aria-pressed={e.vote==='down'} onClick={()=>{if(e.vote!=='down'){const prior=entries.slice(0,entries.findIndex(x=>x.id===e.id)).reverse().find(x=>x.user);if(live){void fetch('/api/store-assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({feedback:'negative',language})}).catch(()=>undefined);}else saveReview(prior?.user??'',e.answer?.text??'','negative_feedback');}setEntries(old=>old.map(x=>x.id===e.id?{...x,vote:x.vote==='down'?undefined:'down'}:x));}}><ThumbsDown size={14}/></button>
               {e.vote==='down'&&<button className="ep-text-button" type="button" onClick={()=>choose('team')}>{t('Написать команде','Dem Team schreiben')}</button>}
             </div>}
             {lastPoll===e.id&&!entries.at(-1)?.answer?.catalogOptions?.length&&mode==='chat'&&!busy&&<div className="ep-help-next">
@@ -633,7 +636,8 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
             <button type="button" disabled={busy} onClick={()=>choose('catalog')}><Search size={14}/>{t('Проверка товара в каталоге','Produkt im Katalog prüfen')}</button>
             <button type="button" disabled={busy} onClick={()=>choose('details')}><Sparkles size={14}/>{t('Детали парфюма','Details zum Duft')}</button>
           </div>
-          {!replyFor&&<>{photoFor==='main'?<div className="ep-voice-main">{photoPanel}</div>:dictation.panelField==='main'?<div className="ep-voice-main">{voicePanel('main')}</div>:<form className="ep-assistant-input" onSubmit={e=>{e.preventDefault();void ask(question);}}>
+          {dictation.panelField&&<div ref={voiceDock} className="ep-voice-dock" tabIndex={-1}>{voicePanel(dictation.panelField)}</div>}
+          {!replyFor&&!dictation.panelField&&<>{photoFor==='main'?<div className="ep-voice-main">{photoPanel}</div>:<form className="ep-assistant-input" onSubmit={e=>{e.preventDefault();void ask(question);}}>
             <input ref={inputRef} {...mainSuggestions.input} onKeyDown={mainSuggestions.handleKey} aria-label={t('Твой вопрос','Deine Frage')} placeholder={mode==='catalog'||mode==='details'?t('Точное название аромата…','Genauer Name des Dufts…'):t('Задайте любой вопрос…','Stelle deine Frage…')} value={question} onChange={e=>{cancelDictation();setQuestion(e.target.value);mainSuggestions.changed();}} maxLength={350}/>
             {!busy&&<>{photoButton('main')}<DictationButton keepFocus={Boolean(mainSuggestions.options.length)} label={dictationLabel} onClick={()=>dictation.start('main',question)}/></>}
             <button aria-label={t('Отправить','Senden')} type="submit" onMouseDown={event=>{if(mainSuggestions.options.length)event.preventDefault();}} disabled={!question.trim()||busy}><ArrowUp size={18}/></button>
@@ -642,7 +646,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
         </>}
       </>}
       {live&&saveError&&!needsAccess&&<p className="ep-history-error" role="status">{t('Не удалось обновить историю.','Der Verlauf konnte nicht aktualisiert werden.')}</p>}
-      {live?<footer className="ep-live-footer">{!needsAccess&&!compactDetail&&<label><input type="checkbox" checked={shareReview} onChange={e=>setShareReview(e.target.checked)}/>{t('Передавать вопросы без ответа для улучшения','Offene Fragen zur Verbesserung teilen')}</label>}<a href={href('data-protection')+'#duftassistent'}>{t('Конфиденциальность','Datenschutz')}</a></footer>:<footer><button type="button" className="ep-text-button" onClick={()=>{const blob=new Blob([localStorage.getItem(reviewKey)??'[]'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='assistant-review.json';a.click();URL.revokeObjectURL(url);}}>{t('Скачать вопросы теста','Testfragen exportieren')}</button><span><Clock3 size={11}/>{t('Тест. На витрине не опубликовано.','Test. Nicht im Shop veröffentlicht.')}</span>
+      {live?<footer className="ep-live-footer"><a href={href('data-protection')+'#duftassistent'}>{t('Конфиденциальность','Datenschutz')}</a></footer>:<footer><button type="button" className="ep-text-button" onClick={()=>{const blob=new Blob([localStorage.getItem(reviewKey)??'[]'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='assistant-review.json';a.click();URL.revokeObjectURL(url);}}>{t('Скачать вопросы теста','Testfragen exportieren')}</button><span><Clock3 size={11}/>{t('Тест. На витрине не опубликовано.','Test. Nicht im Shop veröffentlicht.')}</span>
         <div className="ep-assistant-lang" aria-label="Language"><Link href="/ru/assistant-preview" aria-current={language==='ru'?'page':undefined}>RU</Link><Link href="/de/assistant-preview" aria-current={language==='de'?'page':undefined}>DE</Link></div>
       </footer>}
     </article>}
