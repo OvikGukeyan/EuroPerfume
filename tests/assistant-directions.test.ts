@@ -96,3 +96,41 @@ test('a follow-up question about gourmand profiles is answered before recommenda
  assert.equal(explained.cards,undefined);
  assert.ok(explained.directionPicker?.all.length);
 });
+
+for(const lang of ['ru','de'] as const){
+ const ru=lang==='ru';
+ test(lang+': natural negation, corrected profile, and low sweetness are independent of stock/size/budget',()=>{
+  const spicy={ru:'Пряные',de:'Würzig'};
+  const cinnamon={ru:'Корица',de:'Zimt'};
+  const hazelnut={ru:'Фундук',de:'Haselnuss'};
+  const strong=[...desserts,
+   row(18,[gourmand],[hazelnut,caramel],1750),
+   row(19,[gourmand],[hazelnut,caramel,vanilla],1700),
+   row(20,[gourmand],[cafe,cinnamon],1400),
+   row(21,[gourmand,spicy],[cafe,grape],1300),
+   row(22,[gourmand],[cafe,grape],2200),
+   row(23,[gourmand],[cafe,vanilla],1100),
+   row(24,[gourmand],[hazelnut,caramel],2600),
+   row(25,[gourmand],[hazelnut,caramel],900,false),
+   {...row(26,[gourmand],[hazelnut,caramel]),formats:[{kind:'decant' as const,ml:10,cents:1500,physicalStock:true}]},
+  ];
+  const ask=(q:string,p?:string)=>guideFragrance(q,lang,strong,p);
+  const intro=ask(ru?'Хочу аромат 5 мл до 25 €, только то, что можно сразу отправить':'Ich suche Parfum 5 ml bis 25 €, nur sofort lieferbar');
+  const flavor=ask(directionMarker+'gourmand',intro.followup);
+  const accent=ask(ru?'Кофе без ванили':'Kaffee ohne Vanille',flavor.followup);
+  assert.match(accent.text,ru?/акцент/:/Akzent/);
+  const correction=ask(ru?'А лучше орехи и карамель':'Lieber Nüsse und Karamell',accent.followup);
+  assert.deepEqual(correction.cards?.map(c=>c.id),[11,18]);
+  assert.ok(correction.cards?.every(c=>!c.matches.some(m=>/Кофе|Kaffee/i.test(m))));
+  const afterCorrection=ask(ru?'Ваниль можно':'Vanille ist okay',correction.followup);
+  assert.ok(afterCorrection.cards?.some(c=>c.id===19));
+  const coffee=ask(directionMarker+'g-coffee',flavor.followup);
+  const softer=ask(ru?'Не очень сладкое':'nicht so süß',coffee.followup);
+  assert.ok(softer.cards?.length);
+  assert.doesNotMatch(softer.cards![0].matches.join(' '),/древесно-пряный|Holzig-würziger/i);
+  const softNoSpice=ask(ru?'не приторное и не пряное':'nicht zu süß und nicht würzig',accent.followup);
+  assert.deepEqual(softNoSpice.cards?.map(c=>c.id),[22,11]);
+  assert.match(softNoSpice.text,ru?/индивидуально/:/individuell/);
+  assert.ok(softNoSpice.cards?.every(c=>c.formats.every(f=>f.physicalStock&&f.ml===5&&f.cents<=2500)));
+ });
+}

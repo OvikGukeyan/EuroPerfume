@@ -1,4 +1,4 @@
-import {gourmandAccentMatch,matchDirections,type DirectionPicker,type GourmandAccent} from './assistant-directions';
+import {gourmandAccentMatch,hasListedSpice,matchDirections,type DirectionPicker,type GourmandAccent} from './assistant-directions';
 import {checkoutFaq} from './assistant-checkout-faq';
 import type {PersianGoldGiftState} from './persian-gold-gift';
 export type Language = 'ru' | 'de';
@@ -52,6 +52,7 @@ const terms = [
   ['кожаные','кожаный','кожаная','leder','ledrig','leather'],
   ['фужерные','фужерный','фужерных','fougere'],
   ['акватические','акватический','aquatisch','aquatic'],
+  ['пряный','пряная','пряное','пряные','пряных','wurzig','wurzige','wurziges','spicy'],
   ['сладкий','сладкая','сладкое','сладкие','suss','susse','sweet'],
 ].map(l => l.map(norm));
 const nameAliases: Record<string,string[]> = {
@@ -94,10 +95,11 @@ const lastScentMention = (q:string, keys:string[]) => {
 };
 // Keep only known catalog exclusions, not the shopper's arbitrary text or identity.
 export function rememberScentExclusions(previous:string,question:string,data:Fragrance[],lang:Language):string {
-  const q=norm([previous,question].filter(Boolean).join(' '));
+  const spiceText=fold(question).replace(/(?:^| )(?:не прян[а-я]*|nicht wurzig)(?= |$)/gu,lang==='ru'?' без пряных ':' ohne würzig ');
+  const q=norm([previous,spiceText].filter(Boolean).join(' '));
   if(!/(?:^| )(?:без|ohne|without|не хочу|не люблю|kein(?:e|en)?|not|no) /u.test(q))return '';
   const exclusions=new Map<number,string>();
-  for(const label of data.flatMap(r=>[...r.notes,...r.families])){
+  for(const label of [{ru:'Пряные',de:'Würzig'},...data.flatMap(r=>[...r.notes,...r.families])]){
     const last=lastScentMention(q,scentAliases(label));
     if(last?.exclude&&!exclusions.has(last.end))exclusions.set(last.end,(lang==='ru'?'без ':'ohne ')+(label[lang]||label.ru).trim());
   }
@@ -169,6 +171,7 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
       }
     }
   }
+  const spiceExclusion=lastScentMention(q,scentAliases({ru:'Пряные',de:'Würzig'}))?.exclude;
   // Prefer family over an identically spelled grouping; otherwise use the exact catalog term.
   const filters=[...noteMap.values()].filter(x=>x.type!=='tag'||![...noteMap.values()].some(y=>y.type==='family'&&x.term===y.term));
   const unknownPerfumer=!perfumerMatch && !exact && /(?:парфюмер[а-я]* |kreiert von |parfumeur |parfumer |perfumer )/u.test(raw);
@@ -187,6 +190,7 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
       &&(!perfumerMatch||r.perfumer?.split(/[,;·/&]+/).some(p=>fold(p)===fold(perfumerMatch)))
       &&(!concentration||(r.concentration&&fold(r.concentration).includes(concentration)))
       &&(!gender||(r.gender&&((gender==='women'&&/female|women|woman|femme/.test(fold(r.gender)))||(gender==='men'&&/^(male|men|man|homme)$/.test(fold(r.gender)))||fold(r.gender)===gender))))
+    .filter(r=>!spiceExclusion||!hasListedSpice(r))
     .filter(r=>filters.every(f=>{
       const list=f.type==='note'?r.notes:f.type==='family'?r.families:r.tags;
       const has=list.some(l=>scentKey(l)===f.key||scentAliases(l).includes(f.term));
@@ -198,11 +202,12 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
       const families=similarity?compare(similarity.families,r.families):[];
       const directions=directionIds?matchDirections(r,directionIds,lang):[];
       const accent=gourmandAccent?gourmandAccentMatch(r,gourmandAccent,lang):undefined;
-      return {r,directions,accent,related:[...notes,...families],score:3*notes.length+2*families.length+directions.length,
+      const sweetness=gourmandAccent==='less-sweet'&&gourmandAccentMatch(r,'sweet',lang)?1:0;
+      return {r,directions,accent,sweetness,related:[...notes,...families],score:3*notes.length+2*families.length+directions.length,
         formats:r.formats.filter(o=>(!kind||o.kind===kind)&&(!ml||o.ml===ml)&&o.cents<=max&&(!confirmedOnly||o.physicalStock===true)).sort((a,b)=>a.cents-b.cents||a.ml-b.ml)};
     })
-    .filter(x=>x.formats.length&&(!similarity||x.score>0)&&(!directionIds?.length||x.directions.length>0)&&(!gourmandAccent||x.accent))
-    .sort((a,b)=>b.score-a.score||a.formats[0].cents-b.formats[0].cents||a.r.id-b.r.id);
+    .filter(x=>x.formats.length&&(!similarity||x.score>0)&&(!directionIds?.length||x.directions.length>0)&&(!gourmandAccent||gourmandAccent==='less-sweet'||x.accent))
+    .sort((a,b)=>b.score-a.score||a.sweetness-b.sweetness||a.formats[0].cents-b.formats[0].cents||a.r.id-b.r.id);
   if(!rows.length) return confirmedOnly ? {
     text:ru(lang,'По этим условиям не нашёл ароматов с подтверждённым складским остатком. Можешь уточнить наличие у команды магазина.','Zu diesen Filtern finde ich keinen Duft mit bestätigtem Lagerbestand. Unser Team kann den Bestand prüfen.'),
     followup:q0.slice(-450),support:true,
