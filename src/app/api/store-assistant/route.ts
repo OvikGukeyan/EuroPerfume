@@ -2,7 +2,7 @@ import {recommendationBrowseLimit} from '@/src/shared/lib/store-assistant';
 import {NextRequest, NextResponse} from 'next/server';
 import {z} from 'zod';
 import {isGiftCampaignQuestion} from '@/src/shared/lib/assistant-checkout-faq';
-import {guideFragrance} from '@/src/shared/lib/assistant-guided-selection';
+import {adaptBottlePicker,onlineFragranceGuide} from '@/src/shared/server-lib/assistant-online-references';
 import {catalogName} from '@/src/shared/lib/assistant-name-search';
 import {faq,type Answer} from '@/src/shared/lib/store-assistant';
 import {persianGoldGiftState} from '@/src/shared/server-lib/persian-gold-gift';
@@ -15,7 +15,7 @@ const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofo
 // Older loaded tabs may send the former opt-in; its value is ignored.
 const common={language:z.enum(['ru','de']),shareReview:z.boolean().optional()};
 const input=z.union([
-  z.object({...common,question:z.string().trim().min(1).max(400),previous:z.string().max(450).optional(),seenIds:z.array(z.number().int().positive().max(2147483647)).min(1).max(recommendationBrowseLimit-1).optional()}).strict(),
+  z.object({...common,question:z.string().trim().min(1).max(400),previous:z.string().max(450).optional(),bottlePicker:z.literal(true).optional(),seenIds:z.array(z.number().int().positive().max(2147483647)).min(1).max(recommendationBrowseLimit-1).optional()}).strict(),
   z.object({...common,feedback:z.literal('negative'),question:z.string().trim().max(400).optional()}).strict()
 ]);
 const hits=new Map<string,{n:number,until:number}>();
@@ -78,13 +78,13 @@ export async function POST(req:NextRequest) {
     await recordAssistantReview({language,reason:'negative_feedback'});
     return new NextResponse(null,{status:204,headers});
   }
-  const {question,previous,seenIds}=parsed.data;
+  const {question,previous,seenIds,bottlePicker}=parsed.data;
   try{
     const gift=isGiftCampaignQuestion(question)?await persianGoldGiftState().catch(()=>undefined):undefined;
     const known=faq(question,language,gift,true);
-    const answer=known??guideFragrance(question,language,await freshCatalog(),previous,seenIds?{seenIds}:undefined);
+    const answer=known??await onlineFragranceGuide(question,language,await freshCatalog(),previous,seenIds?{seenIds}:undefined);
     if(!seenIds&&!known&&isUnanswered(answer))await recordAssistantReview({topic:classifyUnansweredAssistantQuestion(question,answer.text),language,reason:'unresolved'});
-    return NextResponse.json(answer,{headers});
+    return NextResponse.json(adaptBottlePicker(answer,language,bottlePicker),{headers});
   }catch{
     await recordAssistantReview({language,reason:'request_error'});
     return NextResponse.json({text:language==='ru'?'Каталог сейчас недоступен. Попробуй ещё раз или напиши нашей команде.':'Der Katalog ist gerade nicht erreichbar. Versuch es erneut oder schreib unserem Team.',support:true},{status:503,headers});

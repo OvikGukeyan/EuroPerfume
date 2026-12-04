@@ -1,0 +1,55 @@
+import {test} from 'node:test';
+import {strict as a} from 'node:assert';
+import {onlineFragranceGuide,parseOfficialLightBlue,adaptBottlePicker} from '../src/shared/server-lib/assistant-online-references';
+import {guideFragrance} from '../src/shared/lib/assistant-guided-selection';
+import type {Fragrance,Language} from '../src/shared/lib/store-assistant';
+
+const data:Fragrance[]=[{id:7,name:'Synthetic favorite',brand:'Synthetic',perfumer:null,concentration:null,tags:[],gender:null,
+ notes:[{ru:'Кедр',de:'Zeder',stage:'BASE'}],families:[{ru:'Древесные',de:'Holzig'}],formats:[{kind:'decant',ml:5,cents:1000,physicalStock:true}]}];
+const edt='/en-us/beauty/perfumes-for-her/light-blue/light-blue-eau-de-toilette---VT01JMVT0009V000.html';
+const edp='/en-us/beauty/perfumes-for-him/light-blue-pour-homme/light-blue-pour-homme-eau-de-parfum---newid123.html';
+const fixture='<a href="'+edt+'">First</a><a href="'+edt+'">Duplicate</a><a href="'+edp+'">New</a><a href="https://invalid.example'+edp+'">Injected</a>';
+const recent=(lang:Language)=>guideFragrance(lang==='ru'?'Пока не знаю':'Weiß ich noch nicht',lang,data,guideFragrance(lang==='ru'?'Подобрать аромат':'Duft finden',lang,data).followup).followup;
+function harness() {
+ const calls:string[]=[];
+ const fetcher:typeof fetch=async (url)=>{
+  calls.push(String(url));
+  if(String(url).endsWith('/light-blue/'))return new Response(fixture);
+  if(String(url).endsWith(edt))return new Response('<span>Woody Fruity notes</span>');
+  if(String(url).startsWith('https://en.wikipedia.org/'))return new Response(JSON.stringify({pages:[
+    {title:'Blue Example (fragrance)',description:'Perfume from Gucci'}, {title:'Blue Fact',description:'Non-product page'}]}));
+  return new Response('missing',{status:404});
+ };
+ return {fetcher,calls};
+}
+for(const [query,lang] of [['дольче габана голубой','ru'],['Dolce & Gabbana blauer Flakon','de'],['blue Dolce Gabbana bottle','ru']] as const){
+ test(query+' uses current official page and selection uses only shop data',async()=>{
+  const {calls,fetcher}=harness();
+  const a1=await onlineFragranceGuide(query,lang,data,recent(lang),undefined,fetcher);
+  a.equal(a1.bottleOptions?.length,2);
+  a.equal(a1.catalogOptions,undefined);
+  a.equal(calls.length,1);
+  a.match(calls[0],/^https:\/\/www\.dolcegabbana\.com\//u);
+  const a2=await onlineFragranceGuide('@reference-bottle:'+a1.bottleOptions![0].key,lang,data,a1.followup,undefined,fetcher);
+  a.match(a2.text,/Dolce&Gabbana Light Blue/u);
+  a.deepEqual(a2.catalogOptions?.map(x=>x.id),[7]);
+  const missing=await onlineFragranceGuide('@reference-bottle:'+a1.bottleOptions![1].key,lang,data,a1.followup,undefined,fetcher);
+  a.equal(missing.catalogOptions,undefined);a.equal(missing.replyPrompt,true);
+ });
+}
+test('real URLs only, v0 clients get usable text, unrelated sensitive queries do not leave store',async()=>{
+ const {calls,fetcher}=harness();
+ a.equal(parseOfficialLightBlue(fixture).length,2);
+ const answer=await onlineFragranceGuide('дольче габана голубой','ru',data,recent('ru'),undefined,fetcher);
+ a.match(adaptBottlePicker(answer,'ru').text,/обновите страницу.*Light Blue/u);
+ a.equal(adaptBottlePicker(answer,'ru',true),answer);
+ const previous=calls.length;
+ for(const phrase of ['У вас есть Дольче Габана голубой?','дольче габана голубой, мой адрес такой','gucci blue test@example.org','gucci blue #183928']){
+  await onlineFragranceGuide(phrase,'ru',data,recent('ru'),undefined,fetcher);
+ }
+ a.equal(calls.length,previous);
+ const wiki=await onlineFragranceGuide('Гуччи синий','ru',data,recent('ru'),undefined,fetcher);
+ a.match(wiki.text,/Blue Example/u);
+ a.equal(new URL(calls.at(-1)!).searchParams.get('q'),'Gucci blue fragrance');
+ a.equal(wiki.catalogOptions,undefined);
+});

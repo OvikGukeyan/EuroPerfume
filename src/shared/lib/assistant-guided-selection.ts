@@ -4,7 +4,8 @@ import {aliases,contains,fold,norm,nextRecommendationCursor,recommend,rememberSc
 import {externalReferences} from './assistant-fragrance-references';
 import {catalogName,lookupCatalogName} from './assistant-name-search';
 
-type Ref={name:string; notes:Label[]; families:Label[]; ids:number[]; source?:string; key:string; variant:string};
+export type OnlineFragranceReference={name:string; notes:Label[]; families:Label[]; ids:number[]; key:string; variant:string};
+type Ref=OnlineFragranceReference&{source?:string};
 type Stage='pref'|'recent'|'direction'|'contrast'|'clarify'|'pick'|'styles'|'gourmand'|'gourmand-accent'|'intent'|'name'|'order'|'reference-catalog'|'reference-bottle'|'consult'|'musk-approx';
 type Context={stage:Stage; limit:string; key?:string; variantKeys?:string[]; directions?:string[]; screen?:string; flavor?:string; accent?:GourmandAccent; exclusions?:string; retried?:boolean; step?:0|1|2; target?:'details'|'catalog'; fragment?:string; occasion?:'daily'|'evening'|'gift'; intensity?:'light'|'pronounced'; optionIds?:number[]; selectedId?:number; bottleBrand?:string; bottleLanguage?:BottleLanguage};
 const marker='@duft:';
@@ -117,8 +118,8 @@ const normalizeQuantities=(q:string)=>q
 
 
 
-export function guideFragrance(input:string,lang:Language,data:Fragrance[],previous?:string,page?:RecommendationPage):Answer {
- const answer=consultFragrance(input,lang,data,previous,page);
+export function guideFragrance(input:string,lang:Language,data:Fragrance[],previous?:string,page?:RecommendationPage,online?:OnlineFragranceReference):Answer {
+ const answer=consultFragrance(input,lang,data,previous,page,online);
  if(!browseOnly(answer))return answer;
  const options=answer.cards!.map(card=>({...catalogName(card),...(card.matches[0]&&{match:card.matches[0]})}));
  const old=decode(answer.followup);
@@ -130,7 +131,7 @@ export function guideFragrance(input:string,lang:Language,data:Fragrance[],previ
  return {text,followup:marker+JSON.stringify({...filters,optionIds:options.map(o=>o.id)}),
   catalogOptions:options,consultationChoices:true,...answer.moreRecommendationIds&&{moreRecommendationIds:answer.moreRecommendationIds}};
 }
-function consultFragrance(input:string,lang:Language,data:Fragrance[],previous?:string,page?:RecommendationPage):Answer {
+function consultFragrance(input:string,lang:Language,data:Fragrance[],previous?:string,page?:RecommendationPage,online?:OnlineFragranceReference):Answer {
  const ranked=(...args:Parameters<typeof recommend>)=>recommend(args[0],args[1],args[2],args[3],args[4],args[5],args[6],page);
  const question=normalizeQuantities(input);
  const q=fold(question), ctx=decode(previous), t=(ru:string,de:string)=>say(lang,ru,de);
@@ -138,7 +139,8 @@ function consultFragrance(input:string,lang:Language,data:Fragrance[],previous?:
  const excluded=rememberScentExclusions(ctx?.exclusions??'',question,data,lang);
  const flowReply=(text:string,next:Context,choices?:string[],source?:string)=>reply(text,{...next,...excluded&&{exclusions:excluded}},choices,source);
  const run=(value=question)=>ranked(value,lang,data,ctx?undefined:previous);
- const profile=(ctx||start.test(q)||wears.test(q)||similar.test(q))?refs(data):[];
+ const profile:(Ref & {terms:string[]})[]=(ctx||start.test(q)||wears.test(q)||similar.test(q))?refs(data):[];
+ if(online)profile.push({...online,terms:[]});
  const spoken=stripLead(q);
  const askGoal=(step:0|1|2=0)=>flowReply(
   step===0?t('Уточните, пожалуйста: хотите подобрать аромат или спросить про конкретный аромат, например узнать его ноты или наличие?','Möchten Sie einen Duft finden oder geht es um einen bestimmten Duft, etwa seine Noten oder Verfügbarkeit?')
@@ -296,12 +298,17 @@ function consultFragrance(input:string,lang:Language,data:Fragrance[],previous?:
  if(restart.test(q))return intro();
  const visualText=(l:BottleLanguage,ru:string,de:string,en:string)=>l==='en'?en:l==='de'?de:ru;
  const noBottle=question==='@reference-bottle:none'||/^(?:ни один|не мой|нет моего|keiner(?: davon)?|keins davon|none(?: of these)?)$/u.test(spoken);
- const bottleChoice=question.match(/^@reference-bottle:(e[0-9]{1,3})$/u)?.[1];
+ const bottleChoice=question.match(/^@reference-bottle:(e[0-9]{1,3}|odg[a-z0-9]{5,24})$/u)?.[1];
  if(bottleChoice&&ctx?.stage==='reference-bottle'&&ctx.variantKeys?.includes(bottleChoice)){
-  const ref=profile.find(item=>item.key===bottleChoice&&externalReferences[Number(bottleChoice.slice(1))]?.visual);
+  const ref=profile.find(item=>item.key===bottleChoice&&(item.key===online?.key||externalReferences[Number(bottleChoice.slice(1))]?.visual));
   if(ref){
    const l=ctx.bottleLanguage??lang;
    const identified=ref.name+' · '+ref.variant;
+   if(!ref.notes.length&&!ref.families.length)return flowReply(visualText(l,
+    `Флакон опознали: ${identified}. Проверенного описания нот нет. Что вам в нём нравилось: свежесть, сладость или другая деталь?`,
+    `Das ist ${identified}. Die Noten konnte ich nicht verifizieren. Was hat Ihnen am Duft gefallen?`,
+    `That’s ${identified}. I couldn’t verify its notes. What did you like about the fragrance?`),{stage:'consult',limit,step:0});
+
    const result=ranked([excluded,limit].filter(Boolean).join(' '),lang,data,undefined,{notes:ref.notes,families:ref.families,excludeIds:ref.ids});
    const next={stage:'direction' as const,key:ref.key,limit,...excluded&&{exclusions:excluded}};
    return result.cards?.length?{...result,text:visualText(l,

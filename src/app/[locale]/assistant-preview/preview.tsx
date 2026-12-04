@@ -10,11 +10,26 @@ import {AssistantPhotoLookup} from './assistant-photo-lookup';
 import {FormEvent,type KeyboardEvent,useEffect,useId,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import {keepChatElementVisible,positionChatAboveKeyboard} from './chat-viewport';
-import {ArrowUp,ArrowUpRight,Camera,Check,ChevronLeft,ChevronsDown,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Minus,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
+import {ArrowUp,ArrowUpRight,Camera,Check,ChevronLeft,ChevronRight,ChevronsDown,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Minus,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
 import {findCatalogNames,type CatalogName} from '@/src/shared/lib/assistant-name-search';
 import {fragranceNoteBackground,fragranceNoteVisual} from '@/src/shared/lib/fragrance-note-visual';
 import type {Answer,Card,Language} from '@/src/shared/lib/store-assistant';
 import {archiveConversation,fixtureEmail,guidedQuestion,previewTracking,type Conversation,type Entry,type Mode,type TrackResult} from '@/src/shared/lib/assistant-conversation';
+
+// Keep images in view when the latest response is taller than a compact log.
+function scrollChatToLatest(log:HTMLDivElement) {
+  const visual=log.querySelector<HTMLElement>('[data-ep-active-bottle-strip]');
+  if(visual&&visual.getBoundingClientRect().height>0){
+    const viewport=log.getBoundingClientRect();
+    const row=visual.getBoundingClientRect();
+    const available=log.clientHeight-8;
+    if(available>0&&row.height+50>available){
+      log.scrollTop+=row.top-viewport.top-4;
+      return;
+    }
+  }
+  log.scrollTop=log.scrollHeight;
+}
 
 const store='https://euro-perfume-inky.vercel.app';
 const demoKey='europ-assistant-preview-v2';
@@ -109,6 +124,41 @@ function CatalogChoices({options,language,onSelect,disabled,label}:{options:Cata
     </button>}
   </div>;
 }
+function BottlePicker({options,language,busy,onChoose,onNone}:{
+  options:NonNullable<Answer['bottleOptions']>;language:NonNullable<Answer['bottleLanguage']>;busy:boolean;
+  onChoose:(item:NonNullable<Answer['bottleOptions']>[number])=>void;onNone:(label:string)=>void;
+}){
+  const strip=useRef<HTMLDivElement>(null);
+  const titleId=useId();
+  const labels=language==='en'?['Bottle sketches','Previous bottles','Next bottles','None of these']:
+    language==='de'?['Flakon-Skizzen','Vorherige Flakons','Weitere Flakons','Keiner davon']:
+    ['Схемы флаконов','Предыдущие флаконы','Следующие флаконы','Ни один из этих'];
+  function move(direction:number){
+    const row=strip.current;
+    if(!row)return;
+    const card=row.querySelector('button')?.getBoundingClientRect().width??row.clientWidth;
+    const amount=Math.max(1,Math.floor(row.clientWidth/(card+6))-1)*(card+6);
+    row.scrollBy({left:direction*amount,behavior:'auto'});
+  }
+  return <section className="ep-bottle-reference" aria-labelledby={titleId}>
+    <div className="ep-bottle-toolbar">
+      <small id={titleId} className="ep-bottle-guide-label">{labels[0]} · {options.length}</small>
+      {options.length>2&&<div className="ep-bottle-controls">
+        <button type="button" onClick={()=>move(-1)} aria-label={labels[1]} disabled={busy}><ChevronLeft size={16}/></button>
+        <button type="button" onClick={()=>move(1)} aria-label={labels[2]} disabled={busy}><ChevronRight size={16}/></button>
+      </div>}
+    </div>
+    <div ref={strip} className="ep-bottle-strip" data-ep-active-bottle-strip>
+      {options.map(item=><button type="button" className="ep-bottle-option" key={item.key}
+        disabled={busy} onClick={()=>onChoose(item)}>
+        <Image src={item.image} alt="" width={120} height={132} unoptimized/>
+        <strong>{item.name}</strong><small>{item.variant}</small>
+      </button>)}
+    </div>
+    <button className="ep-bottle-none" type="button" disabled={busy} onClick={()=>onNone(labels[3])}>{labels[3]}</button>
+  </section>;
+}
+
 function NotePictures({notes,language}:{notes:NonNullable<Card['pyramid']>;language:Language}){
   const available=notes.map(note=>{
     const visual=fragranceNoteVisual({labelRu:note.name,labelDe:note.name});
@@ -265,7 +315,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
         delete panel.dataset.epKeyboard;
       }
       if(log&&inlineInput.current&&active===inlineInput.current)keepChatElementVisible(log,inlineInput.current);
-      else if(log&&atEnd)log.scrollTop=log.scrollHeight;
+      else if(log&&(atEnd||log.querySelector('[data-ep-active-bottle-strip]')))scrollChatToLatest(log);
     };
     const schedule=()=>{window.cancelAnimationFrame(frame);frame=window.requestAnimationFrame(update);};
     viewport.addEventListener('resize',schedule);viewport.addEventListener('scroll',schedule);
@@ -288,7 +338,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   useEffect(()=>{
     if(!current.current)current.current=empty();
     current.current={...current.current,entries};
-    if(entries.length&&chatLog.current)chatLog.current.scrollTop=chatLog.current.scrollHeight;
+    if(entries.length&&chatLog.current)scrollChatToLatest(chatLog.current);
   },[entries,busy,dialog,mode,historyOpen]);
   useEffect(()=>{
     if(testAccount && current.current?.entries.length)
@@ -443,7 +493,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     closeInline();browseRequest.current=null;setBrowseNote('');
     add({user:value});setQuestion('');setBusy(true);setMode('chat');setHelpDone(null);
     try {
-      const r=await fetch(live?'/api/store-assistant':'/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,language,previous:previous||undefined}),signal:controller.signal});
+      const r=await fetch(live?'/api/store-assistant':'/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,language,previous:previous||undefined,bottlePicker:true}),signal:controller.signal});
       const a:Answer=await r.json();
       if(epoch!==scope.current||controller.signal.aborted)return;
       if(typeof a.text!=='string')throw Error();
@@ -463,7 +513,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     closeInline();setBusy(true);setBrowseNote('');
     try {
       const r=await fetch(live?'/api/store-assistant':'/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({question:plan.question,previous:plan.previous,language,seenIds}),signal:controller.signal});
+        body:JSON.stringify({question:plan.question,previous:plan.previous,language,seenIds,bottlePicker:true}),signal:controller.signal});
       if(!r.ok)throw Error();
       const a:Answer=await r.json();
       const c=current.current;
@@ -569,7 +619,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
             <p>{t('Помогу найти аромат в каталоге, посмотреть ноты или отследить заказ. С чего начнём?','Ich helfe bei der Duftsuche, mit Duftnoten und beim Bestellstatus. Womit beginnen wir?')}</p>
             <div className="ep-entry-note"><small>{live?t('Тестовая версия на сайте. Не вводите в чат личные данные или номера заказов.','Testversion im Shop. Bitte keine persönlichen Daten oder Bestellnummern im Chat eingeben.'):t('Подбор по живому каталогу. Заказы, история аккаунта и почта в тестовом режиме.','Live-Katalog. Bestellungen, Kontoverlauf und Support laufen im Testmodus.')}</small></div>
           </div>}
-          {entries.map(e=>e.user?<div key={e.id} className="ep-msg-user">{e.user}</div>:<div key={e.id} className="ep-answer-wrap">
+          {entries.map(e=>e.user?<div key={e.id} className="ep-msg-user">{e.user}</div>:<div key={e.id} className={e.answer?.bottleOptions?.length&&entries.at(-1)?.id===e.id&&mode==='chat'?'ep-answer-wrap ep-answer-bottles':'ep-answer-wrap'}>
             <div className="ep-msg-bot">
               {e.tracking&&trackingCard(e.tracking)}
               {e.answer&&<>{e.answer.text&&!(e.answer.cards?.length===1&&e.answer.cards[0].detail?.description===e.answer.text)&&<p>{e.answer.text}</p>}
@@ -597,18 +647,10 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                   {formatList(c)}
                 </>}
               </article>)}
-              {entries.at(-1)?.id===e.id&&mode==='chat'&&Boolean(e.answer.bottleOptions?.length)&&<div className="ep-bottle-reference">
-                <small className="ep-bottle-guide-label">{e.answer.bottleLanguage==='en'?'Bottle sketches':e.answer.bottleLanguage==='de'?'Flakon-Skizzen':'Схемы флаконов'}</small>
-                <div className="ep-bottle-grid">{e.answer.bottleOptions!.map(item=><button type="button" className="ep-bottle-option" key={item.key}
-                  disabled={busy} onClick={()=>void ask(item.name+' · '+item.variant,'chat','@reference-bottle:'+item.key)}>
-                  <Image src={item.image} alt="" width={120} height={132} unoptimized/>
-                  <strong>{item.name}</strong><small>{item.variant}</small>
-                </button>)}</div>
-                <button className="ep-bottle-none" type="button" disabled={busy}
-                  onClick={()=>void ask(e.answer?.bottleLanguage==='en'?'None of these':e.answer?.bottleLanguage==='de'?'Keiner davon':'Ни один из этих','chat','@reference-bottle:none')}>
-                  {e.answer.bottleLanguage==='en'?'None of these':e.answer.bottleLanguage==='de'?'Keiner davon':'Ни один из этих'}
-                </button>
-              </div>}
+              {entries.at(-1)?.id===e.id&&mode==='chat'&&Boolean(e.answer.bottleOptions?.length)&&
+                <BottlePicker options={e.answer.bottleOptions!} language={e.answer.bottleLanguage??language} busy={busy}
+                  onChoose={item=>void ask(item.name+' · '+item.variant,'chat','@reference-bottle:'+item.key)}
+                  onNone={label=>void ask(label,'chat','@reference-bottle:none')}/>}
               {e.answer.referenceSource&&/^https:\/\//.test(e.answer.referenceSource)&&<a className="ep-text-button" href={e.answer.referenceSource} target="_blank" rel="noreferrer">{t('Источник профиля аромата','Quelle zum Duftprofil')} <ArrowUpRight size={13}/></a>}
               {e.answer.directionPicker&&entries.at(-1)?.id===e.id&&mode==='chat'&&
                 <AssistantDirections picker={e.answer.directionPicker} language={language} disabled={busy}
