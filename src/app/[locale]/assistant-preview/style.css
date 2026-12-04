@@ -199,3 +199,10 @@
 .ep-votes .ep-icon[aria-pressed=true]:disabled{opacity:1}
 .ep-starter-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
 .ep-starter-grid>button{padding-inline:6px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+
+/* A compact native sheet on phones: the shop is inert and only chat panes
+   scroll. Desktop keeps the ordinary floating, non-modal chat. */
+.ep-assistant-live dialog.ep-assistant-shell{margin:0;top:auto;max-width:none;padding-inline:0;color:var(--ep-ink)}
+.ep-assistant-live dialog.ep-assistant-shell:not([open]){display:none}
+.ep-assistant-live dialog.ep-assistant-shell::backdrop{background:rgb(37 29 27 / .27);backdrop-filter:blur(2px);overscroll-behavior:none;touch-action:none}
+.ep-assistant-live dialog.ep-assistant-shell .ep-history{overscroll-behavior:contain}

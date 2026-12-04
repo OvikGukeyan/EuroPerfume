@@ -1,5 +1,5 @@
 import {bottlePicture} from '../lib/assistant-bottle-photos';
-import {bottleBrand,bottleColor,bottleLanguage,type BottleLanguage,type BottleOption} from '../lib/assistant-bottle-reference';
+import {bottleBrand,bottleColor,bottleLanguage,bottleLookup,type BottleLanguage,type BottleOption} from '../lib/assistant-bottle-reference';
 import {externalReferences} from '../lib/assistant-fragrance-references';
 import {guideFragrance,type OnlineFragranceReference} from '../lib/assistant-guided-selection';
 import {contains,fold,norm,type Answer,type Fragrance,type Label,type Language,type RecommendationPage} from '../lib/store-assistant';
@@ -71,6 +71,14 @@ export function findReferenceBrands(q:string,data:Fragrance[]):string[]{
 }
 const safeFragranceBrand=(q:string,data:Fragrance[])=>{const brands=findReferenceBrands(q,data);return brands.length===1?brands[0]:undefined;};
 const shopping=/^(?:(?:а |und |and )?(?:у вас есть|есть ли|купить|детали |какие ноты|habt ihr|gibt es|welche noten|do you have|can i buy|is .* available|how much|what are the notes))/u;
+// A resemblance between “бренд” and the note “бренди” must not let generic
+// catalog ranking override a remembered house and a visible bottle clue.
+const rememberedFragrance=/(?:^| )(?:не помню|помню только|забыл[аи]?|это был[аи]?|у меня был[аи]?|я пользовал[асься]+|я носил[а]?|раньше|ich erinnere mich|ich weiss noch|ich weiss nicht mehr|kann mich nicht erinnern|namen vergessen|ich hatte|ich trug|fruher|i (?:can t|cannot|don t|do not) remember|i (?:only )?remember|i (?:only )?know|i used to|i wore|i had|it was)(?: |$)/u;
+const physicalBottle=/(?:^| )(?:флакон[а-я]*|бутыл[а-я]*|flakon\w*|flasche\w*|bottle\w*)(?: |$)/u;
+const describesHouse=/(?:^| )(?:бренд[а-я]*|марк[а-я]*|marke\w*|brand\w*)(?: |$)/u;
+const notesPrompt=/^(?:какие ноты у|welche noten hat|what (?:are the )?notes)(?: |$)/u;
+const explicitCommerce=/(?:^| )(?:сколько стоит|есть ли в наличии|есть у вас|у вас есть|в наличии|есть ли у вас|заказать|добавить в корзину|in stock|available to buy|available in (?:your|the) (?:store|shop)|how much does|how much is|where can i buy|is it available|auf lager|bei euch|bei ihnen|wie viel kostet|wo kann ich .* kaufen|in den warenkorb)(?: |$)/u;
+const lightBlueLine=/(?:^| )(?:light blue|лайт блю|лаит блю|лайт блу|лаит блу)(?: |$)/u;
 const sensitive=/(?:@|https?:|www\.|(?:\+?\d[ ()-]?){5,}|(?:^|\s)(?:заказ|трек|order|tracking|bestellnummer|lieferadresse|email|адрес|телефон|password|passwort|пароль)(?:\s|$))/iu;
 const colorTerms={blue:'blue',black:'black',green:'green',red:'red',pink:'pink',white:'white'};
 type Flow={stage?:string;occasion?:'daily'|'evening'|'gift';intensity?:'light'|'pronounced';limit?:string;exclusions?:string;bottleBrand?:string;bottleLanguage?:BottleLanguage;variantKeys?:string[];key?:string;indexMode?:'catalog'|'consult';indexPage?:number;namedLookup?:boolean};
@@ -316,23 +324,50 @@ export async function onlineFragranceGuide(question:string,language:Language,dat
  // Never request an external reference for a storefront/order question. Opaque
  // store action markers are not part of shopper text and remain internal.
  if(!question.startsWith('@')&&sensitive.test(question))return baseline;
- if(!page&&old.stage!=='order'){
-  const official=knownDylanEdition(question,language,baseline,old);
-  if(official)return official;
- }
- if(!page&&!question.startsWith('@')&&old.stage!=='order'){
-  const answer=broadIndexAnswer(question,language,data,previous,baseline);
-  if(answer)return answer;
- }
- if(shopping.test(q))return baseline;
+ const action=question.startsWith('@');
+ const color=bottleColor(q),lightBlue=lightBlueLine.test(q);
  const spokenHouse=inferredHousePrefix(spokenIndexClue(question),data)?.brand;
  const stated=findReferenceBrands(q,data);
  const requestedBrand=stated.length===1?stated[0]:stated.length===0?spokenHouse:undefined;
+ const referenceStage=['recent','reference-bottle','reference-catalog'].includes(old.stage??'');
+ const rememberedBrand=typeof old.bottleBrand==='string'&&old.bottleBrand.length<=60?safeFragranceBrand(fold(old.bottleBrand),data)??lookupOnlyHouse(fold(old.bottleBrand),data)[0]:undefined;
+ const brandClue=requestedBrand??(referenceStage?rememberedBrand:undefined);
+ const bottleLanguageHint=/[а-я]/u.test(q)?'ru':/\b(?:i used to|i wore|i remember|i do not remember|i don t remember|perfume by|the brand|i had|it was)\b/u.test(q)?'en':bottleLanguage(q,language);
+ const colorRequest=Boolean(!action&&!page&&old.stage!=='order'&&(color||lightBlue)&&
+  !explicitCommerce.test(q)&&(!shopping.test(q)||notesPrompt.test(q)));
+ const identifyRememberedBottle=Boolean(colorRequest&&brandClue&&
+  (rememberedFragrance.test(q)||physicalBottle.test(q)||referenceStage||requestedBrand&&q.split(' ').length<=7));
+ if(colorRequest&&!brandClue&&rememberedFragrance.test(q)&&(physicalBottle.test(q)||describesHouse.test(q))){
+  if(stated.length>1)return {text:tx(bottleLanguageHint,'Какой бренд вы имели в виду?','Welche Marke meinen Sie?','Which brand did you mean?'),
+   choices:stated,replyPrompt:true,followup:knownState(baseline,old,bottleLanguageHint,'',[])};
+  return {text:tx(bottleLanguageHint,'Цвет понял, а название бренда пока не распознал. Напишите как помните или подскажите слово с флакона.',
+   'Die Farbe ist klar, aber die Marke erkenne ich noch nicht. Schreiben Sie den Namen, wie Sie ihn in Erinnerung haben, oder nennen Sie ein Wort vom Flakon.',
+   'I got the color, but couldn’t place the brand. Write it as you remember it, or tell me a word from the bottle.'),
+   replyPrompt:true,followup:knownState(baseline,old,bottleLanguageHint,'',[])};
+ }
+ if(!page&&old.stage!=='order'&&!explicitCommerce.test(q)){
+  const official=knownDylanEdition(question,language,baseline,old);
+  if(official)return official;
+ }
+ if(!identifyRememberedBottle&&!page&&!action&&old.stage!=='order'){
+  const answer=broadIndexAnswer(question,language,data,previous,baseline);
+  if(answer)return answer;
+ }
+ if(!identifyRememberedBottle&&(shopping.test(q)||explicitCommerce.test(q)))return baseline;
+ const lang=bottleLanguageHint;
+ if(identifyRememberedBottle){
+  const local=bottleLookup(question,language,brandClue);
+  if(local?.options.length)return {text:tx(lang,
+   `Узнаёте свой флакон ${local.brand}? Это варианты для опознания, не товары нашего магазина.`,
+   `Welchen Flakon von ${local.brand} erkennen Sie wieder? Diese Auswahl bestätigt keinen Lagerbestand.`,
+   `Which ${local.brand} bottle looks familiar? These are references, not shop listings.`),
+   bottleOptions:local.options,bottleLanguage:lang,followup:knownState(baseline,old,lang,local.brand,local.options)};
+ }
  const selection=question.startsWith('@reference-bottle:')?onlineKey(question.slice(18)):undefined;
  const savedKey=['direction','consult','reference-liked'].includes(old.stage??'')?onlineKey(old.key):undefined;
  const savedBrand=savedKey?.startsWith('si')?recordFromKey(savedKey)?.brand:savedKey?.startsWith('op')?'Orto Parisi':'Dolce&Gabbana';
  const changedBrand=Boolean(savedKey&&requestedBrand&&requestedBrand!==savedBrand&&!shopping.test(q));
- const remembered=changedBrand?undefined:savedKey;
+ const remembered=changedBrand||identifyRememberedBottle?undefined:savedKey;
  const key=(selection&&old.stage==='reference-bottle'&&Array.isArray(old.variantKeys)&&old.variantKeys.includes(selection))?selection:remembered;
  if(key){
   const isOrto=key.startsWith('op');
@@ -362,11 +397,10 @@ export async function onlineFragranceGuide(question:string,language:Language,dat
   return baseline;
  }
  const ortoBrandOnly=requestedBrand==='Orto Parisi'&&compact(clearClue(q)).length<=12;
- if(page||(!changedBrand&&!ortoBrandOnly&&(baseline.bottleOptions?.length||baseline.cards?.length||baseline.catalogOptions?.length))||
-   shopping.test(q)||sensitive.test(question)||question.startsWith('@')||
-   (old.stage&&!changedBrand&&!['audience','pref','recent','clarify','reference-catalog','reference-bottle','consult'].includes(old.stage)))return baseline;
+ if(page||action||(!identifyRememberedBottle&&(
+   (!changedBrand&&!ortoBrandOnly&&(baseline.bottleOptions?.length||baseline.cards?.length||baseline.catalogOptions?.length))||
+   (old.stage&&!changedBrand&&!['audience','pref','recent','clarify','reference-catalog','reference-bottle','consult'].includes(old.stage)))))return baseline;
  const statedBrands=stated.length?stated:spokenHouse?[spokenHouse]:[];
- const lang=/\b(?:i used to|i wore|i remember|perfume by|the brand)\b/u.test(q)?'en':bottleLanguage(q,language);
  if(statedBrands.length>1&&old.stage){
   return {text:tx(lang,'Узнаёте название бренда? Если ни один не подходит, напишите, что ещё помните.',
    'Erkennen Sie eine dieser Marken? Wenn keine passt, nennen Sie ein anderes Merkmal.',
@@ -374,10 +408,8 @@ export async function onlineFragranceGuide(question:string,language:Language,dat
    choices:statedBrands,replyPrompt:true,followup:knownState(baseline,old,lang,'',[])};
  }
  const statedBrand=statedBrands[0];
- const rememberedBrand=typeof old.bottleBrand==='string'&&old.bottleBrand.length<=60?lookupOnlyHouse(fold(old.bottleBrand),data)[0]??safeFragranceBrand(fold(old.bottleBrand),data):undefined;
  const brand=statedBrand??rememberedBrand;
  if(!brand)return baseline;
- const color=bottleColor(q),lightBlue=/(?:^| )(?:light blue|лайт блю|лаит блю|лайт блу|лаит блу)(?: |$)/u.test(q);
  if(brand==='Orto Parisi'&&(statedBrand||(['recent','reference-bottle'].includes(old.stage??'')&&q.length>=5&&q.length<=70))){
   const found=await readOrto(fetcher);
   const clue=compact(clearClue(q));
