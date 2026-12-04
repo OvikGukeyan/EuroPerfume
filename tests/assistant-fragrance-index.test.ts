@@ -60,3 +60,31 @@ test('spoken hesitation around a standalone brand or title leaves the name intac
   assert.match(JSON.stringify(ans),expect,q);
  }
 });
+
+test('Dylan Blue resolves both real editions, even when spoken late, without mixing Femme with Homme',async()=>{
+ const long='Я пока не могу точно описать то, что мне подходило. '.repeat(8)+'Это был синий Versace Dylan Blue.';
+ for(const [question,state] of [['Дилан Блю',lookup],[long,recent]] as const){
+  const res=await ask(question,'ru',state);
+  assert.deepEqual(res.bottleOptions?.map(x=>[x.name,x.variant]),[
+   ['Versace Dylan Blue Pour Homme','Eau de Toilette'],['Versace Dylan Blue Pour Femme','Eau de Parfum'],
+  ]);
+  assert.equal(res.cards,undefined);
+ }
+ const exact=await ask('Welche Noten hat Dylan Blue Pour Femme','de');
+ assert.match(exact.text,/Dylan Blue Pour Femme.*Eau de Parfum/u);
+ assert.match(exact.referenceSource??'',/versace.com.*dylan-blue-pour-femme/u);
+ assert.equal(exact.cards,undefined);
+ const variants=await ask('Какие ноты у Дилан Блю','ru',lookup);
+ const female=variants.bottleOptions?.find(x=>x.name.endsWith('Pour Femme'));
+ assert.ok(female);
+ const selected=await ask('@reference-bottle:'+female.key,'ru',variants.followup);
+ assert.match(selected.text,/Dylan Blue Pour Femme/);
+ assert.equal(selected.bottleOptions,undefined);
+});
+
+test('other verified names survive a long dictated lead-in via a name cue',async()=>{
+ const q='Раньше я носил его постоянно, потом сменил несколько флаконов и всё перепутал. '.repeat(5)+'Вспомнил: на флаконе было написано Angels Share.';
+ const answer=await ask(q,'ru',recent);
+ assert.match(answer.text,/Kilian Paris Angels' Share/u);
+ assert.equal(answer.cards,undefined);
+});

@@ -14,6 +14,7 @@ import {ArrowUp,ArrowUpRight,Camera,Check,ChevronLeft,ChevronRight,ChevronsDown,
 import {findCatalogNames,type CatalogName} from '@/src/shared/lib/assistant-name-search';
 import {fragranceNoteBackground,fragranceNoteVisual} from '@/src/shared/lib/fragrance-note-visual';
 import type {Answer,Card,Language} from '@/src/shared/lib/store-assistant';
+import {assistantMessageLimit,assistantQuestionLimit} from '@/src/shared/lib/assistant-input-limits';
 import {archiveConversation,fixtureEmail,guidedQuestion,previewTracking,type Conversation,type Entry,type Mode,type TrackResult} from '@/src/shared/lib/assistant-conversation';
 
 // Keep images in view when the latest response is taller than a compact log.
@@ -253,7 +254,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const voicePanel=(field:'main'|'inline')=>{
     const v=dictation.state;
     return v?.field===field&&isDictationPanelStatus(v.status)?<DictationPanel language={language} status={v.status}
-      elapsed={v.elapsed} transcript={v.transcript} canSend={v.canSend&&!busy} onPause={dictation.pause}
+      elapsed={v.elapsed} transcript={v.transcript} canSend={v.canSend&&!busy} tooLong={v.tooLong} onPause={dictation.pause}
       onResume={dictation.resume} onDelete={dictation.cancel} onEdit={dictation.edit} onSend={()=>dictation.send(text=>void ask(text))}/>:null;
   };
   const readyAccount=access==='account'&&account?.userId===userId&&Boolean(userId);
@@ -494,7 +495,8 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   }
   async function ask(raw:string,channel:Mode=mode,wire?:string) {
     const value=raw.trim(); if(!value||pending.current||needsAccess)return;
-    const q=(wire??guidedQuestion(value,channel,language)).slice(0,400);
+    const q=wire??guidedQuestion(value,channel,language);
+    if(q.length>assistantQuestionLimit)return;
     if(!current.current)current.current=empty();
     const previous=channel==='chat'?current.current.query:'';
     pending.current=true;
@@ -711,7 +713,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                     {photoFor==='inline'?photoPanel:<div className="ep-inline-reply-field">
                       <input ref={inlineInput} {...inlineSuggestions.input} aria-label={t('Ответ на вопрос','Antwort auf die Frage')}
                         placeholder={e.answer.consultationChoices?t('Что изменить в подборе?','Was soll sich ändern?'):t('Напишите ответ…','Antwort eingeben…')} value={inlineReply}
-                        onChange={event=>{cancelDictation();setInlineReply(event.target.value);inlineSuggestions.changed();}} maxLength={350}
+                        onChange={event=>{cancelDictation();setInlineReply(event.target.value);inlineSuggestions.changed();}} maxLength={assistantMessageLimit}
                         onKeyDown={event=>{if(!inlineSuggestions.handleKey(event)&&event.key==='Escape'){event.preventDefault();closeInline(true);}}}/>
                       {photoButton('inline')}
                       <DictationButton keepFocus={Boolean(inlineSuggestions.options.length)} label={dictationLabel} onClick={()=>dictation.start('inline',inlineReply)}/>
@@ -765,7 +767,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
           </div>}
           {dictation.panelField&&<div ref={voiceDock} className="ep-voice-dock" tabIndex={-1}>{voicePanel(dictation.panelField)}</div>}
           {!replyFor&&!dictation.panelField&&<>{photoFor==='main'?<div className="ep-voice-main">{photoPanel}</div>:<form className="ep-assistant-input" onSubmit={e=>{e.preventDefault();void ask(question);}}>
-            <input ref={inputRef} {...mainSuggestions.input} onKeyDown={mainSuggestions.handleKey} aria-label={t('Твой вопрос','Deine Frage')} placeholder={mode==='lookup'?t('Название или часть названия…','Duftname oder Namensfragment…'):t('Задайте любой вопрос…','Stelle deine Frage…')} value={question} onChange={e=>{cancelDictation();setQuestion(e.target.value);mainSuggestions.changed();}} maxLength={350}/>
+            <input ref={inputRef} {...mainSuggestions.input} onKeyDown={mainSuggestions.handleKey} aria-label={t('Твой вопрос','Deine Frage')} placeholder={mode==='lookup'?t('Название или часть названия…','Duftname oder Namensfragment…'):t('Задайте любой вопрос…','Stelle deine Frage…')} value={question} onChange={e=>{cancelDictation();setQuestion(e.target.value);mainSuggestions.changed();}} maxLength={assistantMessageLimit}/>
             {!busy&&<>{photoButton('main')}<DictationButton keepFocus={Boolean(mainSuggestions.options.length)} label={dictationLabel} onClick={()=>dictation.start('main',question)}/></>}
             <button aria-label={t('Отправить','Senden')} type="submit" onMouseDown={event=>{if(mainSuggestions.options.length)event.preventDefault();}} disabled={!question.trim()||busy}><ArrowUp size={18}/></button>
             <NameOptions suggestions={mainSuggestions} label={namesLabel}/>

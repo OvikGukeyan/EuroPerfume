@@ -16,7 +16,7 @@ test('combines results once and allows the browser to revise interim words',()=>
   a.equal(combineSpeechResults(base,event('нарко')),'Ноты у флер нарко');
   a.equal(combineSpeechResults(base,event('наркотик')),'Ноты у флер наркотик');
   a.equal(combineSpeechResults('',{results:[segment('  ')]}),'');
-  a.equal(combineSpeechResults('A'.repeat(349),{results:[segment('abc')]}) .length,350);
+  a.equal(combineSpeechResults('A'.repeat(349),{results:[segment('abc')]}) .length,353);
 });
 test('handles permission, no-speech and network failure without clearing typed text',()=>{
   a.equal(dictationFailure('not-allowed'),'permission');
@@ -159,4 +159,31 @@ test('cancel aborts capture and drops a queued explicit send without affecting a
   machine.stash((field,text)=>{a.equal(field,'inline');stashed=text;});
   a.equal(stashed,'new draft');
   a.equal(view(),null);
+});
+
+test('does not drop the name at the end of a long spoken draft',()=>{
+ const {advance,engines,machine,view}=mockSpeech();
+ machine.start('main','');
+ const long='Я пока не могу точно описать то, что мне подходило. '.repeat(8)+'Это был синий Versace Dylan Blue.';
+ engines[0].hear([segment(long,true)]);
+ a.equal(view()?.transcript,long);
+ const sent:string[]=[];
+ machine.send(v=>sent.push(v));engines[0].end();advance(600);
+ a.deepEqual(sent,[long]);
+});
+
+test('overlong spoken drafts pause without being sent, preserve the ending, and can be shortened',()=>{
+ const {advance,engines,machine,view}=mockSpeech();
+ machine.start('inline','');
+ const long='Фрагмент '.repeat(120)+'Versace Dylan Blue';
+ engines[0].hear([segment(long,true)]);
+ engines[0].end();advance(600);
+ a.equal(view()?.status,'paused');
+ a.equal(view()?.tooLong,true);
+ a.equal(view()?.canSend,false);
+ a.equal(view()?.transcript,long);
+ const sent:string[]=[];
+ machine.send(text=>sent.push(text));a.equal(sent.length,0);
+ machine.edit('Versace Dylan Blue');machine.send(text=>sent.push(text));
+ a.deepEqual(sent,['Versace Dylan Blue']);
 });
