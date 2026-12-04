@@ -48,3 +48,15 @@ test('do not turn a preference, sensitive text, or negation into a guessed title
   assert.equal(x.referenceSource,undefined,q);
  }
 });
+test('spoken hesitation around a standalone brand or title leaves the name intact',async()=>{
+ for(const [q,expect] of [
+  ['Амуаж',/Amouage/],
+  ['я не знаю ну допустим я пользовался вроде бы Амуаж точно не знаю',/Amouage/],
+  ['я не знаю я раньше пользовалась как бы доля ангелов точно не помню',/Angels' Share/],
+  ['мэйсон кривелли',/Maison Crivelli/],
+  ['Инитио',/Initio/],
+ ] as const){
+  const ans=await ask(q,'ru',recent);
+  assert.match(JSON.stringify(ans),expect,q);
+ }
+});

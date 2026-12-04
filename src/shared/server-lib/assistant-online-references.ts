@@ -3,7 +3,7 @@ import {bottleBrand,bottleColor,bottleLanguage,type BottleLanguage,type BottleOp
 import {guideFragrance,type OnlineFragranceReference} from '../lib/assistant-guided-selection';
 import {contains,fold,norm,type Answer,type Fragrance,type Label,type Language,type RecommendationPage} from '../lib/store-assistant';
 
-import {catalogRowsForReference,fragranceHouseAliases,indexChoice,indexClue,indexHouseItems,indexSource,inferredHousePrefix,isExactIndexTitle,labelIndexItem,lookupIndexTitles,lookupOnlyHouse,recordFromKey,sameFragranceHouse,type IndexRecord} from './assistant-fragrance-index';
+import {catalogRowsForReference,fragranceHouseAliases,indexChoice,indexHouseItems,indexSource,inferredHousePrefix,isExactIndexTitle,labelIndexItem,lookupIndexTitles,lookupOnlyHouse,recordFromKey,sameFragranceHouse,spokenIndexClue,type IndexRecord} from './assistant-fragrance-index';
 
 const site='https://www.dolcegabbana.com';
 const collection=site+'/en-us/beauty/light-blue/';
@@ -181,7 +181,7 @@ function indexProfile(row:IndexRecord,data:Fragrance[]):OnlineFragranceReference
   notes:observed?.notes??[],families:observed?.families??[],ids:same.map(r=>r.id)};
 }
 function broadIndexAnswer(question:string,language:Language,data:Fragrance[],previous:string|undefined,baseline:Answer):Answer|undefined{
- const old=context(previous),q=fold(question),clue=indexClue(question);
+ const old=context(previous),q=fold(question),clue=spokenIndexClue(question);
  const languageHint=/\b(?:i used to|i wore|i remember|i think|the perfume|the brand|do you have|what are the notes|more fragrances)\b/u.test(q)?'en':
   /\b(?:ich trug|ich hatte|ich erinnere|ich glaube|welche dufte|welche noten|gibt es|habt ihr)\b/u.test(q)?'de':undefined;
  const lang=languageHint??(/[а-я]/u.test(q)?'ru':old.indexMode&&lSupported(old.bottleLanguage)?old.bottleLanguage:language);
@@ -193,7 +193,7 @@ function broadIndexAnswer(question:string,language:Language,data:Fragrance[],pre
  const houses=lookupOnlyHouse(clue,data);
  // Preserve richer official bottle/card flows when they actually apply.
  if(!more&&!selection&&(houses[0]==='Orto Parisi'||bottleColor(q)&&
-   (bottleBrand(q)||safeFragranceBrand(q,data)||validBrand(old.bottleBrand))))return;
+   (bottleBrand(q)||safeFragranceBrand(q,data)||inferredHousePrefix(clue,data)||validBrand(old.bottleBrand))))return;
  const prefix=inferredHousePrefix(clue,data);
  const brand=more?remembered:prefix?.brand??(houses.length===1?houses[0]:remembered);
  const name=prefix?.title??clue;
@@ -279,7 +279,9 @@ export async function onlineFragranceGuide(question:string,language:Language,dat
   if(answer)return answer;
  }
  if(shopping.test(q))return baseline;
- const requestedBrand=sensitive.test(question)?undefined:safeFragranceBrand(q,data);
+ const spokenHouse=inferredHousePrefix(spokenIndexClue(question),data)?.brand;
+ const stated=findReferenceBrands(q,data);
+ const requestedBrand=stated.length===1?stated[0]:stated.length===0?spokenHouse:undefined;
  const selection=question.startsWith('@reference-bottle:')?onlineKey(question.slice(18)):undefined;
  const savedKey=['direction','consult','reference-liked'].includes(old.stage??'')?onlineKey(old.key):undefined;
  const savedBrand=savedKey?.startsWith('si')?recordFromKey(savedKey)?.brand:savedKey?.startsWith('op')?'Orto Parisi':'Dolce&Gabbana';
@@ -317,7 +319,7 @@ export async function onlineFragranceGuide(question:string,language:Language,dat
  if(page||(!changedBrand&&!ortoBrandOnly&&(baseline.bottleOptions?.length||baseline.cards?.length||baseline.catalogOptions?.length))||
    shopping.test(q)||sensitive.test(question)||question.startsWith('@')||
    (old.stage&&!changedBrand&&!['audience','pref','recent','clarify','reference-catalog','reference-bottle','consult'].includes(old.stage)))return baseline;
- const statedBrands=findReferenceBrands(q,data);
+ const statedBrands=stated.length?stated:spokenHouse?[spokenHouse]:[];
  const lang=/\b(?:i used to|i wore|i remember|perfume by|the brand)\b/u.test(q)?'en':bottleLanguage(q,language);
  if(statedBrands.length>1&&old.stage){
   return {text:tx(lang,'Узнаёте название бренда? Если ни один не подходит, напишите, что ещё помните.',
@@ -326,7 +328,7 @@ export async function onlineFragranceGuide(question:string,language:Language,dat
    choices:statedBrands,replyPrompt:true,followup:knownState(baseline,old,lang,'',[])};
  }
  const statedBrand=statedBrands[0];
- const rememberedBrand=typeof old.bottleBrand==='string'&&old.bottleBrand.length<=60?safeFragranceBrand(fold(old.bottleBrand),data):undefined;
+ const rememberedBrand=typeof old.bottleBrand==='string'&&old.bottleBrand.length<=60?lookupOnlyHouse(fold(old.bottleBrand),data)[0]??safeFragranceBrand(fold(old.bottleBrand),data):undefined;
  const brand=statedBrand??rememberedBrand;
  if(!brand)return baseline;
  const color=bottleColor(q),lightBlue=/(?:^| )(?:light blue|лайт блю|лаит блю|лайт блу|лаит блу)(?: |$)/u.test(q);

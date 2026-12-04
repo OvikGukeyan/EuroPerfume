@@ -8,7 +8,7 @@ const brands=[
  {name:'Dior',aliases:['dior','диор','диёр']},
 ];
 const shades={
- blue:/\b(?:blue|navy|blau\w*|dunkelblau\w*|hellblau\w*|turquoise|teal|turkis\w*|siniy?|sinii|goluboy)\b|(?:^| )(?:син(?:ии|им|ем|яя|ее|его|ий|юю|его|их)|голуб[а-я]+|бирюзов[а-я]+)(?: |$)/u,
+ blue:/\b(?:blue|navy|blau\w*|dunkelblau\w*|hellblau\w*|turquoise|teal|turkis\w*|siniy?|sinii|goluboy)\b|(?:^| )(?:син(?:ии|им|ем|яя|ее|его|ий|юю|их|я)|голуб[а-я]+|бирюзов[а-я]+)(?: |$)/u,
  black:/\b(?:black|schwarz\w*)\b|(?:^| )черн[а-я]+(?: |$)/u,
  red:/\b(?:red|rot(?:e[smnr]?)?)\b|(?:^| )красн[а-я]+(?: |$)/u,
  green:/\b(?:green|grun\w*)\b|(?:^| )зелен[а-я]+(?: |$)/u,
