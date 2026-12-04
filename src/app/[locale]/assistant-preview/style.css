@@ -178,3 +178,5 @@
 .ep-bottle-option:hover:not(:disabled),.ep-bottle-none:hover:not(:disabled),.ep-bottle-controls button:hover:not(:disabled){background:#f7f5f2}
 .ep-bottle-reference button:focus-visible{outline:2px solid #615a54;outline-offset:-2px}
 .ep-bottle-none{min-height:32px;color:#544f4a;text-align:start;padding:3px 6px;font-size:12px}
+.ep-avatar-photo{overflow:hidden}
+.ep-avatar-photo img{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
