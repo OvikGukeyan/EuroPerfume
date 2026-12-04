@@ -28,6 +28,20 @@ export const fragranceHouseAliases:Record<string,string[]> = {
  'Parfums de Marly':['PDM','Парфюмс де Марли','Парфамс де Марли','Парфюм де Марли'],
  Chanel:['Шанель','Шанел'], Dior:['Диор','Кристиан Диор','Christian Dior'], Guerlain:['Герлен'], Hermès:['Эрмес','Гермес'],
  Versace:['Версаче','Версачи'], Xerjoff:['Ксерджофф','Ксерджоф','Зержофф','Ксерджов'],
+ Amouage:['Амуаж','Амоаж','Амуажж','Амуаж Парфюм'], Initio:['Инитио','Инишо','Инитио Парфам Приве'],
+ Byredo:['Байредо','Биредо','Байрэдо'], Creed:['Крид','Креед'], Diptyque:['Диптик','Дипти́к','Диптик Париж'],
+ Nishane:['Нишане','Нишанэ'], Montale:['Монталь','Монтале'], Mancera:['Мансера','Манцера'],
+ 'Maison Crivelli':['Мезон Кривелли','Мэзон Кривелли','Мейсон Кривелли','Кривелли'],
+ 'Frédéric Malle':['Фредерик Маль','Фредерик Малль','Фредерик Малл'],
+ 'Maison Margiela':['Мезон Маржела','Мейсон Маржела','Мартин Маржела','Маржела'],
+ 'Matière Première':['Матьер Премьер','Матер Премьер','Матерь Премьер'],
+ 'Clive Christian':['Клайв Кристиан','Клайв Кристьян'], 'BDK Parfums':['BDK','БДК'],
+ 'Penhaligon’s':['Пенхалигонс','Пенхалигон'], 'Acqua di Parma':['Аква ди Парма','Аква де Парма'],
+ 'Attar Collection':['Atar Collection','Аттар Коллекшн','Атар Коллекшен','Аттар Коллекшен'],
+ 'Giardini di Toscana':['Джардини ди Тоскана','Джардини де Тоскана'],
+ 'Gritti':['Гритти','Грити'], 'Sospiro':['Соспиро','Соспира'], 'Tiziana Terenzi':['Тициана Теренци','Тициана Терензи'],
+ 'Dries Van Noten':['Дрис ван Нотен','Дриз ван Нотен'], 'Nasomatto':['Назоматто','Насоматто'],
+ 'Etat Libre d’Orange':['Этат Либр Доранж','Этат Либр д Оранж'],
  'Le Labo':['Ле Лабо'], 'Jo Malone London':['Jo Malone','Джо Малон'], 'Ex Nihilo':['Экс Нихило','Экс Нило','Экс Нихилло'],
 };
 type Rows=[string,number,string,string][];
@@ -51,8 +65,24 @@ const edits=(a:string,b:string)=>{
 };
 // Only the entity phrase is matched. Never send open text to the provider.
 export function indexClue(value:string):string{
- return fold(value).replace(/^(?:(?:ну|вроде бы|вроде|кажется|я помню|помню только|помню|это|марка|бренд|духи|парфюм|аромат|ароматы|название|от|я раньше пользовал(?:ся|ась)|пользовал(?:ся|ась)|я раньше носил[а]?|носил[а]?|какие ноты у|какие ноты|расскажи про|найти аромат|у вас есть|есть ли|что есть у|сколько стоит|цена|i used to wear|i wore|i remember|i think it was|i think|the perfume was|the brand was|the brand|the perfume|brand|perfume|fragrance|by|what are the notes of|do you have|how much is|welche noten hat|welche dufte gibt es von|welche dufte von|habt ihr|gibt es|wie viel kostet|was kostet|ich trug fruher|ich trug|ich hatte fruher|fruher hatte ich|ich hatte|ich erinnere mich an|ich glaube es war|ich glaube|es war|marke|markenduft|parfum|duft|von) +)+/u,'')
+ return fold(value).replace(/^(?:(?:ну|вроде бы|вроде|кажется|я помню|помню только|помню|это|марка|бренд|духи|парфюм|аромат|ароматы|название|от|(?:(?:я )?(?:раньше )?)пользовал(?:ся|ась)|я раньше носил[а]?|носил[а]?|какие ноты у|какие ноты|расскажи про|найти аромат|у вас есть|есть ли|что есть у|сколько стоит|цена|i used to wear|i wore|i remember|i think it was|i think|the perfume was|the brand was|the brand|the perfume|brand|perfume|fragrance|by|what are the notes of|do you have|how much is|welche noten hat|welche dufte gibt es von|welche dufte von|habt ihr|gibt es|wie viel kostet|was kostet|ich trug fruher|ich trug|ich hatte fruher|fruher hatte ich|ich hatte|ich erinnere mich an|ich glaube es war|ich glaube|es war|marke|markenduft|parfum|duft|von) +)+/u,'')
   .replace(/ +(?:perfume|fragrance|duft|marke|духи|парфюм|аромат|пожалуйста|please|bitte)$/u,'').trim();
+}
+// Clean recognition fillers only near a name/memory statement. Keep all
+// other words, including negation, color, numbers and concentration.
+export function spokenIndexClue(value:string):string{
+ const full=fold(value);
+ const memory=/(?:^| )(?:я не знаю|я точно не помню|не помню название|не могу вспомнить название|(?:я )?(?:раньше )?(?:пользовался|пользовалась|носил|носила)|i (?:used to wear|used|wore)|ich (?:trug|hatte|habe getragen))(?: |$)/u;
+ if(full.split(' ').length<4||!memory.test(full))return indexClue(value);
+ const noTail=full.replace(/(?: +(?:ну )?(?:я )?(?:точно не знаю|не знаю|не помню|точно не помню|i m not sure|i can t remember|not sure|ich weis nicht genau|bin nicht sicher))+$/u,'');
+ let clue=noTail;
+ for(let i=0;i<5;i++){
+  const next=clue.replace(/^(?:(?:я (?:точно )?не знаю|я точно не помню|не помню название|не могу вспомнить название|ну допустим|ну|допустим|так|может быть|вроде бы|вроде|как бы|скорее всего|я не уверен[а]?|это был[аио]?|слушайте|i don t know|i am not sure|maybe|kind of|i think it was|i think|ich weis nicht|also|vielleicht) +)+/u,'');
+  const cleaned=indexClue(next);
+  if(cleaned===clue)break;
+  clue=cleaned;
+ }
+ return clue;
 }
 export function lookupOnlyHouse(clue:string,data:Fragrance[]):string[]{
  if(!clue||ordinary.has(clue)||isCatalogFreeText(clue))return [];

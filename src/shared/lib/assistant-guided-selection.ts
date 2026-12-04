@@ -344,7 +344,7 @@ function consultFragrance(input:string,lang:Language,data:Fragrance[],previous?:
     'Here are similar fragrances from our catalog, with the matching traits. You can open the description first.'),
     followup:marker+JSON.stringify(next)};
  };
- const noBottle=question==='@reference-bottle:none'||/^(?:ни один|не мой|нет моего|keiner(?: davon)?|keins davon|none(?: of these)?)$/u.test(spoken);
+ const noBottle=question==='@reference-bottle:none'||/^(?:ни один(?: из этих)?|не мой|нет моего|(?:этого|такого|моего|данного) (?:флакона|аромата)(?: на фото| среди фото| на картинках)? нет|на фото (?:этого|моего)(?: аромата| флакона)? нет|keiner(?: davon)?|keins davon|mein duft ist nicht dabei|keiner der flakons passt|none(?: of these)?|my fragrance is not here|my bottle isn t here)$/u.test(spoken);
  const bottleChoice=question.match(/^@reference-bottle:(e[0-9]{1,3}|odg[a-z0-9]{5,24}|op[a-z0-9]{2,30}|si[a-f0-9]{12})$/u)?.[1];
  if(bottleChoice&&ctx?.stage==='reference-bottle'&&ctx.variantKeys?.includes(bottleChoice)){
   const ref=profile.find(item=>item.key===bottleChoice&&(item.key===online?.key||externalReferences[Number(bottleChoice.slice(1))]?.visual));
@@ -372,9 +372,9 @@ function consultFragrance(input:string,lang:Language,data:Fragrance[],previous?:
  if(noBottle&&ctx?.stage==='reference-bottle'){
   const l=ctx.bottleLanguage??lang;
   return flowReply(visualText(l,
-   'Не будем угадывать. Помните форму флакона или ещё слово с этикетки? Можно также описать запах.',
-   'Wir müssen nicht raten. Erinnern Sie sich an die Form, ein weiteres Wort oder an den Duft?',
-   'Let’s not guess. Do you remember the bottle shape, another word on it, or how it smelled?'),
+   'Не будем угадывать. Помните часть названия, форму флакона или слово с этикетки? Если марка была другая, назовите её.',
+   'Wir müssen nicht raten. Erinnern Sie sich an einen Teil des Namens, die Flakonform oder ein Wort auf dem Etikett? Falls es eine andere Marke war, nennen Sie sie gern.',
+   'Let’s not guess. Do you remember part of the name, the bottle shape, or a word on the label? You can also correct the brand.'),
    {stage:'recent',limit,bottleBrand:ctx.bottleBrand,bottleLanguage:l,retried:true});
  }
  // This is a consultation reference, never an availability answer or product.

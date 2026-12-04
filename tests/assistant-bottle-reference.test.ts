@@ -63,3 +63,15 @@ test('other indexed brands work; stock queries and explicitly named references s
  const red=guideFragrance('Versace красный','ru',data);
  a.equal(red.bottleOptions,undefined);a.match(red.text,/Запомнил: Versace/);
 });
+test('a hesitant free-spoken brand and colloquial color still offer genuine references and a none path',()=>{
+ const prior='@duft:{"stage":"recent","limit":""}';
+ for(const phrase of ['Я не знаю, ну допустим я пользовался вроде бы, как бы Versace, вроде синя или вроде голубой. Точно не знаю.', 'раньше пользовался Версаче, вроде синя, точно не знаю']){
+  const visual=guideFragrance(phrase,'ru',data,prior);
+  a.equal(visual.bottleOptions?.length,8);
+  a.ok(visual.bottleOptions?.every(o=>o.image||o.makerUrl));
+  const declined=guideFragrance('моего аромата на фото нет','ru',data,visual.followup);
+  a.match(declined.text,/часть названия, форму флакона или слово/u);
+  a.equal(declined.replyPrompt,true);
+  a.equal(declined.bottleOptions,undefined);
+ }
+});
