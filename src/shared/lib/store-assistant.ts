@@ -83,7 +83,7 @@ export const scentAliases = (l: Label) => {
   const keys = [l.ru,l.de].map(norm).filter(Boolean);
   return [...new Set(keys.flatMap(k => terms.find(t=>t.includes(k)) ?? [k]))];
 };
-const negative = /(?:^| )(?:без|ohne|without|не хочу|не люблю|kein(?:e|en)?|not|no) (?:нот[уаы]? |нотк[иу]? |note[ns]? )?$/u;
+const negative = /(?:^| )(?:без|ohne|without|не хочу|не люблю|не нравил[а-я]*|не нравит[а-я]*|mag nicht|mochte nicht|don t like|didn t like|kein(?:e|en)?|not|no) (?:нот[уаы]? |нотк[иу]? |note[ns]? )?$/u;
 // Follow-ups append to the query; the most recent mention wins across aliases.
 const lastScentMention = (q:string, keys:string[]) => {
   const padded = ' '+q+' ';
@@ -100,7 +100,7 @@ const lastScentMention = (q:string, keys:string[]) => {
 export function rememberScentExclusions(previous:string,question:string,data:Fragrance[],lang:Language):string {
   const spiceText=fold(question).replace(/(?:^| )(?:не прян[а-я]*|nicht wurzig)(?= |$)/gu,lang==='ru'?' без пряных ':' ohne würzig ');
   const q=norm([previous,spiceText].filter(Boolean).join(' '));
-  if(!/(?:^| )(?:без|ohne|without|не хочу|не люблю|kein(?:e|en)?|not|no) /u.test(q))return '';
+  if(!/(?:^| )(?:без|ohne|without|не хочу|не люблю|не нравил[а-я]*|не нравит[а-я]*|mag nicht|mochte nicht|don t like|didn t like|kein(?:e|en)?|not|no) /u.test(q))return '';
   const exclusions=new Map<number,string>();
   for(const label of [{ru:'Пряные',de:'Würzig'},...data.flatMap(r=>[...r.notes,...r.families])]){
     const last=lastScentMention(q,scentAliases(label));

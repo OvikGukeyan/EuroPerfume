@@ -34,7 +34,10 @@ for(const [query,lang] of [['дольче габана голубой','ru'],['D
   a.match(calls[0],/^https:\/\/www\.dolcegabbana\.com\//u);
   const a2=await onlineFragranceGuide('@reference-bottle:'+a1.bottleOptions![0].key,lang,data,a1.followup,undefined,fetcher);
   a.match(a2.text,/Dolce&Gabbana Light Blue/u);
-  a.deepEqual(a2.catalogOptions?.map(x=>x.id),[7]);
+  a.equal(a2.catalogOptions,undefined);
+  a.equal(a2.replyPrompt,true);
+  const rec=await onlineFragranceGuide(a2.choices![0],lang,data,a2.followup,undefined,fetcher);
+  a.deepEqual(rec.catalogOptions?.map(x=>x.id),[7]);
   const missing=await onlineFragranceGuide('@reference-bottle:'+a1.bottleOptions![1].key,lang,data,a1.followup,undefined,fetcher);
   a.equal(missing.catalogOptions,undefined);a.equal(missing.replyPrompt,true);
  });

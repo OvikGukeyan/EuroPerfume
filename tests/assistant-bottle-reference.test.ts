@@ -32,7 +32,10 @@ for(const [query,l,want] of [
   const eros=visual.bottleOptions!.find(r=>r.name==='Versace Eros'&&r.variant==='Eau de Toilette')!;
   const selected=guideFragrance('@reference-bottle:'+eros.key,l,data,visual.followup);
   a.match(selected.text,/Versace Eros/u);
-  a.deepEqual(selected.catalogOptions?.map(x=>x.id),[1]);
+  a.equal(selected.catalogOptions,undefined);
+  a.equal(selected.replyPrompt,true);
+  const rec=guideFragrance(selected.choices![0],l,data,selected.followup);
+  a.deepEqual(rec.catalogOptions?.map(x=>x.id),[1]);
   a.equal(selected.cards,undefined);
   a.equal(selected.referenceSource,undefined);
  });
