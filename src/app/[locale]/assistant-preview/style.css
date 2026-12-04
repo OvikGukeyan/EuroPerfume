@@ -197,3 +197,5 @@
 .ep-votes>small{font-size:11px;color:#625b56}
 .ep-votes .ep-icon{width:32px;height:32px}
 .ep-votes .ep-icon[aria-pressed=true]:disabled{opacity:1}
+.ep-starter-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.ep-starter-grid>button{padding-inline:6px;min-width:0;white-space:normal;overflow-wrap:anywhere}

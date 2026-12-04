@@ -309,6 +309,7 @@ function consultFragrance(input:string,lang:Language,data:Fragrance[],previous?:
   {stage:'audience',limit,...gift&&{occasion:'gift'}},
   [t('Женский','Damenparfum'),t('Мужской','Herrenparfum'),t('Унисекс','Unisex'),t('Неважно','Egal')]);
  if(question==='@consultation:audience'||question==='@consultation:gift')return chooseAudience(question.endsWith(':gift'));
+ if(/^(?:аромат в подарок|подобрать аромат в подарок|подарок|geschenk|duft verschenken|duft als geschenk|perfume as a gift|fragrance gift)$/u.test(spoken))return chooseAudience(true);
  if(question==='@consultation:bottle')return askRecent(t(
   'Помните бренд, цвет флакона или часть надписи? Можно также нажать на камеру и приложить фото этикетки.',
   'Wissen Sie noch die Marke, Flakonfarbe oder einen Teil des Namens? Sie können auch ein Foto des Etiketts hinzufügen.'));

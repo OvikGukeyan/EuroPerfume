@@ -10,7 +10,7 @@ import {AssistantPhotoLookup} from './assistant-photo-lookup';
 import {FormEvent,type KeyboardEvent,useEffect,useId,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import {keepChatElementVisible,positionChatAboveKeyboard} from './chat-viewport';
-import {ArrowUp,ArrowUpRight,Camera,Check,Gift,ChevronLeft,ChevronRight,ChevronsDown,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Minus,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
+import {ArrowUp,ArrowUpRight,Camera,Check,ChevronLeft,ChevronRight,ChevronsDown,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Minus,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
 import {findCatalogNames,type CatalogName} from '@/src/shared/lib/assistant-name-search';
 import {fragranceNoteBackground,fragranceNoteVisual} from '@/src/shared/lib/fragrance-note-visual';
 import type {Answer,Card,Language} from '@/src/shared/lib/store-assistant';
@@ -474,9 +474,10 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   function choose(tab:Mode){
     closeInline();
     setMode(tab);setQuestion('');setHistoryOpen(false);setTrackError(false);setSimulated(false);
-    if(tab==='catalog'||tab==='details') {
-      add({user:tab==='catalog'?t('Проверка товара в каталоге','Produkt im Katalog prüfen'):t('Детали парфюма','Details zum Duft')});
-      add({answer:{text:tab==='catalog'?t('Уточни точное название, как на флаконе. Можно указать бренд и нужный объём.','Wie lautet der genaue Name? Nenne gerne auch Marke und gewünschte Größe.') : t('О каком аромате рассказать? Напиши название, и я проверю ноты, семейство и парфюмера в нашей карточке.','Welchen Duft soll ich erklären? Schreib den Namen, dann prüfe ich Noten, Duftfamilie und Parfümeur im Katalog.'),replyPrompt:true}});
+    if(tab==='lookup') {
+      add({user:t('Найти аромат','Duft nachschlagen')});
+      add({answer:{text:t('Напишите название или часть названия с флакона. Покажу карточку аромата: ноты, доступные объёмы и цену. Можно сразу спросить о наличии.',
+        'Schreiben Sie den Namen oder einen Teil davon. Ich zeige die Duftkarte mit Noten, Größen und Preisen. Sie können auch direkt nach dem Bestand fragen.'),replyPrompt:true}});
       requestAnimationFrame(()=>inputRef.current?.focus());
     }
   }
@@ -572,7 +573,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const lastEntry=entries.at(-1);
   const completedAnswer=lastEntry?.poll&&lastEntry?.answer&&!lastEntry.answer.replyPrompt&&!lastEntry.answer.choices?.length&&
     !lastEntry.answer.catalogOptions?.length&&!lastEntry.answer.bottleOptions?.length?lastEntry.id:undefined;
-  const formatList=(c:Card)=><ul className="ep-format-list">{c.formats.map((f,j)=><li key={j}>{f.kind==='decant'?t('Отливант','Abfüllung'):t('Флакон','Flakon')} · {f.ml} {t('мл','ml')} · <strong>{price(f.cents)}</strong>{f.physicalStock===false&&<small> · {t('остаток не подтверждён','Bestand nicht bestätigt')}</small>}</li>)}</ul>;
+  const formatList=(c:Card)=><ul className="ep-format-list">{c.formats.map((f,j)=><li key={j}>{f.kind==='decant'?t('Отливант','Abfüllung'):t('Флакон','Flakon')} · {f.ml} {t('мл','ml')} · <strong>{price(f.cents)}</strong>{f.physicalStock===false&&<small> · {t('остаток не подтверждён','Bestand nicht bestätigt')}</small>}{f.physicalStock===true&&<small> · {t('в наличии','auf Lager')}</small>}</li>)}</ul>;
   const notePyramid=(c:Card,open:boolean)=>c.pyramid?.length?<details open={open||undefined} className={c.detail?'ep-detail-all-notes':undefined}>
     <summary>{c.detail?t('Все ноты','Alle Duftnoten'):t('Пирамида нот','Duftpyramide')}</summary>
     {Object.entries(stages).map(([stage,label])=>{
@@ -648,19 +649,8 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
             <p>{t('Помогу найти аромат в каталоге, посмотреть ноты или отследить заказ. С чего начнём?','Ich helfe bei der Duftsuche, mit Duftnoten und beim Bestellstatus. Womit beginnen wir?')}</p>
             <div className="ep-starter-grid" role="group" aria-label={t('Быстрые вопросы','Schnelle Fragen')}>
               <button type="button" disabled={busy} onClick={()=>void ask(t('Помогите подобрать аромат','Hilfe bei der Duftwahl'),'chat','@consultation:audience')}><Sparkles size={14}/>{t('Подобрать аромат','Duft finden')}</button>
-              <button type="button" disabled={busy} onClick={()=>void ask(t('Подобрать аромат в подарок','Einen Duft verschenken'),'chat','@consultation:gift')}><Gift size={14}/>{t('Найти подарок','Geschenk finden')}</button>
-              <button type="button" disabled={busy} onClick={()=>void ask(t('Узнать знакомый аромат','Einen Duft wiedererkennen'),'chat','@consultation:bottle')}><Search size={14}/>{t('Узнать аромат','Duft wiedererkennen')}</button>
-              <details className="ep-starter-faq">
-                <summary><Package size={14}/>{t('Вопросы о магазине','Fragen zum Shop')}</summary>
-                <div className="ep-starter-faq-links">
-                  <button type="button" disabled={busy} onClick={()=>choose('tracking')}>{t('Отследить заказ','Bestellung verfolgen')}</button>
-                  <button type="button" disabled={busy} onClick={()=>void ask(t('Какие условия доставки?','Wie funktioniert der Versand?'),'chat')}>{t('Доставка','Versand')}</button>
-                  <button type="button" disabled={busy} onClick={()=>void ask(t('Какие способы оплаты?','Welche Zahlungsarten gibt es?'),'chat')}>{t('Оплата','Zahlung')}</button>
-                  <button type="button" disabled={busy} onClick={()=>void ask(t('Как оформить возврат?','Wie funktioniert eine Rückgabe?'),'chat')}>{t('Возврат','Rückgabe')}</button>
-                  <button type="button" disabled={busy} onClick={()=>choose('catalog')}>{t('Наличие в каталоге','Verfügbarkeit prüfen')}</button>
-                  <button type="button" disabled={busy} onClick={()=>choose('details')}>{t('Детали аромата','Duftdetails')}</button>
-                </div>
-              </details>
+              <button type="button" disabled={busy} onClick={()=>choose('lookup')}><Search size={14}/>{t('Найти аромат','Duft nachschlagen')}</button>
+              <button type="button" disabled={busy} onClick={()=>choose('tracking')}><Truck size={14}/>{t('Отследить заказ','Bestellung verfolgen')}</button>
             </div>
             <div className="ep-entry-note"><small>{live?t('Ответы автоматические. Не вводите личные данные или номера заказов.','Automatische Antworten. Bitte keine persönlichen Daten oder Bestellnummern eingeben.'):t('Подбор по живому каталогу. Заказы, история аккаунта и почта в тестовом режиме.','Live-Katalog. Bestellungen, Kontoverlauf und Support laufen im Testmodus.')}</small></div>
           </div>}
@@ -770,13 +760,12 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
         {mode!=='tracking'&&mode!=='team'&&<>
           {(entries.length>0||mode!=='chat')&&<div className="ep-assistant-ideas">
             <button type="button" disabled={busy} onClick={()=>void ask(t('Помогите подобрать аромат','Hilfe bei der Duftwahl'),'chat','@consultation:audience')}><Sparkles size={14}/>{t('Подобрать аромат','Duft finden')}</button>
-            <button type="button" disabled={busy} onClick={()=>choose('tracking')}><Truck size={14}/>{t('Отследить мой заказ','Bestellung verfolgen')}</button>
-            <button type="button" disabled={busy} onClick={()=>choose('catalog')}><Search size={14}/>{t('Проверка товара в каталоге','Produkt im Katalog prüfen')}</button>
-            <button type="button" disabled={busy} onClick={()=>choose('details')}><Sparkles size={14}/>{t('Детали парфюма','Details zum Duft')}</button>
+            <button type="button" disabled={busy} onClick={()=>choose('lookup')}><Search size={14}/>{t('Найти аромат','Duft nachschlagen')}</button>
+            <button type="button" disabled={busy} onClick={()=>choose('tracking')}><Truck size={14}/>{t('Отследить заказ','Bestellung verfolgen')}</button>
           </div>}
           {dictation.panelField&&<div ref={voiceDock} className="ep-voice-dock" tabIndex={-1}>{voicePanel(dictation.panelField)}</div>}
           {!replyFor&&!dictation.panelField&&<>{photoFor==='main'?<div className="ep-voice-main">{photoPanel}</div>:<form className="ep-assistant-input" onSubmit={e=>{e.preventDefault();void ask(question);}}>
-            <input ref={inputRef} {...mainSuggestions.input} onKeyDown={mainSuggestions.handleKey} aria-label={t('Твой вопрос','Deine Frage')} placeholder={mode==='catalog'||mode==='details'?t('Точное название аромата…','Genauer Name des Dufts…'):t('Задайте любой вопрос…','Stelle deine Frage…')} value={question} onChange={e=>{cancelDictation();setQuestion(e.target.value);mainSuggestions.changed();}} maxLength={350}/>
+            <input ref={inputRef} {...mainSuggestions.input} onKeyDown={mainSuggestions.handleKey} aria-label={t('Твой вопрос','Deine Frage')} placeholder={mode==='lookup'?t('Название или часть названия…','Duftname oder Namensfragment…'):t('Задайте любой вопрос…','Stelle deine Frage…')} value={question} onChange={e=>{cancelDictation();setQuestion(e.target.value);mainSuggestions.changed();}} maxLength={350}/>
             {!busy&&<>{photoButton('main')}<DictationButton keepFocus={Boolean(mainSuggestions.options.length)} label={dictationLabel} onClick={()=>dictation.start('main',question)}/></>}
             <button aria-label={t('Отправить','Senden')} type="submit" onMouseDown={event=>{if(mainSuggestions.options.length)event.preventDefault();}} disabled={!question.trim()||busy}><ArrowUp size={18}/></button>
             <NameOptions suggestions={mainSuggestions} label={namesLabel}/>
