@@ -7,6 +7,7 @@ import {catalogName} from '@/src/shared/lib/assistant-name-search';
 import {faq,type Answer} from '@/src/shared/lib/store-assistant';
 import {persianGoldGiftState} from '@/src/shared/server-lib/persian-gold-gift';
 import {storeAssistantCatalog} from '@/src/shared/server-lib/store-assistant-catalog';
+import {assistantFeedbackReason} from '@/src/shared/lib/assistant-review-privacy';
 import {classifyUnansweredAssistantQuestion} from '@/src/shared/lib/assistant-review-topic';
 import {recordAssistantReview} from '@/src/shared/server-lib/assistant-review';
 
@@ -16,7 +17,7 @@ const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofo
 const common={language:z.enum(['ru','de']),shareReview:z.boolean().optional()};
 const input=z.union([
   z.object({...common,question:z.string().trim().min(1).max(400),previous:z.string().max(450).optional(),bottlePicker:z.union([z.literal(true),z.literal('photos')]).optional(),seenIds:z.array(z.number().int().positive().max(2147483647)).min(1).max(recommendationBrowseLimit-1).optional()}).strict(),
-  z.object({...common,feedback:z.literal('negative'),question:z.string().trim().max(400).optional()}).strict()
+  z.object({...common,feedback:z.enum(['positive','negative']),question:z.string().trim().max(400).optional()}).strict()
 ]);
 const hits=new Map<string,{n:number,until:number}>();
 function rateAllowed(req:NextRequest){
@@ -75,8 +76,9 @@ export async function POST(req:NextRequest) {
   if(!parsed.success)return new NextResponse(null,{status:400,headers});
   const {language}=parsed.data;
   if('feedback' in parsed.data){
-    await recordAssistantReview({language,reason:'negative_feedback'});
-    return new NextResponse(null,{status:204,headers});
+    // Ratings are anonymous totals; legacy client question fields are ignored.
+    const saved=await recordAssistantReview({language,reason:assistantFeedbackReason(parsed.data.feedback)});
+    return new NextResponse(null,{status:saved?204:503,headers});
   }
   const {question,previous,seenIds,bottlePicker}=parsed.data;
   try{

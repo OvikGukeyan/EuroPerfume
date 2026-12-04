@@ -10,7 +10,7 @@ import {AssistantPhotoLookup} from './assistant-photo-lookup';
 import {FormEvent,type KeyboardEvent,useEffect,useId,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import {keepChatElementVisible,positionChatAboveKeyboard} from './chat-viewport';
-import {ArrowUp,ArrowUpRight,Camera,Check,ChevronLeft,ChevronRight,ChevronsDown,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Minus,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
+import {ArrowUp,ArrowUpRight,Camera,Check,Gift,ChevronLeft,ChevronRight,ChevronsDown,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Minus,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
 import {findCatalogNames,type CatalogName} from '@/src/shared/lib/assistant-name-search';
 import {fragranceNoteBackground,fragranceNoteVisual} from '@/src/shared/lib/fragrance-note-visual';
 import type {Answer,Card,Language} from '@/src/shared/lib/store-assistant';
@@ -202,6 +202,10 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const scope=useRef(0);
   const browseRequest=useRef<{id:string;question:string;previous?:string}|null>(null);
   const [browseNote,setBrowseNote]=useState('');
+  const feedbackLock=useRef(new Set<string>());
+  const feedbackRecorded=useRef(new Map<string,'up'|'down'>());
+  const [votePending,setVotePending]=useState<string|null>(null);
+  const [voteFailed,setVoteFailed]=useState<string|null>(null);
   const pendingRequest=useRef<AbortController|null>(null);
   const writeTail=useRef<Promise<void>>(Promise.resolve());
   const writeVersion=useRef(0);
@@ -504,7 +508,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
       if(typeof a.text!=='string')throw Error();
       if(!live && (a.support || (!a.cards?.length && /не удалось надёжно определить|nicht sicher zuordnen|не нашлось|nicht[s]? Ähnliches|не нашёл|не удалось получить|Keine Antwort/iu.test(a.text))))saveReview(value,a.text,'unresolved');
       if(a.followup&&current.current)current.current.query=a.followup.slice(-450);
-      const next=add({answer:a,poll:Boolean(a.cards?.length)||(!a.choices?.length&&!a.catalogOptions?.length&&!a.bottleOptions?.length&&!a.followup?.startsWith('@duft:'))});
+      const next=add({answer:a,poll:Boolean(a.text.trim())});
       if(r.ok&&a.moreRecommendationIds?.length)browseRequest.current={id:next.entries.at(-1)!.id,question:q,previous:previous||undefined};
       if(r.ok)saveConversation(next);
     } catch {if(epoch!==scope.current||controller.signal.aborted)return;if(!live)saveReview(value,'','request_error');add({answer:{text:t('Не удалось получить ответ. Можно задать вопрос ещё раз или обратиться в команду.','Keine Antwort. Versuch es erneut oder wende dich an unser Team.'),support:true},poll:true});}
@@ -537,6 +541,22 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     }catch{if(epoch===scope.current&&!controller.signal.aborted)setBrowseNote(t('Не удалось загрузить варианты. Попробуйте ещё раз.','Weitere Düfte konnten nicht geladen werden. Versuchen Sie es erneut.'));}
     finally{if(epoch===scope.current){pendingRequest.current=null;pending.current=false;setBusy(false);}}
   }
+  async function submitVote(id:string,vote:'up'|'down'){
+    if(feedbackLock.current.size||feedbackRecorded.current.has(id))return;
+    feedbackLock.current.add(id);setVotePending(id);setVoteFailed(null);
+    const epoch=scope.current;
+    try{
+      if(live){
+        const result=await fetch('/api/store-assistant',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({feedback:vote==='up'?'positive':'negative',language})});
+        if(!result.ok)throw Error();
+      }
+      feedbackRecorded.current.set(id,vote);
+      if(feedbackRecorded.current.size>160)feedbackRecorded.current.delete(feedbackRecorded.current.keys().next().value!);
+      if(epoch===scope.current)setEntries(old=>old.map(e=>e.id===id?{...e,vote}:e));
+    }catch{if(epoch===scope.current)setVoteFailed(id);}
+    finally{feedbackLock.current.delete(id);setVotePending(null);}
+  }
   function track(e:FormEvent){
     e.preventDefault();
     const result=previewTracking(orderNo,email);
@@ -549,7 +569,9 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   }
   const stages:Record<string,string>={TOP:t('Верхние','Kopf'),HEART:t('Сердце','Herz'),BASE:t('База','Basis')};
   const price=(cents:number)=>new Intl.NumberFormat(language==='ru'?'ru-RU':'de-DE',{style:'currency',currency:'EUR'}).format(cents/100);
-  const lastPoll=[...entries].reverse().find(e=>e.poll)?.id;
+  const lastEntry=entries.at(-1);
+  const completedAnswer=lastEntry?.poll&&lastEntry?.answer&&!lastEntry.answer.replyPrompt&&!lastEntry.answer.choices?.length&&
+    !lastEntry.answer.catalogOptions?.length&&!lastEntry.answer.bottleOptions?.length?lastEntry.id:undefined;
   const formatList=(c:Card)=><ul className="ep-format-list">{c.formats.map((f,j)=><li key={j}>{f.kind==='decant'?t('Отливант','Abfüllung'):t('Флакон','Flakon')} · {f.ml} {t('мл','ml')} · <strong>{price(f.cents)}</strong>{f.physicalStock===false&&<small> · {t('остаток не подтверждён','Bestand nicht bestätigt')}</small>}</li>)}</ul>;
   const notePyramid=(c:Card,open:boolean)=>c.pyramid?.length?<details open={open||undefined} className={c.detail?'ep-detail-all-notes':undefined}>
     <summary>{c.detail?t('Все ноты','Alle Duftnoten'):t('Пирамида нот','Duftpyramide')}</summary>
@@ -624,6 +646,22 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
           {!entries.length&&mode==='chat'&&<div className="ep-assistant-welcome">
             <h2>{t('Здравствуйте!','Hallo!')}</h2>
             <p>{t('Помогу найти аромат в каталоге, посмотреть ноты или отследить заказ. С чего начнём?','Ich helfe bei der Duftsuche, mit Duftnoten und beim Bestellstatus. Womit beginnen wir?')}</p>
+            <div className="ep-starter-grid" role="group" aria-label={t('Быстрые вопросы','Schnelle Fragen')}>
+              <button type="button" disabled={busy} onClick={()=>void ask(t('Помогите подобрать аромат','Hilfe bei der Duftwahl'),'chat','@consultation:audience')}><Sparkles size={14}/>{t('Подобрать аромат','Duft finden')}</button>
+              <button type="button" disabled={busy} onClick={()=>void ask(t('Подобрать аромат в подарок','Einen Duft verschenken'),'chat','@consultation:gift')}><Gift size={14}/>{t('Найти подарок','Geschenk finden')}</button>
+              <button type="button" disabled={busy} onClick={()=>void ask(t('Узнать знакомый аромат','Einen Duft wiedererkennen'),'chat','@consultation:bottle')}><Search size={14}/>{t('Узнать аромат','Duft wiedererkennen')}</button>
+              <details className="ep-starter-faq">
+                <summary><Package size={14}/>{t('Вопросы о магазине','Fragen zum Shop')}</summary>
+                <div className="ep-starter-faq-links">
+                  <button type="button" disabled={busy} onClick={()=>choose('tracking')}>{t('Отследить заказ','Bestellung verfolgen')}</button>
+                  <button type="button" disabled={busy} onClick={()=>void ask(t('Какие условия доставки?','Wie funktioniert der Versand?'),'chat')}>{t('Доставка','Versand')}</button>
+                  <button type="button" disabled={busy} onClick={()=>void ask(t('Какие способы оплаты?','Welche Zahlungsarten gibt es?'),'chat')}>{t('Оплата','Zahlung')}</button>
+                  <button type="button" disabled={busy} onClick={()=>void ask(t('Как оформить возврат?','Wie funktioniert eine Rückgabe?'),'chat')}>{t('Возврат','Rückgabe')}</button>
+                  <button type="button" disabled={busy} onClick={()=>choose('catalog')}>{t('Наличие в каталоге','Verfügbarkeit prüfen')}</button>
+                  <button type="button" disabled={busy} onClick={()=>choose('details')}>{t('Детали аромата','Duftdetails')}</button>
+                </div>
+              </details>
+            </div>
             <div className="ep-entry-note"><small>{live?t('Ответы автоматические. Не вводите личные данные или номера заказов.','Automatische Antworten. Bitte keine persönlichen Daten oder Bestellnummern eingeben.'):t('Подбор по живому каталогу. Заказы, история аккаунта и почта в тестовом режиме.','Live-Katalog. Bestellungen, Kontoverlauf und Support laufen im Testmodus.')}</small></div>
           </div>}
           {entries.map(e=>e.user?<div key={e.id} className="ep-msg-user">{e.user}</div>:<div key={e.id} className={e.answer?.bottleOptions?.length&&entries.at(-1)?.id===e.id&&mode==='chat'?'ep-answer-wrap ep-answer-bottles':'ep-answer-wrap'}>
@@ -698,12 +736,15 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
               )}
               {e.answer.support&&<button className="ep-text-button" type="button" onClick={()=>choose('team')}>{t('Обратиться в команду','Team kontaktieren')} <ArrowUpRight size={13}/></button>}</>}
             </div>
-            {e.poll&&<div className="ep-votes" aria-label={t('Оценить ответ','Antwort bewerten')}>
-              <button type="button" className="ep-icon" aria-label={t('Полезно','Hilfreich')} aria-pressed={e.vote==='up'} onClick={()=>setEntries(old=>old.map(x=>x.id===e.id?{...x,vote:x.vote==='up'?undefined:'up'}:x))}><ThumbsUp size={14}/></button>
-              <button type="button" className="ep-icon" aria-label={t('Не помогло','Nicht hilfreich')} aria-pressed={e.vote==='down'} onClick={()=>{if(e.vote!=='down'){const prior=entries.slice(0,entries.findIndex(x=>x.id===e.id)).reverse().find(x=>x.user);if(live){void fetch('/api/store-assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({feedback:'negative',language})}).catch(()=>undefined);}else saveReview(prior?.user??'',e.answer?.text??'','negative_feedback');}setEntries(old=>old.map(x=>x.id===e.id?{...x,vote:x.vote==='down'?undefined:'down'}:x));}}><ThumbsDown size={14}/></button>
-              {e.vote==='down'&&<button className="ep-text-button" type="button" onClick={()=>choose('team')}>{t('Написать команде','Dem Team schreiben')}</button>}
-            </div>}
-            {lastPoll===e.id&&!entries.at(-1)?.answer?.catalogOptions?.length&&mode==='chat'&&!busy&&<div className="ep-help-next">
+            {e.poll&&(()=>{const vote=e.vote??feedbackRecorded.current.get(e.id);return <div className="ep-votes" role="group" aria-label={t('Оценить ответ','Antwort bewerten')}>
+              <small>{t('Ответ помог?','War die Antwort hilfreich?')}</small>
+              <button type="button" className="ep-icon" aria-label={t('Полезно','Hilfreich')} aria-pressed={vote==='up'} disabled={Boolean(vote)||Boolean(votePending)} onClick={()=>void submitVote(e.id,'up')}><ThumbsUp size={14}/></button>
+              <button type="button" className="ep-icon" aria-label={t('Не помогло','Nicht hilfreich')} aria-pressed={vote==='down'} disabled={Boolean(vote)||Boolean(votePending)} onClick={()=>void submitVote(e.id,'down')}><ThumbsDown size={14}/></button>
+              {vote==='up'&&<small role="status">{t('Спасибо!','Danke!')}</small>}
+              {vote==='down'&&<button className="ep-text-button" type="button" onClick={()=>choose('team')}>{t('Написать команде','Dem Team schreiben')}</button>}
+              {voteFailed===e.id&&<small role="status">{t('Не удалось сохранить оценку. Попробуйте ещё раз.','Bewertung nicht gespeichert. Bitte erneut versuchen.')}</small>}
+            </div>;})()}
+            {completedAnswer===e.id&&mode==='chat'&&!busy&&<div className="ep-help-next">
               {helpDone===e.id?<small>{t('Хорошо. Если появится вопрос, я здесь.','Alles klar. Ich bin da, wenn du noch Fragen hast.')}</small>:<><small>{t('Нужна ещё помощь?','Brauchst du noch Hilfe?')}</small><button type="button" onClick={()=>inputRef.current?.focus({preventScroll:true})}>{t('Да, задать вопрос','Ja, eine Frage stellen')}</button><button type="button" onClick={()=>setHelpDone(e.id)}>{t('Нет, спасибо','Nein, danke')}</button></>}
             </div>}
           </div>)}
@@ -726,12 +767,12 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
           {simulated&&<p role="status">{t('Проверка пройдена. Письмо не отправлено.','Test abgeschlossen. Keine E-Mail gesendet.')}</p>}
         </form>}
         {mode!=='tracking'&&mode!=='team'&&<>
-          <div className="ep-assistant-ideas">
-            <button type="button" disabled={busy} onClick={()=>void ask(t('Помогите подобрать аромат','Hilfe bei der Duftwahl'),'chat')}><Sparkles size={14}/>{t('Подобрать аромат','Duft finden')}</button>
+          {(entries.length>0||mode!=='chat')&&<div className="ep-assistant-ideas">
+            <button type="button" disabled={busy} onClick={()=>void ask(t('Помогите подобрать аромат','Hilfe bei der Duftwahl'),'chat','@consultation:audience')}><Sparkles size={14}/>{t('Подобрать аромат','Duft finden')}</button>
             <button type="button" disabled={busy} onClick={()=>choose('tracking')}><Truck size={14}/>{t('Отследить мой заказ','Bestellung verfolgen')}</button>
             <button type="button" disabled={busy} onClick={()=>choose('catalog')}><Search size={14}/>{t('Проверка товара в каталоге','Produkt im Katalog prüfen')}</button>
             <button type="button" disabled={busy} onClick={()=>choose('details')}><Sparkles size={14}/>{t('Детали парфюма','Details zum Duft')}</button>
-          </div>
+          </div>}
           {dictation.panelField&&<div ref={voiceDock} className="ep-voice-dock" tabIndex={-1}>{voicePanel(dictation.panelField)}</div>}
           {!replyFor&&!dictation.panelField&&<>{photoFor==='main'?<div className="ep-voice-main">{photoPanel}</div>:<form className="ep-assistant-input" onSubmit={e=>{e.preventDefault();void ask(question);}}>
             <input ref={inputRef} {...mainSuggestions.input} onKeyDown={mainSuggestions.handleKey} aria-label={t('Твой вопрос','Deine Frage')} placeholder={mode==='catalog'||mode==='details'?t('Точное название аромата…','Genauer Name des Dufts…'):t('Задайте любой вопрос…','Stelle deine Frage…')} value={question} onChange={e=>{cancelDictation();setQuestion(e.target.value);mainSuggestions.changed();}} maxLength={350}/>
