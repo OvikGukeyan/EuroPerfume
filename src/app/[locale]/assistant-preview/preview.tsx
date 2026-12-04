@@ -13,6 +13,7 @@ import {keepChatElementVisible,lockChatBackground,mobileChatMedia,positionChatAb
 import {ArrowUp,ArrowUpRight,Camera,Check,ChevronLeft,ChevronRight,ChevronsDown,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Minus,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
 import {findCatalogNames,type CatalogName} from '@/src/shared/lib/assistant-name-search';
 import {fragranceNoteBackground,fragranceNoteVisual} from '@/src/shared/lib/fragrance-note-visual';
+import {bottlePackshot} from '@/src/shared/lib/assistant-bottle-photos';
 import type {Answer,Card,Language} from '@/src/shared/lib/store-assistant';
 import {prefersSystemDictation} from './dictation-engine';
 import {assistantMessageLimit,assistantQuestionLimit} from '@/src/shared/lib/assistant-input-limits';
@@ -132,9 +133,13 @@ function BottlePicker({options,language,busy,onChoose,onNone}:{
 }){
   const strip=useRef<HTMLDivElement>(null);
   const titleId=useId();
-  const labels=language==='en'?['Bottle options','Previous bottles','Next bottles','My fragrance isn’t here','No verified photo']:
-    language==='de'?['Flakons zur Auswahl','Vorherige Flakons','Weitere Flakons','Mein Duft ist nicht dabei','Kein geprüftes Foto']:
-    ['Варианты флаконов','Предыдущие флаконы','Следующие флаконы','Моего аромата нет','Нет проверенного фото'];
+  const labels=language==='en'?['Bottle options','Previous bottles','Next bottles','My fragrance isn’t here']:
+    language==='de'?['Flakons zur Auswahl','Vorherige Flakons','Weitere Flakons','Mein Duft ist nicht dabei']:
+    ['Варианты флаконов','Предыдущие флаконы','Следующие флаконы','Моего аромата нет'];
+  const pictured=options.flatMap(item=>{
+    const view=bottlePackshot(item.image);
+    return view&&item.image?[{item,view,image:item.image}]:[];
+  });
   function move(direction:number){
     const row=strip.current;
     if(!row)return;
@@ -144,24 +149,22 @@ function BottlePicker({options,language,busy,onChoose,onNone}:{
   }
   return <section className="ep-bottle-reference" aria-labelledby={titleId}>
     <div className="ep-bottle-toolbar">
-      <small id={titleId} className="ep-bottle-guide-label">{labels[0]} · {options.length}</small>
-      {options.length>2&&<div className="ep-bottle-controls">
+      <small id={titleId} className="ep-bottle-guide-label">{labels[0]} · {pictured.length}</small>
+      {pictured.length>2&&<div className="ep-bottle-controls">
         <button type="button" onClick={()=>move(-1)} aria-label={labels[1]} disabled={busy}><ChevronLeft size={16}/></button>
         <button type="button" onClick={()=>move(1)} aria-label={labels[2]} disabled={busy}><ChevronRight size={16}/></button>
       </div>}
     </div>
     <div ref={strip} className="ep-bottle-strip" data-ep-active-bottle-strip>
-      {options.map(item=>{
-        const localPhoto=item.image&&/^\/assistant-bottle-photos\/[a-z0-9-]+\.webp$/u.test(item.image)?item.image:undefined;
-        return <div className="ep-bottle-tile" key={item.key}>
-          <button type="button" className="ep-bottle-option" disabled={busy} onClick={()=>onChoose(item)}>
-            {localPhoto&&<Image src={localPhoto} alt="" width={176} height={176} unoptimized/>}
-            <strong>{item.name}</strong><small>{item.variant}</small>
-            {!localPhoto&&<small className="ep-bottle-photo-missing">{labels[4]}</small>}
-          </button>
-          {localPhoto&&item.photoCredit&&<span className="ep-bottle-photo-credit">{item.photoCredit}</span>}
-        </div>;
-      })}
+      {pictured.map(({item,view,image})=><div className="ep-bottle-tile" key={item.key}>
+        <button type="button" className="ep-bottle-option" disabled={busy} onClick={()=>onChoose(item)}>
+          <span className="ep-bottle-packshot" aria-hidden="true">
+            <Image src={image} alt="" width={view.width} height={view.height} style={{clipPath:view.clipPath,transform:view.transform}} unoptimized/>
+          </span>
+          <strong>{item.name}</strong><small>{item.variant}</small>
+        </button>
+        {item.photoCredit&&<span className="ep-bottle-photo-credit">{item.photoCredit}</span>}
+      </div>)}
     </div>
     <button className="ep-bottle-none" type="button" disabled={busy} onClick={()=>onNone(labels[3])}>{labels[3]}</button>
   </section>;

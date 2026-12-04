@@ -1,4 +1,4 @@
-import {bottlePicture} from '../lib/assistant-bottle-photos';
+import {bottlePackshot,bottlePicture} from '../lib/assistant-bottle-photos';
 import {bottleBrand,bottleColor,bottleLanguage,bottleLookup,type BottleLanguage,type BottleOption} from '../lib/assistant-bottle-reference';
 import {externalReferences} from '../lib/assistant-fragrance-references';
 import {guideFragrance,type OnlineFragranceReference} from '../lib/assistant-guided-selection';
@@ -137,7 +137,9 @@ async function download(url:string,fetcher:typeof fetch,max=2_500_000):Promise<s
  }finally{await reader.cancel().catch(()=>{});}
 }
 function ortoFormat(slug:string):BottleOption{
- return {key:'op'+slug,name:'Orto Parisi '+slug[0].toUpperCase()+slug.slice(1),variant:'Parfum',makerUrl:ortoSite+'/products/'+slug};
+ const photo=bottlePicture('orto-'+slug);
+ return {key:'op'+slug,name:'Orto Parisi '+slug[0].toUpperCase()+slug.slice(1),variant:'Parfum',makerUrl:ortoSite+'/products/'+slug,
+  ...photo&&{image:photo.image,photoCredit:photo.credit,photoSource:photo.source}};
 }
 export function parseOfficialOrtoParisi(html:string):BottleOption[]{
  // Parse only the maker's dedicated fragrance menu, not all links in the page
@@ -432,6 +434,14 @@ export async function onlineFragranceGuide(question:string,language:Language,dat
   const exactEdition=/(?:capri|капри)/u.test(q)?'capri-in-love':undefined;
   const exactType=/(?:^| )(?:edp|eau de parfum)(?: |$)/u.test(q)?'Eau de Parfum':/(?:^| )(?:edt|eau de toilette)(?: |$)/u.test(q)?'Eau de Toilette':undefined;
   const options=found.filter(row=>(!exactGender||row.him===(exactGender==='him'))&&(!exactEdition||row.line.includes(exactEdition))&&(!exactType||row.variant===exactType)).map(format).sort((a,b)=>Number(Boolean(b.image))-Number(Boolean(a.image)));
+  if(!exactEdition&&(!exactGender||exactGender==='him')&&(!exactType||exactType==='Eau de Toilette')){
+   const oldVersion=externalReferences.findIndex(row=>row.visual?.art==='dg-italian-love');
+   const photo=bottlePicture('dg-italian-love');
+   if(oldVersion>=0&&photo){
+    const row=externalReferences[oldVersion];
+    options.push({key:'e'+oldVersion,name:row.name,variant:row.variant,image:photo.image,photoCredit:photo.credit,photoSource:photo.source});
+   }
+  }
   if(options.length)return {text:tx(lang,
    'Нашёл версии Light Blue от Dolce&Gabbana. Узнаёте свой флакон? Это ориентиры, не товары нашего магазина.',
    'Ich habe Light-Blue-Versionen von Dolce&Gabbana gefunden. Welchen Flakon erkennen Sie wieder?',
@@ -476,15 +486,31 @@ export async function onlineFragranceGuide(question:string,language:Language,dat
 
 export function adaptBottlePicker(answer:Answer,language:Language,enabled?:true|'photos'):Answer{
  if(!answer.bottleOptions?.length)return answer;
- // Maker URLs serve only server-side verification; even a previously loaded
- // client must not offer links out of the reference picker.
+ // Only exact, locally pinned photos get a clickable tile. External URLs
+ // and unavailable photos never reach the public visual picker.
  const {bottleOptions,referenceSource,link,...rest}=answer;
  void referenceSource;
  void link;
- if(enabled==='photos')return {...rest,bottleOptions:bottleOptions.map(({key,name,variant,image,photoCredit})=>
-  ({key,name,variant,...image&&{image,photoCredit}}))};
- // Open tabs from previous deployments cannot render a reference without an
- // image. Give those tabs the names as text, and never send a drawn placeholder.
- const titles=bottleOptions.map(item=>item.name+' · '+item.variant).join('; ');
- return {...rest,text:(language==='ru'?'Чтобы увидеть новый список флаконов, обновите страницу. Подходящие варианты: ':'Laden Sie die Seite neu, um die aktuelle Flakonliste zu sehen. Mögliche Varianten: ')+titles+'.',replyPrompt:true};
+ const lang=answer.bottleLanguage??language;
+ const visible=bottleOptions.filter(item=>bottlePackshot(item.image));
+ const stored=context(answer.followup);
+ // Do not lose the identified house if the visual catalogue has no photo.
+ if(!visible.length)return {...rest,replyPrompt:true,
+  text:tx(lang,'Пока нет подходящего фото флакона. Помните слово на этикетке, цвет крышки или форму? Это поможет сузить поиск.',
+   'Ich habe noch kein passendes Flakonfoto. Erinnern Sie sich an ein Wort auf dem Etikett, die Deckelfarbe oder die Form?',
+   'I don’t have a matching bottle photo yet. Do you remember a word on the label, the cap color, or the bottle shape?'),
+  followup:knownState(answer,stored,lang,stored.bottleBrand??'',[])};
+ if(enabled==='photos'){
+  const updatedFollowup=answer.followup?.startsWith('@duft:')
+   ?'@duft:'+JSON.stringify({...stored,variantKeys:visible.map(x=>x.key)}):answer.followup;
+  return {...rest,...visible.length<bottleOptions.length&&{text:tx(lang,
+   'Вот фото для опознания. Если вашего флакона здесь нет, нажмите «Моего аромата нет».',
+   'Hier sind die verfügbaren Flakonfotos. Ist Ihr Flakon nicht dabei, wählen Sie „Mein Duft ist nicht dabei“.',
+   'Here are the available bottle photos. If yours isn’t here, choose “My fragrance isn’t here”.')},
+   followup:updatedFollowup,bottleOptions:visible.map(({key,name,variant,image,photoCredit})=>({key,name,variant,image,photoCredit}))};
+ }
+ const titles=visible.map(item=>item.name+' · '+item.variant).join('; ');
+ return {...rest,text:tx(lang,'Чтобы посмотреть фото, обновите страницу. Подходящие варианты: ',
+  'Laden Sie die Seite neu, um die Flakonfotos zu sehen. Mögliche Varianten: ',
+  'Reload the page to see the bottle photos. Possible matches: ')+titles+'.',replyPrompt:true};
 }

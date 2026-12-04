@@ -1,6 +1,6 @@
 # Fragrance reference photographs
 
-Only original photographs identified to the exact label/concentration go in the visual picker. They identify previously worn products, not products offered for sale or an assertion of endorsement. The shop does not reuse manufacturer or retailer photography unless permission is documented. If no reusable photograph is known, the picker shows a text-only choice, not a drawing or an image of another edition. Credits appear as plain text in the picker; all license and source links are recorded here. The listed photo licenses permit commercial use and do not require a credit link.
+Only original photographs identified to the exact label/concentration go in the visual picker. They identify previously worn products, not products offered for sale or an assertion of endorsement. The shop does not reuse manufacturer or retailer photography unless permission is documented. Only entries with a verified packshot can appear in the visual picker. If none are available, the assistant asks for more identifying details. Photos are displayed on white; where needed a presentation mask hides the background while retaining the actual bottle pixels. Credits appear as plain text in the picker; all license and source links are recorded here. The external stock-photo licenses used below permit commercial use and do not require a credit link. The Seminalis asset is the existing packshot on the same merchant storefront.
 
 | Picker reference | Photograph and attribution | Terms | Adaptation |
 |---|---|---|---|
@@ -10,6 +10,9 @@ Only original photographs identified to the exact label/concentration go in the 
 | Versace Man Eau Fraîche Eau de Toilette | [Alen Kajtezovic, Unsplash](https://unsplash.com/photos/a-bottle-of-perfume-sitting-on-top-of-a-black-box-asGxqJjD8Bg) | [Unsplash License](https://unsplash.com/license) | Crop, resize, WebP |
 | Dolce&Gabbana Light Blue Eau de Toilette (original women’s edition) | [Bruno Mattos, Pexels](https://www.pexels.com/photo/dolce-gabbana-light-blue-perfume-bottle-30233103/) | [Pexels License](https://www.pexels.com/license/) | Crop, resize, WebP |
 
-Do not treat these image licenses as permissions to use the trademarks independently. Pexels photo 19644205 shows Italian Love Pour Homme, not the current Light Blue EDT and not Capri In Love; do not attach it to either.
+| Dolce&Gabbana Light Blue Italian Love Pour Homme EDT | [Absin, Pexels](https://www.pexels.com/photo/close-up-of-a-bottle-19644205/) | [Pexels License](https://www.pexels.com/license/) | Original bottle label and concentration visible; presentation-only rotation and background mask |
+| Orto Parisi Seminalis Parfum | [Existing EURO PERFUME product photo](https://euro-perfume-inky.vercel.app/ru/product/456) | Existing same-store asset | Original white-background file; exact label and size family verified |
 
-The other generic “Bleu de Chanel fragrance bottle” photograph by NON actually shows shower gel and was excluded. Exact reuse rights for Dylan Blue Pour Femme/Homme, the other concentrations of Sauvage and Bleu de Chanel, and Orto Parisi photos were not verified in this pass.
+Do not treat these image licenses as permissions to use the trademarks independently. Pexels photo 19644205 is Italian Love Pour Homme only, not the current Light Blue EDT or Capri In Love. Unsplash's 3QXxnVE8j3k is titled “parfum” but the actual bottle says “Eau de Parfum”; it must not populate the Parfum variant.
+
+The other generic “Bleu de Chanel fragrance bottle” photograph by NON actually shows shower gel and was excluded. Exact reuse rights for Dylan Blue Pour Femme/Homme, the other concentrations of Sauvage and Bleu de Chanel, and other Orto Parisi photos were not verified in this pass.
