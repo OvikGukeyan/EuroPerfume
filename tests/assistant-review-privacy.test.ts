@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {assistantFeedbackReason,assistantReviewReasons,sanitizeAssistantReviewQuestion} from '../src/shared/lib/assistant-review-privacy';
+import {assistantReviewQuestionKey,assistantFeedbackReason,assistantReviewReasons,sanitizeAssistantReviewQuestion} from '../src/shared/lib/assistant-review-privacy';
 
 test('preserves useful shop vocabulary for RU and DE cases', () => {
   assert.equal(sanitizeAssistantReviewQuestion('Что будет с баллами при частичном возврате?'), 'что будет с баллами при частичном возврате');
@@ -34,4 +34,21 @@ test('both feedback ratings map to count-only review reasons', () => {
     assert.equal(assistantFeedbackReason(vote),reason);
     assert.ok(assistantReviewReasons.includes(reason));
   }
+});
+
+test('keeps actionable unsupported fragrance questions but never raw unknown words or customer references', () => {
+  assert.equal(sanitizeAssistantReviewQuestion('Я не помню название, вроде Версаче синий'), 'не помню название вроде версаче синий');
+  assert.equal(sanitizeAssistantReviewQuestion('Welche Noten hat Fleur Narcotique ohne Vanille?'), 'welche noten hat fleur narcotique ohne vanille');
+  assert.equal(sanitizeAssistantReviewQuestion('Иван Петров: какие ноты у Орто Париси?'), 'какие ноты орто париси');
+  for(const q of ['Какие ноты у аромата, мой заказ 123?', 'Meine Bestellung, welche Noten?', 'Пароль: сирень, какие ноты?', 'Welke noten? jane＠example.com', 'Помню его, я беременна, хочу парфюм']) {
+    assert.equal(sanitizeAssistantReviewQuestion(q), '', q);
+  }
+});
+
+test('only unresolved records have a versioned safe excerpt', () => {
+ const q='Какие ноты у Орто Париси?';
+ assert.equal(assistantReviewQuestionKey('topic:product-details',q,'unresolved'),'v1|topic:product-details|какие ноты орто париси');
+ assert.equal(assistantReviewQuestionKey('topic:other','Мой заказ 123','unresolved'),'topic:other');
+ assert.equal(assistantReviewQuestionKey('topic:other',q,'negative_feedback'),'');
+ assert.equal(assistantReviewQuestionKey('topic:other',q,'request_error'),'');
 });
