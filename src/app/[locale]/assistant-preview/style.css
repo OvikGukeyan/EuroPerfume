@@ -183,8 +183,8 @@
 .ep-bottle-tile{min-width:0;display:grid;grid-template-rows:1fr auto;scroll-snap-align:start}
 .ep-bottle-tile .ep-bottle-option{width:100%;justify-content:center;min-height:74px}
 .ep-bottle-tile .ep-bottle-option img{height:61px;width:78px;border-radius:4px;object-fit:contain}
-.ep-bottle-source{display:flex;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;min-height:25px;padding:2px 3px;text-align:center;color:#655951;font-size:9px;line-height:1.15;text-decoration:underline;text-underline-offset:2px}
-.ep-bottle-source:focus-visible{outline:2px solid #615a54;outline-offset:-2px;border-radius:4px}
+.ep-bottle-photo-credit{display:block;padding:3px 2px 0;text-align:center;color:#655951;font-size:9px;line-height:1.2}
+.ep-bottle-option small.ep-bottle-photo-missing{margin-top:3px;color:#625b56}
 .ep-starter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:6px;margin:9px 0}
 .ep-starter-grid>button,.ep-starter-faq>summary{display:flex;align-items:center;gap:6px;min-height:44px;width:100%;padding:5px 8px;border:1px solid #e8e2de;border-radius:8px;background:#fff;color:#332e2b;text-align:left;font-size:12px;line-height:1.2}
 .ep-starter-grid svg{flex:none;color:#66517c}

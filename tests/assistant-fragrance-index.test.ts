@@ -71,8 +71,10 @@ test('Dylan Blue resolves both real editions, even when spoken late, without mix
   assert.equal(res.cards,undefined);
  }
  const exact=await ask('Welche Noten hat Dylan Blue Pour Femme','de');
- assert.match(exact.text,/Dylan Blue Pour Femme.*Eau de Parfum/u);
- assert.match(exact.referenceSource??'',/versace.com.*dylan-blue-pour-femme/u);
+ assert.match(exact.text,/Dylan Blue Pour Femme.*Eau de Parfum.*Noten: Schwarze Johannisbeere/u);
+ const exactEn=await ask('What notes are in Dylan Blue Pour Femme','de');
+ assert.match(exactEn.text,/Notes: blackcurrant, green apple/u);
+ assert.equal(exact.referenceSource,undefined);
  assert.equal(exact.cards,undefined);
  const variants=await ask('Какие ноты у Дилан Блю','ru',lookup);
  const female=variants.bottleOptions?.find(x=>x.name.endsWith('Pour Femme'));
@@ -80,6 +82,7 @@ test('Dylan Blue resolves both real editions, even when spoken late, without mix
  const selected=await ask('@reference-bottle:'+female.key,'ru',variants.followup);
  assert.match(selected.text,/Dylan Blue Pour Femme/);
  assert.equal(selected.bottleOptions,undefined);
+ assert.equal(selected.referenceSource,undefined);
 });
 
 test('other verified names survive a long dictated lead-in via a name cue',async()=>{

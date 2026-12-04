@@ -17,6 +17,12 @@ export function browserSpeechEngine(scope:unknown):SpeechEngineConstructor|undef
   const w=scope as {SpeechRecognition?:SpeechEngineConstructor;webkitSpeechRecognition?:SpeechEngineConstructor}|null;
   return w?.SpeechRecognition??w?.webkitSpeechRecognition;
 }
+// Browsers on Apple mobile devices can suspend Web Speech independently of
+// the page, including desktop-mode iPad and alternate browsers on iOS.
+export function prefersSystemDictation(device:{userAgent:string;platform:string;maxTouchPoints:number}):boolean{
+  return /iPhone|iPad|iPod/iu.test(device.userAgent)||/^(?:iPhone|iPad|iPod)$/iu.test(device.platform)
+    ||(device.platform==='MacIntel'&&device.maxTouchPoints>1);
+}
 const join=(a:string,b:string,max=dictationDraftLimit)=>[a.trimEnd(),b.trimStart()].filter(Boolean).join(' ').slice(0,max);
 export function combineSpeechResults(base:string,event:ResultEvent,max=dictationDraftLimit):string{
   return join(base,Array.from(event.results,result=>result[0]?.transcript?.trim()??'').filter(Boolean).join(' '),max);
@@ -31,7 +37,7 @@ export const isDictationPanelStatus=(status:DictationStatus):status is 'starting
 export const voiceDraftText=(base:string,transcript:string)=>join(base,transcript);
 export const dictationSeconds=(elapsed:number,started:number|null,now:number)=>Math.floor((elapsed+(started===null?0:Math.max(0,now-started)))/1000);
 
-export type VoiceView={field:DictationField;status:DictationStatus;elapsed:number;transcript:string;canSend:boolean;tooLong:boolean};
+export type VoiceView={field:DictationField;status:DictationStatus;elapsed:number;transcript:string;canSend:boolean;tooLong:boolean;interrupted?:boolean};
 type Draft={field:DictationField;base:string;done:string;elapsed:number;started:number|null};
 type Round={engine:SpeechEngine;finals:Map<number,string>;partial:string;started:boolean;ended:boolean;
   idle:number;finish:number;settle:number;closing:boolean};
@@ -54,6 +60,7 @@ export class DictationCapture{
   private attempt=0;
   private emptyRounds=0;
   private limit=0;
+  private interrupted=false;
   private sendAfterStop:((text:string)=>void)|undefined;
   constructor(private readonly language:'ru'|'de',private readonly Engine:SpeechEngineConstructor|undefined,
     private readonly clock:DictationClock,private readonly publish:(view:VoiceView|null)=>void){}
@@ -70,7 +77,7 @@ export class DictationCapture{
     if(!this.draft)return;
     const transcript=this.text(),tooLong=voiceDraftText(this.draft.base,transcript).length>assistantMessageLimit;
     this.publish({field:this.draft.field,status,elapsed:Math.floor(this.elapsed()/1000),transcript,
-      canSend:Boolean(transcript.trim())&&!tooLong,tooLong});
+      canSend:Boolean(transcript.trim())&&!tooLong,tooLong,...this.interrupted&&{interrupted:true}});
   }
   private clearClock(){
     const d=this.draft;
@@ -84,6 +91,7 @@ export class DictationCapture{
     if(abort)try{r.engine.abort();}catch{/* Already ended. */}
   }
   private pauseOrSend(error?:DictationStatus){
+    if(error)this.interrupted=true;
     this.running=false;this.clearClock();
     const d=this.draft;
     if(!d)return;
@@ -108,6 +116,7 @@ export class DictationCapture{
     if(continueListening&&this.running&&!r.closing&&this.elapsed()<this.limit&&this.attempt<maxRounds&&this.emptyRounds<2){
       this.openRound();return;
     }
+    if(!r.closing)this.interrupted=true;
     this.pauseOrSend(error??(!d.done&&!r.closing?'no-speech':undefined));
   }
   private arm(r:Round,ms:number){
@@ -115,7 +124,7 @@ export class DictationCapture{
     if(r.closing||r.ended)return;
     r.idle=this.clock.timeout(()=>{
       if(this.round!==r)return;
-      if(this.text().trim())this.stop();
+      if(this.text().trim())this.stop(true);
       else this.complete(r,false,{abort:true,error:'no-speech'});
     },ms);
   }
@@ -177,7 +186,8 @@ export class DictationCapture{
     this.clock.clearTimeout(r.settle);
     r.settle=this.clock.timeout(()=>this.complete(r,true,{abort:!r.ended}),finalGraceMs);
   }
-  private stop(){
+  private stop(interrupted=false){
+    if(interrupted)this.interrupted=true;
     this.running=false;this.clearClock();
     const r=this.round;
     if(!r){this.pauseOrSend();return;}
@@ -197,10 +207,10 @@ export class DictationCapture{
     const d=this.draft;
     if(!d)return;
     if(!this.Engine){this.view('unsupported');this.draft=null;return;}
-    this.running=true;this.attempt=0;this.emptyRounds=0;this.limit=d.elapsed+maxListeningMs;d.started=this.clock.now();
+    this.running=true;this.interrupted=false;this.attempt=0;this.emptyRounds=0;this.limit=d.elapsed+maxListeningMs;d.started=this.clock.now();
     this.ticker=this.clock.interval(()=>{
       if(!this.running)return;
-      if(this.elapsed()>=this.limit){this.stop();return;}
+      if(this.elapsed()>=this.limit){this.stop(true);return;}
       this.view(this.round?.started?'listening':'starting');
     },250);
     this.openRound();
@@ -217,7 +227,7 @@ export class DictationCapture{
     if(this.round)this.detach(this.round,true);
     this.running=false;this.clearClock();
     this.sendAfterStop=undefined;
-    this.draft.done=value.slice(0,dictationDraftLimit);this.view('paused');
+    this.interrupted=false;this.draft.done=value.slice(0,dictationDraftLimit);this.view('paused');
   }
   send(callback:(text:string)=>void){
     if(!this.draft||!this.text().trim()||voiceDraftText(this.draft.base,this.text()).length>assistantMessageLimit)return;
@@ -231,7 +241,7 @@ export class DictationCapture{
   }
   dispose(){
     if(this.round)this.detach(this.round,true);
-    this.running=false;this.clearClock();this.draft=null;this.sendAfterStop=undefined;
+    this.running=false;this.clearClock();this.draft=null;this.interrupted=false;this.sendAfterStop=undefined;
   }
   cancel(){this.dispose();this.publish(null);}
 }

@@ -75,3 +75,12 @@ test('a hesitant free-spoken brand and colloquial color still offer genuine refe
   a.equal(declined.bottleOptions,undefined);
  }
 });
+
+test('verified Sauvage and Bleu de Chanel photographs are used on their pictured editions only',()=>{
+ for(const [query,file] of [['синий Шанель','bleu-de-chanel-edp.webp'],['black Dior bottle','dior-sauvage-edp.webp']]){
+  const choices=bottleLookup(query,'de')?.options;
+  a.ok(choices?.length);
+  a.deepEqual(choices.filter(x=>x.image).map(x=>[x.variant,x.image]),[['Eau de Parfum','/assistant-bottle-photos/'+file]]);
+  a.ok(existsSync('public/assistant-bottle-photos/'+file));
+ }
+});
