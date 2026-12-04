@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="132" viewBox="0 0 120 132">
+<title>Original schematic bottle guide: CAPRI IN LOVE</title>
+<defs><linearGradient id="glass" x2="0.88" y2="1"><stop stop-color="#f9fcff"/><stop offset="1" stop-color="#9fcadd"/></linearGradient></defs>
+<ellipse cx="60" cy="120" rx="39" ry="3" fill="#192132" opacity=".12"/>
+<path d="M40 43H80Q88 56 93 71V104Q93 115 83 117H37Q27 115 27 104V71Q32 56 40 43Z" fill="url(#glass)" stroke="#224876" stroke-width="1"/>
+<rect x="44" y="23" width="32" height="20" rx="5" fill="#245881"/><path stroke="#f4f4ed" stroke-width="1.5" fill="none" d="M47 29l8 6 6-7 6 7 6-6m-26 8 8-4 6 6 6-6 6 4"/>
+<text x="60" y="77" text-anchor="middle" fill="#224876" font-family="sans-serif" font-size="8" font-weight="650">CAPRI IN LOVE</text>
+</svg>

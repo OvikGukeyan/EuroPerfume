@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="132" viewBox="0 0 120 132">
+<title>Original schematic bottle guide: LIGHT BLUE</title>
+<defs><linearGradient id="glass" x2="0.88" y2="1"><stop stop-color="#f9fcff"/><stop offset="1" stop-color="#698dbb"/></linearGradient></defs>
+<ellipse cx="60" cy="120" rx="39" ry="3" fill="#192132" opacity=".12"/>
+<path d="M29 43H91L94 48V113L90 117H30L26 113V48Z" fill="url(#glass)" stroke="#173659" stroke-width="1"/>
+<rect x="44" y="23" width="32" height="20" rx="2" fill="#174487"/>
+<text x="60" y="77" text-anchor="middle" fill="#173659" font-family="sans-serif" font-size="8" font-weight="650">LIGHT BLUE</text>
+</svg>
