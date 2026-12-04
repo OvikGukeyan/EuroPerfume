@@ -130,13 +130,13 @@ function BottlePicker({options,language,busy,onChoose,onNone}:{
 }){
   const strip=useRef<HTMLDivElement>(null);
   const titleId=useId();
-  const labels=language==='en'?['Bottle sketches','Previous bottles','Next bottles','None of these']:
-    language==='de'?['Flakon-Skizzen','Vorherige Flakons','Weitere Flakons','Keiner davon']:
-    ['Схемы флаконов','Предыдущие флаконы','Следующие флаконы','Ни один из этих'];
+  const labels=language==='en'?['Bottle options','Previous bottles','Next bottles','None of these','Photo on brand site','Photo credit']:
+    language==='de'?['Flakons zur Auswahl','Vorherige Flakons','Weitere Flakons','Keiner davon','Foto beim Hersteller','Bildnachweis']:
+    ['Варианты флаконов','Предыдущие флаконы','Следующие флаконы','Ни один из этих','Фото у бренда','Автор фото'];
   function move(direction:number){
     const row=strip.current;
     if(!row)return;
-    const card=row.querySelector('button')?.getBoundingClientRect().width??row.clientWidth;
+    const card=row.querySelector('.ep-bottle-tile')?.getBoundingClientRect().width??row.clientWidth;
     const amount=Math.max(1,Math.floor(row.clientWidth/(card+6))-1)*(card+6);
     row.scrollBy({left:direction*amount,behavior:'auto'});
   }
@@ -149,11 +149,16 @@ function BottlePicker({options,language,busy,onChoose,onNone}:{
       </div>}
     </div>
     <div ref={strip} className="ep-bottle-strip" data-ep-active-bottle-strip>
-      {options.map(item=><button type="button" className="ep-bottle-option" key={item.key}
-        disabled={busy} onClick={()=>onChoose(item)}>
-        <Image src={item.image} alt="" width={120} height={132} unoptimized/>
-        <strong>{item.name}</strong><small>{item.variant}</small>
-      </button>)}
+      {options.map(item=><div className="ep-bottle-tile" key={item.key}>
+        <button type="button" className="ep-bottle-option"
+          disabled={busy} onClick={()=>onChoose(item)}>
+          {item.image?.startsWith('/assistant-bottle-photos/')&&<Image src={item.image} alt="" width={176} height={176} unoptimized/>}
+          <strong>{item.name}</strong><small>{item.variant}</small>
+        </button>
+        {item.image&&item.photoSource?.startsWith('https://')?
+          <a className="ep-bottle-source" href={item.photoSource} target="_blank" rel="noopener noreferrer" aria-label={labels[5]+': '+item.photoCredit}>{item.photoCredit}</a>:
+          item.makerUrl?.startsWith('https://')&&<a className="ep-bottle-source" href={item.makerUrl} target="_blank" rel="noopener noreferrer" aria-label={labels[4]+': '+item.name+' '+item.variant}>{labels[4]} <ArrowUpRight size={11} aria-hidden="true"/></a>}
+      </div>)}
     </div>
     <button className="ep-bottle-none" type="button" disabled={busy} onClick={()=>onNone(labels[3])}>{labels[3]}</button>
   </section>;
@@ -493,7 +498,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     closeInline();browseRequest.current=null;setBrowseNote('');
     add({user:value});setQuestion('');setBusy(true);setMode('chat');setHelpDone(null);
     try {
-      const r=await fetch(live?'/api/store-assistant':'/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,language,previous:previous||undefined,bottlePicker:true}),signal:controller.signal});
+      const r=await fetch(live?'/api/store-assistant':'/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,language,previous:previous||undefined,bottlePicker:'photos'}),signal:controller.signal});
       const a:Answer=await r.json();
       if(epoch!==scope.current||controller.signal.aborted)return;
       if(typeof a.text!=='string')throw Error();
@@ -513,7 +518,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     closeInline();setBusy(true);setBrowseNote('');
     try {
       const r=await fetch(live?'/api/store-assistant':'/api/assistant-preview',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({question:plan.question,previous:plan.previous,language,seenIds,bottlePicker:true}),signal:controller.signal});
+        body:JSON.stringify({question:plan.question,previous:plan.previous,language,seenIds,bottlePicker:'photos'}),signal:controller.signal});
       if(!r.ok)throw Error();
       const a:Answer=await r.json();
       const c=current.current;
@@ -566,7 +571,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const compactDetail=live&&(mode==='tracking'||mode==='team')&&!historyOpen;
   const renderedExpanded=expanded&&!compactDetail&&!needsAccess;
   const assistantName='Bazhena';
-  const assistantRole=t('Парфюмерный помощник','Duftassistent');
+  const assistantRole=t('Виртуальный помощник','Virtueller Duftassistent');
   const chatLabel=assistantName+' · '+assistantRole;
   return <Wrapper className={live?'ep-assistant ep-assistant-live':'ep-assistant'}>
     {!live&&<div aria-hidden="true" className="ep-preview-backdrop">
@@ -619,7 +624,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
           {!entries.length&&mode==='chat'&&<div className="ep-assistant-welcome">
             <h2>{t('Здравствуйте!','Hallo!')}</h2>
             <p>{t('Помогу найти аромат в каталоге, посмотреть ноты или отследить заказ. С чего начнём?','Ich helfe bei der Duftsuche, mit Duftnoten und beim Bestellstatus. Womit beginnen wir?')}</p>
-            <div className="ep-entry-note"><small>{live?t('Тестовая версия на сайте. Не вводите в чат личные данные или номера заказов.','Testversion im Shop. Bitte keine persönlichen Daten oder Bestellnummern im Chat eingeben.'):t('Подбор по живому каталогу. Заказы, история аккаунта и почта в тестовом режиме.','Live-Katalog. Bestellungen, Kontoverlauf und Support laufen im Testmodus.')}</small></div>
+            <div className="ep-entry-note"><small>{live?t('Ответы автоматические. Не вводите личные данные или номера заказов.','Automatische Antworten. Bitte keine persönlichen Daten oder Bestellnummern eingeben.'):t('Подбор по живому каталогу. Заказы, история аккаунта и почта в тестовом режиме.','Live-Katalog. Bestellungen, Kontoverlauf und Support laufen im Testmodus.')}</small></div>
           </div>}
           {entries.map(e=>e.user?<div key={e.id} className="ep-msg-user">{e.user}</div>:<div key={e.id} className={e.answer?.bottleOptions?.length&&entries.at(-1)?.id===e.id&&mode==='chat'?'ep-answer-wrap ep-answer-bottles':'ep-answer-wrap'}>
             <div className="ep-msg-bot">

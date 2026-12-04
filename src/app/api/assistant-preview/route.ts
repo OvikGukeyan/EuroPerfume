@@ -9,7 +9,7 @@ import {storeAssistantCatalog,storeAssistantPreviewAllowed} from '@/src/shared/s
 
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
-const input=z.object({question:z.string().trim().min(1).max(400),language:z.enum(['ru','de']),previous:z.string().max(450).optional(),bottlePicker:z.literal(true).optional(),seenIds:z.array(z.number().int().positive().max(2147483647)).min(1).max(recommendationBrowseLimit-1).optional()}).strict();
+const input=z.object({question:z.string().trim().min(1).max(400),language:z.enum(['ru','de']),previous:z.string().max(450).optional(),bottlePicker:z.union([z.literal(true),z.literal('photos')]).optional(),seenIds:z.array(z.number().int().positive().max(2147483647)).min(1).max(recommendationBrowseLimit-1).optional()}).strict();
 
 export async function POST(req:NextRequest) {
   if(!storeAssistantPreviewAllowed()) return new NextResponse(null,{status:404,headers});
