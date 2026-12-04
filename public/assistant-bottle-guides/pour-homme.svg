@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="132" viewBox="0 0 120 132">
+ <title>Original schematic bottle guide: POUR HOMME</title>
+ <defs><linearGradient id="glass" x2="0.76" y2="1"><stop stop-color="#f2faff"/><stop offset="1" stop-color="#8ec4e2"/></linearGradient></defs>
+ <ellipse cx="60" cy="120" rx="38" ry="3" fill="#192132" opacity=".12"/>
+ <path d="M37 46h46q12 4 12 13v47q0 11-11 11H36q-11 0-11-11V59q0-9 12-13Z" stroke="#718a9f" fill="url(#glass)"/>
+ <rect x="44" y="23" width="32" height="22" rx="3" fill="#78808a"/>
+ <path d="M29 70h62v36q0 7-7 7H36q-7 0-7-7Z" fill="#9adcf5" opacity=".55"/>
+ <circle cx="60" cy="68" r="13" stroke="#78808a" fill="none"/>
+ <text x="60" y="94" text-anchor="middle" fill="#17344b" font-size="7.5" font-weight="600" font-family="sans-serif" letter-spacing=".6">POUR HOMME</text>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="132" viewBox="0 0 120 132">
+ <title>Original schematic bottle guide: BLEU</title>
+ <defs><linearGradient id="glass" x2="0.76" y2="1"><stop stop-color="#142944"/><stop offset="1" stop-color="#050c17"/></linearGradient></defs>
+ <style>.cap{fill:#525d68}.ring,.mark{fill:none;stroke:#525d68;stroke-width:1.2}</style>
+ <ellipse cx="60" cy="120" rx="38" ry="3" fill="#192132" opacity=".12"/>
+ <g fill="url(#glass)" stroke="#050c17" stroke-width="1.1"><rect x="24" y="49" width="72" height="69" rx="3"/><rect x="41" y="25" width="38" height="23" rx="3" class="cap"/></g>
+ <text x="60" y="91" text-anchor="middle" fill="#fff" font-size="7.5" font-weight="600" font-family="sans-serif" letter-spacing=".6">BLEU</text>
+</svg>

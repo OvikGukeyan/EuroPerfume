@@ -1,3 +1,4 @@
+import type {BottleLanguage,BottleOption} from './assistant-bottle-reference';
 import {gourmandAccentMatch,hasListedSpice,matchDirections,type DirectionPicker,type GourmandAccent} from './assistant-directions';
 import {checkoutFaq} from './assistant-checkout-faq';
 import {catalogName,lookupCatalogName,type CatalogName} from './assistant-name-search';
@@ -14,7 +15,7 @@ export type Card = Omit<Fragrance, 'gender' | 'tags' | 'formats' | 'notes' | 'fa
   formats: Format[]; matches: string[]; pyramid?: {name: string; stage: string}[]; group?: string[];
   detail?:{description:string;image?:string;priceOpen?:boolean};
 };
-export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean; choices?: string[]; catalogOptions?: CatalogName[]; consultationChoices?:boolean; replyPrompt?: boolean; directionPicker?: DirectionPicker; referenceSource?: string; moreRecommendationIds?: number[]};
+export type Answer = {text: string; cards?: Card[]; followup?: string; link?: string; support?: boolean; choices?: string[]; catalogOptions?: CatalogName[]; consultationChoices?:boolean; replyPrompt?: boolean; directionPicker?: DirectionPicker; referenceSource?: string; bottleOptions?:BottleOption[]; bottleLanguage?:BottleLanguage; moreRecommendationIds?: number[]};
 export const fold = (s: string) => s.toLowerCase().replace(/ß/g,'ss').replace(/ё/g,'е').normalize('NFD')
   .replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const stem = (s:string) => s.replace(/(?<=[а-я]{4})(иями|ями|ами|ого|ому|ыми|ими|ый|ий|ая|ое|ые|ый|ом|ой|ою|ую|ей|ью|ий|ые|и|ы|у|е|а|я|о)$/u,'');

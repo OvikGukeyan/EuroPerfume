@@ -164,3 +164,13 @@
 .ep-recommend-more:hover:not(:disabled){background:#f2ecf6}.ep-recommend-more:focus-visible{outline:2px solid #755584;outline-offset:2px}
 .ep-recommend-more:disabled{opacity:.55}.ep-catalog-options small.ep-catalog-match{margin-top:4px;color:#62536c;white-space:normal;overflow-wrap:anywhere}
 .ep-msg-bot .ep-recommend-more-status{margin:2px 0;color:#62536c;font-size:11px}
+.ep-bottle-reference{min-width:0;margin:6px 0 1px}
+.ep-bottle-guide-label{display:block;color:#625b56;margin-bottom:5px;font-size:11px}
+.ep-bottle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ep-bottle-option{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-width:0;min-height:44px;padding:5px 5px 8px;border:1px solid #e8e3df;background:#fff;border-radius:9px;color:#262422;text-align:center;cursor:pointer}
+.ep-bottle-option img{height:64px;width:auto;max-width:100%;object-fit:contain}
+.ep-bottle-option strong{font-size:11px;line-height:1.25;overflow-wrap:anywhere}
+.ep-bottle-option small{font-size:10px;line-height:1.2;color:#625b56}
+.ep-bottle-option:hover:not(:disabled),.ep-bottle-none:hover:not(:disabled){background:#f7f5f2}
+.ep-bottle-option:focus-visible,.ep-bottle-none:focus-visible{outline:2px solid #615a54;outline-offset:-2px}
+.ep-bottle-none{min-height:44px;color:#544f4a;text-align:start;padding:3px 6px;font-size:12px}

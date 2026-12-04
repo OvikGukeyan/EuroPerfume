@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="132" viewBox="0 0 120 132">
+ <title>Original schematic bottle guide: DYLAN BLUE</title>
+ <defs><linearGradient id="glass" x2="0.76" y2="1"><stop stop-color="#20274c"/><stop offset="1" stop-color="#07162d"/></linearGradient></defs>
+ <style>.cap{fill:#cda25f}.ring,.mark{fill:none;stroke:#cda25f;stroke-width:1.2}</style>
+ <ellipse cx="60" cy="120" rx="38" ry="3" fill="#192132" opacity=".12"/>
+ <g fill="url(#glass)" stroke="#07162d" stroke-width="1.1"><rect x="26" y="46" width="68" height="70" rx="8"/><path d="M33 53H87M33 108H87" class="mark"/><rect x="46" y="26" width="28" height="17" rx="2" class="cap"/><circle cx="60" cy="73" r="13" class="ring"/></g>
+ <text x="60" y="94" text-anchor="middle" fill="#fff" font-size="7.5" font-weight="600" font-family="sans-serif" letter-spacing=".6">DYLAN BLUE</text>
+</svg>

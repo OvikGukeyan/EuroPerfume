@@ -48,7 +48,7 @@ export async function GET() {
     return NextResponse.json({names:[]},{status:503,headers});
   }
 }
-const isUnanswered=(a:Answer)=>Boolean(a.support||(!a.cards?.length&&!a.choices?.length&&!a.catalogOptions?.length&&/не нашёл такого названия|ich finde diesen namen nicht|не удалось надёжно определить|nicht sicher zuordnen|не нашлось|нет доступных совпадений|kein passender Duft|nicht[s]? Ähnliches|не нашёл|не удалось получить|Keine Antwort/iu.test(a.text)));
+const isUnanswered=(a:Answer)=>Boolean(a.support||(!a.cards?.length&&!a.choices?.length&&!a.catalogOptions?.length&&!a.bottleOptions?.length&&/не нашёл такого названия|ich finde diesen namen nicht|не удалось надёжно определить|nicht sicher zuordnen|не нашлось|нет доступных совпадений|kein passender Duft|nicht[s]? Ähnliches|не нашёл|не удалось получить|Keine Antwort/iu.test(a.text)));
 
 export async function POST(req:NextRequest) {
   const origin=req.headers.get('origin');
