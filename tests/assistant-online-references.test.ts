@@ -26,10 +26,11 @@ for(const [query,lang] of [['дольче габана голубой','ru'],['D
  test(query+' uses current official page and selection uses only shop data',async()=>{
   const {calls,fetcher}=harness();
   const a1=await onlineFragranceGuide(query,lang,data,recent(lang),undefined,fetcher);
-  a.equal(a1.bottleOptions?.length,2);
+  a.equal(a1.bottleOptions?.length,3);
   a.equal(a1.catalogOptions,undefined);
-  a1.bottleOptions?.forEach(row=>a.ok(row.makerUrl?.startsWith('https://www.dolcegabbana.com/')));
-  a.equal(a1.bottleOptions?.filter(row=>row.image).length,1);
+  a1.bottleOptions?.filter(row=>row.key.startsWith('odg')).forEach(row=>a.ok(row.makerUrl?.startsWith('https://www.dolcegabbana.com/')));
+  a.ok(a1.bottleOptions?.some(row=>row.name.endsWith('Italian Love Pour Homme')));
+  a.equal(a1.bottleOptions?.filter(row=>row.image).length,2);
   a.equal(calls.length,1);
   a.match(calls[0],/^https:\/\/www\.dolcegabbana\.com\//u);
   const a2=await onlineFragranceGuide('@reference-bottle:'+a1.bottleOptions![0].key,lang,data,a1.followup,undefined,fetcher);
@@ -51,7 +52,7 @@ test('real URLs only, v0 clients get usable text, unrelated sensitive queries do
  const adapted=adaptBottlePicker({...answer,referenceSource:'https://example.org/source',link:'https://example.org/buy'},'ru','photos');
  a.equal(adapted.referenceSource,undefined);
  a.equal(adapted.link,undefined);
- a.equal(adapted.bottleOptions?.length,answer.bottleOptions?.length);
+ a.equal(adapted.bottleOptions?.length,2);
  for(const item of adapted.bottleOptions??[]){
   a.equal(item.makerUrl,undefined);
   a.equal(item.photoSource,undefined);
@@ -87,7 +88,7 @@ test('brand in a past memory must never fall through to the note бренди, e
  for(const previous of contexts){
   const {calls,fetcher}=harness();
   const answer=await onlineFragranceGuide(memory,'ru',catalog,previous,undefined,fetcher);
-  a.equal(answer.bottleOptions?.length,2,previous);
+  a.equal(answer.bottleOptions?.length,3,previous);
   a.equal(answer.catalogOptions,undefined,previous);
   a.equal(answer.cards,undefined,previous);
   a.deepEqual(calls,['https://www.dolcegabbana.com/en-us/beauty/light-blue/']);
@@ -105,7 +106,7 @@ test('memory + house + bottle color works across languages, and not only for one
   const {fetcher}=harness();
   const answer=await onlineFragranceGuide(phrase,ui,catalog,last,undefined,fetcher);
   a.equal(answer.bottleLanguage,expected);
-  a.equal(answer.bottleOptions?.length,2);
+  a.equal(answer.bottleOptions?.length,3);
   a.equal(answer.catalogOptions,undefined);
  }
  const {fetcher,calls}=harness();
@@ -121,7 +122,7 @@ test('memory + house + bottle color works across languages, and not only for one
  a.equal(unknown.catalogOptions,undefined);
  const splitBrand=await onlineFragranceGuide('Помню только, что он был синий','ru',catalog,
   '@duft:{"stage":"recent","limit":"","bottleBrand":"Dolce&Gabbana"}',undefined,fetcher);
- a.equal(splitBrand.bottleOptions?.length,2);
+ a.equal(splitBrand.bottleOptions?.length,3);
 });
 
 test('explicit store requests, order questions, or private details never trigger brand-color browsing',async()=>{
@@ -142,7 +143,7 @@ test('explicit store requests, order questions, or private details never trigger
 test('the find-aroma composer may wrap a remembered bottle in a notes prompt',async()=>{
  const {calls,fetcher}=harness();
  const answer=await onlineFragranceGuide('Какие ноты у '+memory,'ru',catalog,undefined,undefined,fetcher);
- a.equal(answer.bottleOptions?.length,2);
+ a.equal(answer.bottleOptions?.length,3);
  a.equal(answer.cards,undefined);
  a.equal(answer.catalogOptions,undefined);
  a.equal(calls.length,1);
@@ -156,4 +157,31 @@ test('unknown memory brand + color asks for clarification instead of selling a n
  a.equal(answer.cards,undefined);
  a.equal(answer.catalogOptions,undefined);
  a.equal(calls.length,0);
+});
+
+test('visual picker discards unregistered photos and names without verified photos',async()=>{
+ const {fetcher}=harness();
+ const response=await onlineFragranceGuide('дольче габана голубой','ru',data,recent('ru'),undefined,fetcher);
+ const visual=adaptBottlePicker(response,'ru','photos');
+ a.equal(visual.bottleOptions?.length,2);
+ a.ok(visual.bottleOptions?.every(x=>x.image?.startsWith('/assistant-bottle-photos/')&&!x.makerUrl));
+ a.equal(JSON.parse(visual.followup!.slice(6)).variantKeys.length,2);
+ a.match(visual.text,/Моего аромата нет/u);
+ const noPhotos=adaptBottlePicker({...response,bottleOptions:[{key:'invalid',name:'Unverified',variant:'EDP',image:'https://example.org/no.jpg'}]},'ru','photos');
+ a.equal(noPhotos.bottleOptions,undefined);
+ a.equal(noPhotos.replyPrompt,true);
+ a.match(noPhotos.text,/этикетке.*цвет крышки.*форму/u);
+ a.match(noPhotos.followup??'',/Dolce&Gabbana/u);
+});
+
+test('original Italian Love can be selected in chat without adding notes or stock claims',async()=>{
+ const {fetcher}=harness();
+ const raw=await onlineFragranceGuide('дольче габана голубой','ru',data,recent('ru'),undefined,fetcher);
+ const visual=adaptBottlePicker(raw,'ru','photos');
+ const italian=visual.bottleOptions?.find(x=>x.name.endsWith('Italian Love Pour Homme'));
+ a.ok(italian);
+ const reply=await onlineFragranceGuide('@reference-bottle:'+italian.key,'ru',data,visual.followup,undefined,fetcher);
+ a.match(reply.text,/Italian Love Pour Homme/u);
+ a.equal(reply.cards,undefined);
+ a.equal(reply.referenceSource,undefined);
 });
