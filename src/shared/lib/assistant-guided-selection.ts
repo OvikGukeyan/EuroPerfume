@@ -345,15 +345,15 @@ function consultFragrance(input:string,lang:Language,data:Fragrance[],previous?:
     followup:marker+JSON.stringify(next)};
  };
  const noBottle=question==='@reference-bottle:none'||/^(?:ни один|не мой|нет моего|keiner(?: davon)?|keins davon|none(?: of these)?)$/u.test(spoken);
- const bottleChoice=question.match(/^@reference-bottle:(e[0-9]{1,3}|odg[a-z0-9]{5,24}|op[a-z0-9]{2,30})$/u)?.[1];
+ const bottleChoice=question.match(/^@reference-bottle:(e[0-9]{1,3}|odg[a-z0-9]{5,24}|op[a-z0-9]{2,30}|si[a-f0-9]{12})$/u)?.[1];
  if(bottleChoice&&ctx?.stage==='reference-bottle'&&ctx.variantKeys?.includes(bottleChoice)){
   const ref=profile.find(item=>item.key===bottleChoice&&(item.key===online?.key||externalReferences[Number(bottleChoice.slice(1))]?.visual));
   if(ref){
    const l=ctx.bottleLanguage??lang;
-   const identified=ref.name+' · '+ref.variant;
+   const identified=ref.name+(ref.variant?' · '+ref.variant:'');
    if(!ref.notes.length&&!ref.families.length)return flowReply(visualText(l,
-    `Флакон опознали: ${identified}. Проверенного описания нот нет. Что вам в нём нравилось: свежесть, сладость или другая деталь?`,
-    `Das ist ${identified}. Die Noten konnte ich nicht verifizieren. Was hat Ihnen am Duft gefallen?`,
+    `Распознал аромат: ${identified}. Проверенного описания нот нет. Что вам в нём нравилось: свежесть, сладость или другая деталь?`,
+    `Erkannt: ${identified}. Die Noten konnte ich nicht verifizieren. Was hat Ihnen am Duft gefallen?`,
     `That’s ${identified}. I couldn’t verify its notes. What did you like about the fragrance?`),{stage:'consult',limit,step:0});
 
    const questionText=visualText(l,

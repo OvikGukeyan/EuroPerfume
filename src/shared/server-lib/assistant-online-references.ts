@@ -3,6 +3,8 @@ import {bottleBrand,bottleColor,bottleLanguage,type BottleLanguage,type BottleOp
 import {guideFragrance,type OnlineFragranceReference} from '../lib/assistant-guided-selection';
 import {contains,fold,norm,type Answer,type Fragrance,type Label,type Language,type RecommendationPage} from '../lib/store-assistant';
 
+import {catalogRowsForReference,fragranceHouseAliases,indexChoice,indexClue,indexHouseItems,indexSource,inferredHousePrefix,isExactIndexTitle,labelIndexItem,lookupIndexTitles,lookupOnlyHouse,recordFromKey,sameFragranceHouse,type IndexRecord} from './assistant-fragrance-index';
+
 const site='https://www.dolcegabbana.com';
 const collection=site+'/en-us/beauty/light-blue/';
 const ortoSite='https://ortoparisi.com';
@@ -45,7 +47,7 @@ function distance(a:string,b:string):number{
  return d[a.length][b.length];
 }
 export function findReferenceBrands(q:string,data:Fragrance[]):string[]{
- const brands=new Map(aliases.map(([name,...tokens])=>[name,[name,...tokens]]));
+ const brands=new Map([...aliases,...Object.entries(fragranceHouseAliases).filter(([name])=>name!=='Dolce & Gabbana'&&name!=='Orto Parisi').map(([name,list])=>[name,...list])].map(([name,...tokens])=>[name,[name,...tokens]]));
  const canonical=new Set([...brands.values()].flat().map(compact));
  for(const b of new Set(data.map(row=>row.brand)))if(safeBrandName(b)&&!canonical.has(compact(b)))brands.set(b,[b]);
  const compactClue=compact(clearClue(q));
@@ -70,7 +72,7 @@ const safeFragranceBrand=(q:string,data:Fragrance[])=>{const brands=findReferenc
 const shopping=/^(?:(?:а |und |and )?(?:у вас есть|есть ли|купить|детали |какие ноты|habt ihr|gibt es|welche noten|do you have|can i buy|is .* available|how much|what are the notes))/u;
 const sensitive=/(?:@|https?:|www\.|(?:\+?\d[ ()-]?){5,}|(?:^|\s)(?:заказ|трек|order|tracking|bestellnummer|lieferadresse|email|адрес|телефон|password|passwort|пароль)(?:\s|$))/iu;
 const colorTerms={blue:'blue',black:'black',green:'green',red:'red',pink:'pink',white:'white'};
-type Flow={stage?:string;occasion?:'daily'|'evening'|'gift';intensity?:'light'|'pronounced';limit?:string;exclusions?:string;bottleBrand?:string;bottleLanguage?:BottleLanguage;variantKeys?:string[];key?:string};
+type Flow={stage?:string;occasion?:'daily'|'evening'|'gift';intensity?:'light'|'pronounced';limit?:string;exclusions?:string;bottleBrand?:string;bottleLanguage?:BottleLanguage;variantKeys?:string[];key?:string;indexMode?:'catalog'|'consult';indexPage?:number};
 function context(old?:string):Flow{
  if(old?.startsWith('@duft:'))try {return JSON.parse(old.slice(6))??{};} catch { /* ignore */ }
  return {};
@@ -155,7 +157,7 @@ const readDolce=async(fetcher:typeof fetch)=>parseOfficialLightBlue(await downlo
 const tx=(lang:BottleLanguage,ru:string,de:string,en:string)=>lang==='en'?en:lang==='de'?de:ru;
 const format=({key,name,variant,image,photoCredit,photoSource,makerUrl}:Listing):BottleOption=>({key,name,variant,image,photoCredit,photoSource,makerUrl});
 const lSupported=(x:unknown):x is BottleLanguage=>x==='ru'||x==='de'||x==='en';
-const onlineKey=(s:string|undefined)=>typeof s==='string'&&/^(?:odg[a-z0-9]{5,24}|op[a-z]{3,24})$/u.test(s)?s:undefined;
+const onlineKey=(s:string|undefined)=>typeof s==='string'&&/^(?:odg[a-z0-9]{5,24}|op[a-z]{3,24}|si[a-f0-9]{12})$/u.test(s)?s:undefined;
 const knownState=(answer:Answer,previous:Flow,lang:BottleLanguage,brand:string,opts:BottleOption[])=>{
  // Preserve validated consultation filters originating from the existing guide.
  const candidate=context(answer.followup);
@@ -168,22 +170,129 @@ const knownState=(answer:Answer,previous:Flow,lang:BottleLanguage,brand:string,o
    ...occasion&&{occasion},...intensity&&{intensity}};
  return '@duft:'+JSON.stringify(state);
 };
+const entryLabel=(lang:BottleLanguage)=>tx(lang,'Ещё ароматы этого бренда','Weitere Düfte dieser Marke','More fragrances from this house');
+const catalogPrefix=(lang:Language)=>lang==='ru'?'Какие ноты у ':'Welche Noten hat ';
+const sourceSuffix=' Scento · CC BY 4.0.';
+const validBrand=(brand:unknown):brand is string=>typeof brand==='string'&&brand.length<=60;
+function indexProfile(row:IndexRecord,data:Fragrance[]):OnlineFragranceReference{
+ const same=catalogRowsForReference(row,data);
+ const observed=same.length===1?same[0]:undefined;
+ return {key:'si'+row.key,name:row.brand+' '+row.name,variant:row.version,
+  notes:observed?.notes??[],families:observed?.families??[],ids:same.map(r=>r.id)};
+}
+function broadIndexAnswer(question:string,language:Language,data:Fragrance[],previous:string|undefined,baseline:Answer):Answer|undefined{
+ const old=context(previous),q=fold(question),clue=indexClue(question);
+ const languageHint=/\b(?:i used to|i wore|i remember|i think|the perfume|the brand|do you have|what are the notes|more fragrances)\b/u.test(q)?'en':
+  /\b(?:ich trug|ich hatte|ich erinnere|ich glaube|welche dufte|welche noten|gibt es|habt ihr)\b/u.test(q)?'de':undefined;
+ const lang=languageHint??(/[а-я]/u.test(q)?'ru':old.indexMode&&lSupported(old.bottleLanguage)?old.bottleLanguage:language);
+ const mode=shopping.test(q)||old.stage==='name'?'catalog':old.indexMode??(!old.stage?'catalog':'consult');
+ const remembered=old.indexMode&&validBrand(old.bottleBrand)?old.bottleBrand:undefined;
+ const more=fold(entryLabel(lang))===q;
+ const selected=indexChoice(question);
+ const selection=selected&&old.indexMode&&old.variantKeys?.includes('si'+selected.key)?selected:undefined;
+ const houses=lookupOnlyHouse(clue,data);
+ // Preserve richer official bottle/card flows when they actually apply.
+ if(!more&&!selection&&(houses[0]==='Orto Parisi'||bottleColor(q)&&
+   (bottleBrand(q)||safeFragranceBrand(q,data)||validBrand(old.bottleBrand))))return;
+ const prefix=inferredHousePrefix(clue,data);
+ const brand=more?remembered:prefix?.brand??(houses.length===1?houses[0]:remembered);
+ const name=prefix?.title??clue;
+ const commercialConstraints=/(?:\b(?:ml|eur|euro|edp|edt)\b|(?:^| )мл(?: |$)|€)/iu.test(q)&&/(?:\d+ +(ml|мл)|€|\beur)/iu.test(q);
+ if(commercialConstraints&&!selection&&!more)return;
+ // Prefer a credible exact storefront result, not a random family match.
+ const baselineExact=baseline.cards?.some(card=>fold(card.name)===name)||baseline.catalogOptions?.some(card=>fold(card.name)===name);
+ if(!selection&&!more&&!houses.length&&!old.indexMode&&baselineExact&&!prefix)return;
+ if(houses.length>1&&!selection){
+  return {text:tx(lang,'Какой бренд вы имели в виду?','Welche Marke meinen Sie?','Which brand did you mean?'),
+   choices:houses,replyPrompt:true,followup:'@duft:'+JSON.stringify({stage:mode==='consult'?'recent':'name',target:'details',limit:'',indexMode:mode,bottleLanguage:lang})};
+ }
+ if((!prefix&&(houses.length||more))&&brand&&!selection){
+  const sourceRows=indexHouseItems(brand);
+  const localRows=data.filter(row=>row.formats.length&&sameFragranceHouse(row.brand,brand));
+  const recent=knownState(baseline,old,lang,brand,[]);
+  const state={...context(recent),stage:mode==='consult'?'recent':'name',target:'details',indexMode:mode};
+  if(!sourceRows.length&&!localRows.length)return {text:tx(lang,
+   `Запомнил: ${brand}. Помните часть названия, или какого цвета или формы был флакон?`,
+   `Ich habe mir ${brand} gemerkt. Wissen Sie noch ein Wort vom Etikett oder die Farbe oder Form des Flakons?`,
+   `I’ve noted ${brand}. Do you remember part of the name, or the bottle’s color or shape?`),
+   replyPrompt:true,followup:'@duft:'+JSON.stringify(state)};
+  const offset=more&&Number.isInteger(old.indexPage)&&old.indexPage!>=0&&old.indexPage!<10_000?old.indexPage!:0;
+  const indexLabels=new Set(sourceRows.map(r=>fold(r.name)));
+  const all=[...sourceRows.map(r=>({label:labelIndexItem(r),key:'si'+r.key})),
+   ...localRows.filter(r=>!indexLabels.has(fold(r.name))).map(r=>({label:r.name+' · '+r.brand,key:'p'+r.id}))];
+  const options=all.slice(offset,offset+5);
+  const material=sourceRows.length?sourceSuffix:'';
+  return {text:tx(lang,`${brand} — это бренд. Какой аромат вы ищете? Выберите название или опишите флакон: достаточно цвета или формы. Список для опознания, не подтверждение наличия.`,
+   `${brand} ist die Marke. Welchen Duft suchen Sie? Wählen Sie einen Namen oder beschreiben Sie den Flakon. Die Liste bestätigt keinen Lagerbestand.`,
+   `${brand} is the house. Which fragrance are you looking for? Choose a name or describe the bottle. This list doesn’t indicate stock.`)+material,
+   choices:[...options.map(r=>r.label),...offset+5<all.length?[entryLabel(lang)]:[]],replyPrompt:true,
+   ...sourceRows.length&&{referenceSource:indexSource},
+   followup:'@duft:'+JSON.stringify({...state,indexPage:offset+5,variantKeys:options.map(r=>r.key)})};
+ }
+ const hits=selection?[selection]:lookupIndexTitles(name,brand);
+ if(!hits.length){
+  // If the visitor gave an unverified brand + title, avoid replacing it
+  // with an unrelated house. The old consultation retains its other filters.
+  if(!prefix||baseline.cards?.some(r=>sameFragranceHouse(r.brand,prefix.brand))||baseline.catalogOptions?.some(r=>sameFragranceHouse(r.brand,prefix.brand)))return;
+  const {brand}=prefix;
+  return {text:tx(lang,`Понял: бренд ${brand}. Не нашёл уверенного совпадения по названию. Помните ещё слово с этикетки или цвет флакона?`,
+   `Die Marke ist ${brand}. Den Namen kann ich noch nicht sicher zuordnen. Erinnern Sie sich an ein weiteres Wort oder die Flakonfarbe?`,
+   `The house is ${brand}. I couldn’t match the name confidently. Remember another word from the label or the bottle color?`),
+   replyPrompt:true,followup:'@duft:'+JSON.stringify({...context(knownState(baseline,old,lang,brand,[])),stage:mode==='catalog'?'name':'recent',target:'details',indexMode:mode})};
+ }
+ const state={...context(knownState(baseline,old,lang,brand??'',[])),stage:mode==='consult'?'recent':'name',target:'details',indexMode:mode};
+ if(hits.length>1)return {text:tx(lang,'Нашёл несколько совпадений. Какой именно аромат вы имели в виду? Это справочные варианты, не подтверждение наличия.',
+  'Ich habe mehrere Treffer gefunden. Welchen Duft meinen Sie? Die Auswahl bestätigt keinen Lagerbestand.',
+  'I found several possible matches. Which one did you mean? These are references, not stock confirmations.')+sourceSuffix,
+  choices:hits.map(labelIndexItem),replyPrompt:true,referenceSource:indexSource,
+  followup:'@duft:'+JSON.stringify({...state,variantKeys:hits.map(x=>'si'+x.key)})};
+ const r=hits[0], matches=catalogRowsForReference(r,data);
+ const exactChoice=Boolean(selection)||isExactIndexTitle(name,r);
+ if(!exactChoice&&!old.variantKeys?.includes('si'+r.key)){
+  return {text:tx(lang,'Вы имели в виду этот аромат?','Meinen Sie diesen Duft?','Did you mean this fragrance?')+sourceSuffix,
+   choices:[labelIndexItem(r)],replyPrompt:true,referenceSource:indexSource,
+   followup:'@duft:'+JSON.stringify({...state,bottleBrand:r.brand,variantKeys:['si'+r.key]})};
+ }
+ if(mode==='consult'){
+  const key='si'+r.key;
+  const contextForChoice={...state,stage:'reference-bottle',variantKeys:[key]};
+  const result=guideFragrance('@reference-bottle:'+key,language,data,'@duft:'+JSON.stringify(contextForChoice),undefined,indexProfile(r,data));
+  return {...result,referenceSource:indexSource,text:result.text+sourceSuffix};
+ }
+ if(matches.length){
+  const result=matches.length===1?guideFragrance('@catalog-item:'+matches[0].id,language,data):
+   guideFragrance(catalogPrefix(language)+r.brand+' '+r.name,language,matches);
+  if(result.cards?.length||result.catalogOptions?.length)return result;
+ }
+ return {text:tx(lang,`Распознал: ${labelIndexItem(r)}. Точную версию в нашем каталоге не подтвердил. Хотите подобрать похожий? Расскажите, что вам нравилось в этом аромате.`,
+  `Erkannt: ${labelIndexItem(r)}. Diese genaue Variante kann ich in unserem Sortiment nicht bestätigen. Möchten Sie etwas Ähnliches? Was hat Ihnen daran gefallen?`,
+  `Recognized: ${labelIndexItem(r)}. I can’t confirm this exact version in our shop. Want something similar? Tell me what you liked about it.`)+sourceSuffix,
+  replyPrompt:true,referenceSource:indexSource,followup:'@duft:'+JSON.stringify({...state,stage:'consult',step:0,bottleBrand:r.brand})};
+}
 export async function onlineFragranceGuide(question:string,language:Language,data:Fragrance[],previous?:string,page?:RecommendationPage,fetcher:typeof fetch=fetch):Promise<Answer>{
  const old=context(previous),q=fold(question),baseline=guideFragrance(question,language,data,previous,page);
  // Never request an external reference for a storefront/order question. Opaque
  // store action markers are not part of shopper text and remain internal.
- if(shopping.test(q)||(!question.startsWith('@')&&sensitive.test(question)))return baseline;
+ if(!question.startsWith('@')&&sensitive.test(question))return baseline;
+ if(!page&&!question.startsWith('@')&&old.stage!=='order'){
+  const answer=broadIndexAnswer(question,language,data,previous,baseline);
+  if(answer)return answer;
+ }
+ if(shopping.test(q))return baseline;
  const requestedBrand=sensitive.test(question)?undefined:safeFragranceBrand(q,data);
  const selection=question.startsWith('@reference-bottle:')?onlineKey(question.slice(18)):undefined;
  const savedKey=['direction','consult','reference-liked'].includes(old.stage??'')?onlineKey(old.key):undefined;
- const savedBrand=savedKey?.startsWith('op')?'Orto Parisi':'Dolce&Gabbana';
+ const savedBrand=savedKey?.startsWith('si')?recordFromKey(savedKey)?.brand:savedKey?.startsWith('op')?'Orto Parisi':'Dolce&Gabbana';
  const changedBrand=Boolean(savedKey&&requestedBrand&&requestedBrand!==savedBrand&&!shopping.test(q));
  const remembered=changedBrand?undefined:savedKey;
  const key=(selection&&old.stage==='reference-bottle'&&Array.isArray(old.variantKeys)&&old.variantKeys.includes(selection))?selection:remembered;
  if(key){
   const isOrto=key.startsWith('op');
   try{
-   if(isOrto){
+   if(key.startsWith('si')){
+    const row=recordFromKey(key);
+    if(row)return guideFragrance(question,language,data,previous,page,indexProfile(row,data));
+   }else if(isOrto){
     // A selected ID is resolved from the verified maker catalog, not from user text.
     const row=(await readOrto(fetcher)).find(x=>x.key===key);
     if(row)return guideFragrance(question,language,data,previous,page,ortoProfile(row,data));

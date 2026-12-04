@@ -687,7 +687,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                 <BottlePicker options={e.answer.bottleOptions!} language={e.answer.bottleLanguage??language} busy={busy}
                   onChoose={item=>void ask(item.name+' · '+item.variant,'chat','@reference-bottle:'+item.key)}
                   onNone={label=>void ask(label,'chat','@reference-bottle:none')}/>}
-              {e.answer.referenceSource&&/^https:\/\//.test(e.answer.referenceSource)&&<a className="ep-text-button" href={e.answer.referenceSource} target="_blank" rel="noreferrer">{t('Источник профиля аромата','Quelle zum Duftprofil')} <ArrowUpRight size={13}/></a>}
+              {e.answer.referenceSource&&/^https:\/\//.test(e.answer.referenceSource)&&<a className="ep-text-button" href={e.answer.referenceSource} target="_blank" rel="noreferrer">{e.answer.referenceSource==='https://www.scento.com/perfume-database'?t('Источник названий: Scento','Namensquelle: Scento'):t('Источник профиля аромата','Quelle zum Duftprofil')} <ArrowUpRight size={13}/></a>}
               {e.answer.directionPicker&&entries.at(-1)?.id===e.id&&mode==='chat'&&
                 <AssistantDirections picker={e.answer.directionPicker} language={language} disabled={busy}
                   unknown={e.answer.choices?.find(x=>[t('Пока не знаю','Weiß ich noch nicht'),t('Любой гурманский','Jede Gourmand-Richtung')].includes(x))}
