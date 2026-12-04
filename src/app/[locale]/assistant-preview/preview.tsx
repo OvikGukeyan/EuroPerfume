@@ -684,6 +684,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                   {Boolean(c.formats.length)&&<details className="ep-detail-price" open={c.detail.priceOpen||undefined}>
                     <summary><span className="ep-price-closed">{t('Узнать цену','Preis ansehen')}</span><span className="ep-price-open">{t('Скрыть цены','Preise ausblenden')}</span></summary>
                     {formatList(c)}
+                    <a className="ep-text-button" href={href('product/'+c.id)} target="_blank" rel="noopener noreferrer">{t('Выбрать объём на сайте','Größe im Shop wählen')} <ArrowUpRight size={13}/></a>
                   </details>}
                 </>:<>
                   {c.group?.length?<p>{t('Семейство','Duftfamilie')}: {c.group.join(', ')}</p>:null}
@@ -713,7 +714,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                 </button>:null}
               {entries.at(-1)?.id===e.id&&browseNote&&<p className="ep-recommend-more-status" role="status">{browseNote}</p>}
               {e.answer.link&&<a className="ep-text-button" href={href(e.answer.link)} target="_blank" rel="noreferrer">{t('Открыть на сайте','Im Shop ansehen')} <ArrowUpRight size={13}/></a>}
-              {(e.answer.consultationChoices||(e.answer.replyPrompt&&!e.answer.choices?.length&&!e.answer.catalogOptions?.length&&!e.answer.directionPicker))&&entries.at(-1)?.id===e.id&&
+              {(e.answer.consultationChoices||(e.answer.replyPrompt&&!e.answer.catalogOptions?.length&&!e.answer.directionPicker&&!e.answer.bottleOptions?.length))&&entries.at(-1)?.id===e.id&&
                 mode!=='tracking'&&mode!=='team'&&!busy&&(
                 replyFor===e.id
                   ?dictation.panelField==='inline'?null:<form className="ep-inline-reply" onSubmit={event=>{event.preventDefault();if(!dictation.panelField&&!photoFor)void ask(inlineReply);}}>
