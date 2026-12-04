@@ -187,3 +187,25 @@ test('overlong spoken drafts pause without being sent, preserve the ending, and 
  machine.edit('Versace Dylan Blue');machine.send(text=>sent.push(text));
  a.deepEqual(sent,['Versace Dylan Blue']);
 });
+
+test('iPhone and desktop-mode iPad use keyboard dictation; desktop computers keep the voice panel',async()=>{
+ const {prefersSystemDictation}=await import('../src/app/[locale]/assistant-preview/dictation-engine');
+ a.equal(prefersSystemDictation({userAgent:'Mozilla/5.0 (iPhone) CriOS',platform:'iPhone',maxTouchPoints:5}),true);
+ a.equal(prefersSystemDictation({userAgent:'Mozilla/5.0 (Macintosh) Safari',platform:'MacIntel',maxTouchPoints:5}),true);
+ a.equal(prefersSystemDictation({userAgent:'Mozilla/5.0 (Macintosh) Safari',platform:'MacIntel',maxTouchPoints:0}),false);
+ a.equal(prefersSystemDictation({userAgent:'Mozilla/5.0 (Linux; Android) Chrome',platform:'Linux',maxTouchPoints:5}),false);
+});
+
+test('interruption is distinguishable from a manual pause, and keeps the text',()=>{
+ const {advance,engines,machine,view}=mockSpeech();
+ machine.start('main','');
+ engines[0].hear([segment('я помню Versace',true)]);
+ engines[0].fail('network');
+ a.equal(view()?.status,'paused');
+ a.equal(view()?.interrupted,true);
+ a.equal(view()?.transcript,'я помню Versace');
+ machine.resume();
+ machine.pause();engines[1].end();advance(600);
+ a.equal(view()?.status,'paused');
+ a.equal(view()?.interrupted,undefined);
+});

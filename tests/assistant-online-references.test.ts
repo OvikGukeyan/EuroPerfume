@@ -48,7 +48,18 @@ test('real URLs only, v0 clients get usable text, unrelated sensitive queries do
  const answer=await onlineFragranceGuide('дольче габана голубой','ru',data,recent('ru'),undefined,fetcher);
  a.match(adaptBottlePicker(answer,'ru').text,/обновите страницу.*Light Blue/u);
  a.equal(adaptBottlePicker(answer,'ru',true).bottleOptions,undefined);
- a.equal(adaptBottlePicker(answer,'ru','photos'),answer);
+ const adapted=adaptBottlePicker({...answer,referenceSource:'https://example.org/source',link:'https://example.org/buy'},'ru','photos');
+ a.equal(adapted.referenceSource,undefined);
+ a.equal(adapted.link,undefined);
+ a.equal(adapted.bottleOptions?.length,answer.bottleOptions?.length);
+ for(const item of adapted.bottleOptions??[]){
+  a.equal(item.makerUrl,undefined);
+  a.equal(item.photoSource,undefined);
+ }
+ a.equal(adapted.bottleOptions?.[0]?.image,answer.bottleOptions?.[0]?.image);
+ a.equal(adapted.bottleOptions?.[0]?.photoCredit,answer.bottleOptions?.[0]?.photoCredit);
+ const unrelated={text:'Справочные сведения',referenceSource:'https://www.scento.com/perfume-database'};
+ a.equal(adaptBottlePicker(unrelated,'ru','photos'),unrelated);
  const previous=calls.length;
  for(const phrase of ['У вас есть Дольче Габана голубой?','дольче габана голубой, мой адрес такой','gucci blue test@example.org','gucci blue #183928']){
   await onlineFragranceGuide(phrase,'ru',data,recent('ru'),undefined,fetcher);

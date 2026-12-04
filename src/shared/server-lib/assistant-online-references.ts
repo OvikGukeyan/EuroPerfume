@@ -272,18 +272,26 @@ function broadIndexAnswer(question:string,language:Language,data:Fragrance[],pre
   replyPrompt:true,referenceSource:indexSource,followup:'@duft:'+JSON.stringify({...state,stage:'consult',step:0,bottleBrand:r.brand})};
 }
 const dylanLine=/(?:^| )(?:dylan blue|дилан блю|дилан блу)(?: |$)/u;
+function bottleTitleLanguage(text:string,fallback:Language,stored?:BottleLanguage):BottleLanguage{
+ if(/[а-я]/u.test(text))return 'ru';
+ if(/^(?:was |welche |wie |ich |habt ihr|gibt es|zeigt? |zeig |bitte )/u.test(text))return 'de';
+ if(/^(?:what |which |how |i |show |do you |does |is |tell me )/u.test(text))return 'en';
+ return stored??fallback;
+}
 function knownDylanEdition(question:string,language:Language,baseline:Answer,old:Flow):Answer|undefined{
  const q=fold(question),selection=question.match(/^@reference-bottle:(e[0-9]{1,3})$/u)?.[1];
  const known=externalReferences.map((ref,i)=>({ref,key:'e'+i})).filter(x=>x.ref.name.startsWith('Versace Dylan Blue '));
- const lang=lSupported(old.bottleLanguage)?old.bottleLanguage:bottleLanguage(q,language);
+ // The word “Blue” is part of the product title, not a language cue.
+ const lang=bottleTitleLanguage(q,language,selection?old.bottleLanguage:undefined);
  const notesOrLookup=old.stage==='name'||!old.stage||/^(?:какие ноты|ноты у|welche noten|what notes)/u.test(q);
  const describe=(winner:typeof known[number])=>{
   const {ref}=winner;
-  const notes=ref.notes.slice(0,4).map(n=>n[language]??n.ru).join(', ');
+  const notes=(lang==='en'?(ref.name.endsWith('Pour Femme')?'blackcurrant, green apple, rose, jasmine':'bergamot, grapefruit, fig leaf, ambroxan'):
+   ref.notes.slice(0,4).map(n=>n[lang]??n.ru).join(', '));
   return {text:tx(lang,`${ref.name} · ${ref.variant}. Ноты: ${notes}.`,
    `${ref.name} · ${ref.variant}. Noten: ${notes}.`,
-   `${ref.name} · ${ref.variant}. See the official fragrance profile for its notes.`),
-   referenceSource:ref.source,replyPrompt:true,followup:'@duft:'+JSON.stringify({stage:'name',target:'details',limit:''})};
+   `${ref.name} · ${ref.variant}. Notes: ${notes}.`),
+   replyPrompt:true,followup:'@duft:'+JSON.stringify({stage:'name',target:'details',limit:''})};
  };
  if(selection&&old.namedLookup&&old.stage==='reference-bottle'&&Array.isArray(old.variantKeys)&&old.variantKeys.includes(selection)){
   const winner=known.find(x=>x.key===selection);
@@ -380,9 +388,9 @@ export async function onlineFragranceGuide(question:string,language:Language,dat
   // Retain every maker variant that fits the existing API continuation bound.
   while(options.length>10||(options.length>1&&knownState(baseline,old,localized,brand,options).length>450))options.pop();
   if(options.length)return {text:tx(localized,
-   'Orto Parisi — это бренд. Узнаёте один из этих ароматов? Фото флакона можно открыть на сайте бренда. Это ориентиры для подбора, не предложения магазина.',
-   'Orto Parisi ist die Marke. Erkennen Sie einen dieser Düfte? Das Flakonfoto finden Sie beim Hersteller. Die Liste dient zur Orientierung und ist kein Shop-Angebot.',
-   'Orto Parisi is the brand. Do you recognize one of these fragrances? Bottle photos are on the maker’s site. These are references, not shop listings.'),
+   'Orto Parisi — это бренд. Узнаёте один из этих ароматов? Это ориентиры для подбора, не предложения магазина.',
+   'Orto Parisi ist die Marke. Erkennen Sie einen dieser Düfte? Die Liste dient zur Orientierung und ist kein Shop-Angebot.',
+   'Orto Parisi is the brand. Do you recognize one of these fragrances? These are references, not shop listings.'),
    bottleOptions:options,bottleLanguage:localized,replyPrompt:true,followup:knownState(baseline,old,localized,brand,options)};
  }
  if(brand==='Dolce&Gabbana'&&(color==='blue'||lightBlue)){
@@ -393,9 +401,9 @@ export async function onlineFragranceGuide(question:string,language:Language,dat
   const exactType=/(?:^| )(?:edp|eau de parfum)(?: |$)/u.test(q)?'Eau de Parfum':/(?:^| )(?:edt|eau de toilette)(?: |$)/u.test(q)?'Eau de Toilette':undefined;
   const options=found.filter(row=>(!exactGender||row.him===(exactGender==='him'))&&(!exactEdition||row.line.includes(exactEdition))&&(!exactType||row.variant===exactType)).map(format).sort((a,b)=>Number(Boolean(b.image))-Number(Boolean(a.image)));
   if(options.length)return {text:tx(lang,
-   'На официальном сайте Dolce&Gabbana нашёл версии Light Blue. Узнаёте свой флакон? Это ориентиры, не товары нашего магазина.',
-   'Auf der offiziellen Website von Dolce&Gabbana habe ich Light-Blue-Versionen gefunden. Welchen Flakon erkennen Sie wieder?',
-   'I found Light Blue editions on Dolce&Gabbana’s official site. Which bottle looks familiar?'),
+   'Нашёл версии Light Blue от Dolce&Gabbana. Узнаёте свой флакон? Это ориентиры, не товары нашего магазина.',
+   'Ich habe Light-Blue-Versionen von Dolce&Gabbana gefunden. Welchen Flakon erkennen Sie wieder?',
+   'I found Light Blue editions by Dolce&Gabbana. Which bottle looks familiar?'),
    bottleOptions:options,bottleLanguage:lang,followup:knownState(baseline,old,lang,brand,options)};
  }
  if(!color&&!lightBlue){
@@ -435,10 +443,16 @@ export async function onlineFragranceGuide(question:string,language:Language,dat
 }
 
 export function adaptBottlePicker(answer:Answer,language:Language,enabled?:true|'photos'):Answer{
- if(enabled==='photos'||!answer.bottleOptions?.length)return answer;
+ if(!answer.bottleOptions?.length)return answer;
+ // Maker URLs serve only server-side verification; even a previously loaded
+ // client must not offer links out of the reference picker.
+ const {bottleOptions,referenceSource,link,...rest}=answer;
+ void referenceSource;
+ void link;
+ if(enabled==='photos')return {...rest,bottleOptions:bottleOptions.map(({key,name,variant,image,photoCredit})=>
+  ({key,name,variant,...image&&{image,photoCredit}}))};
  // Open tabs from previous deployments cannot render a reference without an
  // image. Give those tabs the names as text, and never send a drawn placeholder.
- const {bottleOptions,...rest}=answer;
  const titles=bottleOptions.map(item=>item.name+' · '+item.variant).join('; ');
  return {...rest,text:(language==='ru'?'Чтобы увидеть новый список флаконов, обновите страницу. Подходящие варианты: ':'Laden Sie die Seite neu, um die aktuelle Flakonliste zu sehen. Mögliche Varianten: ')+titles+'.',replyPrompt:true};
 }

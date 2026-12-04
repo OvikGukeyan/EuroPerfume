@@ -14,6 +14,7 @@ import {ArrowUp,ArrowUpRight,Camera,Check,ChevronLeft,ChevronRight,ChevronsDown,
 import {findCatalogNames,type CatalogName} from '@/src/shared/lib/assistant-name-search';
 import {fragranceNoteBackground,fragranceNoteVisual} from '@/src/shared/lib/fragrance-note-visual';
 import type {Answer,Card,Language} from '@/src/shared/lib/store-assistant';
+import {prefersSystemDictation} from './dictation-engine';
 import {assistantMessageLimit,assistantQuestionLimit} from '@/src/shared/lib/assistant-input-limits';
 import {archiveConversation,fixtureEmail,guidedQuestion,previewTracking,type Conversation,type Entry,type Mode,type TrackResult} from '@/src/shared/lib/assistant-conversation';
 
@@ -131,9 +132,9 @@ function BottlePicker({options,language,busy,onChoose,onNone}:{
 }){
   const strip=useRef<HTMLDivElement>(null);
   const titleId=useId();
-  const labels=language==='en'?['Bottle options','Previous bottles','Next bottles','None of these','Photo on brand site','Photo credit']:
-    language==='de'?['Flakons zur Auswahl','Vorherige Flakons','Weitere Flakons','Keiner davon','Foto beim Hersteller','Bildnachweis']:
-    ['Варианты флаконов','Предыдущие флаконы','Следующие флаконы','Ни один из этих','Фото у бренда','Автор фото'];
+  const labels=language==='en'?['Bottle options','Previous bottles','Next bottles','My fragrance isn’t here','No verified photo']:
+    language==='de'?['Flakons zur Auswahl','Vorherige Flakons','Weitere Flakons','Mein Duft ist nicht dabei','Kein geprüftes Foto']:
+    ['Варианты флаконов','Предыдущие флаконы','Следующие флаконы','Моего аромата нет','Нет проверенного фото'];
   function move(direction:number){
     const row=strip.current;
     if(!row)return;
@@ -150,16 +151,17 @@ function BottlePicker({options,language,busy,onChoose,onNone}:{
       </div>}
     </div>
     <div ref={strip} className="ep-bottle-strip" data-ep-active-bottle-strip>
-      {options.map(item=><div className="ep-bottle-tile" key={item.key}>
-        <button type="button" className="ep-bottle-option"
-          disabled={busy} onClick={()=>onChoose(item)}>
-          {item.image?.startsWith('/assistant-bottle-photos/')&&<Image src={item.image} alt="" width={176} height={176} unoptimized/>}
-          <strong>{item.name}</strong><small>{item.variant}</small>
-        </button>
-        {item.image&&item.photoSource?.startsWith('https://')?
-          <a className="ep-bottle-source" href={item.photoSource} target="_blank" rel="noopener noreferrer" aria-label={labels[5]+': '+item.photoCredit}>{item.photoCredit}</a>:
-          item.makerUrl?.startsWith('https://')&&<a className="ep-bottle-source" href={item.makerUrl} target="_blank" rel="noopener noreferrer" aria-label={labels[4]+': '+item.name+' '+item.variant}>{labels[4]} <ArrowUpRight size={11} aria-hidden="true"/></a>}
-      </div>)}
+      {options.map(item=>{
+        const localPhoto=item.image&&/^\/assistant-bottle-photos\/[a-z0-9-]+\.webp$/u.test(item.image)?item.image:undefined;
+        return <div className="ep-bottle-tile" key={item.key}>
+          <button type="button" className="ep-bottle-option" disabled={busy} onClick={()=>onChoose(item)}>
+            {localPhoto&&<Image src={localPhoto} alt="" width={176} height={176} unoptimized/>}
+            <strong>{item.name}</strong><small>{item.variant}</small>
+            {!localPhoto&&<small className="ep-bottle-photo-missing">{labels[4]}</small>}
+          </button>
+          {localPhoto&&item.photoCredit&&<span className="ep-bottle-photo-credit">{item.photoCredit}</span>}
+        </div>;
+      })}
     </div>
     <button className="ep-bottle-none" type="button" disabled={busy} onClick={()=>onNone(labels[3])}>{labels[3]}</button>
   </section>;
@@ -221,6 +223,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const [question,setQuestion]=useState('');
   const [replyFor,setReplyFor]=useState<string|null>(null);
   const [inlineReply,setInlineReply]=useState('');
+  const [keyboardDictation,setKeyboardDictation]=useState<'main'|'inline'|null>(null);
   const [busy,setBusy]=useState(false);
   const [catalogNames,setCatalogNames]=useState<CatalogName[]|null>(null);
   const [orderNo,setOrderNo]=useState('');
@@ -241,12 +244,26 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const dictation=useDictation(language);
   const cancelDictation=dictation.cancel;
   const dictationLabel=t('Надиктовать сообщение','Nachricht diktieren');
+  function startDictating(field:'main'|'inline'){
+    if(prefersSystemDictation(navigator)){
+      // Focus from the original click, not a delayed effect: iOS can then
+      // present its own keyboard and dictation without starting a second mic.
+      cancelDictation();
+      (field==='inline'?inlineInput:inputRef).current?.focus({preventScroll:true});
+      setKeyboardDictation(field);
+      return;
+    }
+    setKeyboardDictation(null);
+    dictation.start(field,field==='inline'?inlineReply:question);
+  }
   const photoLabel=t('Найти аромат по фото','Duft per Foto finden');
   const photoButton=(field:'main'|'inline')=><button type="button" className="ep-photo-button" aria-label={photoLabel}
-    title={photoLabel} onMouseDown={event=>event.preventDefault()} onClick={()=>{cancelDictation();setPhotoFor(field);}}>
+    title={photoLabel} onMouseDown={event=>event.preventDefault()} onClick={()=>{cancelDictation();setKeyboardDictation(null);setPhotoFor(field);}}>
     <Camera size={17} aria-hidden="true"/>
   </button>;
   const micStatus=(field:'main'|'inline')=>{
+    if(keyboardDictation===field)return <small className="ep-dictation-status" role="status">{t('Нажмите микрофон 🎙 на клавиатуре. Диктовка появится в этом поле. Проверьте текст и отправьте.',
+      'Tippe auf das Mikrofon 🎙 der Tastatur. Prüfe den diktierten Text und sende ihn dann.')}</small>;
     const v=dictation.state;
     const label=v?.field===field?dictationMessages[v.status]?.[language==='ru'?0:1]:undefined;
     return label?<small className="ep-dictation-status" role="status">{label}</small>:null;
@@ -254,7 +271,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const voicePanel=(field:'main'|'inline')=>{
     const v=dictation.state;
     return v?.field===field&&isDictationPanelStatus(v.status)?<DictationPanel language={language} status={v.status}
-      elapsed={v.elapsed} transcript={v.transcript} canSend={v.canSend&&!busy} tooLong={v.tooLong} onPause={dictation.pause}
+      elapsed={v.elapsed} transcript={v.transcript} canSend={v.canSend&&!busy} tooLong={v.tooLong} interrupted={v.interrupted} onPause={dictation.pause}
       onResume={dictation.resume} onDelete={dictation.cancel} onEdit={dictation.edit} onSend={()=>dictation.send(text=>void ask(text))}/>:null;
   };
   const readyAccount=access==='account'&&account?.userId===userId&&Boolean(userId);
@@ -468,7 +485,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     finally{if(epoch===scope.current){setSaving(false);setClearConfirm(false);}}
   }
   function closeInline(restoreFocus=false){
-    cancelDictation();setPhotoFor(null);
+    cancelDictation();setKeyboardDictation(null);setPhotoFor(null);
     setReplyFor(null);setInlineReply('');
     if(restoreFocus)requestAnimationFrame(()=>replyButton.current?.focus({preventScroll:true}));
   }
@@ -689,7 +706,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                 <BottlePicker options={e.answer.bottleOptions!} language={e.answer.bottleLanguage??language} busy={busy}
                   onChoose={item=>void ask(item.name+' · '+item.variant,'chat','@reference-bottle:'+item.key)}
                   onNone={label=>void ask(label,'chat','@reference-bottle:none')}/>}
-              {e.answer.referenceSource&&/^https:\/\//.test(e.answer.referenceSource)&&<a className="ep-text-button" href={e.answer.referenceSource} target="_blank" rel="noreferrer">{e.answer.referenceSource==='https://www.scento.com/perfume-database'?t('Источник названий: Scento','Namensquelle: Scento'):t('Источник профиля аромата','Quelle zum Duftprofil')} <ArrowUpRight size={13}/></a>}
+              {!e.answer.bottleOptions?.length&&e.answer.referenceSource==='https://www.scento.com/perfume-database'&&<a className="ep-text-button" href={e.answer.referenceSource} target="_blank" rel="noreferrer">{t('Источник названий: Scento','Namensquelle: Scento')} <ArrowUpRight size={13}/></a>}
               {e.answer.directionPicker&&entries.at(-1)?.id===e.id&&mode==='chat'&&
                 <AssistantDirections picker={e.answer.directionPicker} language={language} disabled={busy}
                   unknown={e.answer.choices?.find(x=>[t('Пока не знаю','Weiß ich noch nicht'),t('Любой гурманский','Jede Gourmand-Richtung')].includes(x))}
@@ -716,7 +733,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                         onChange={event=>{cancelDictation();setInlineReply(event.target.value);inlineSuggestions.changed();}} maxLength={assistantMessageLimit}
                         onKeyDown={event=>{if(!inlineSuggestions.handleKey(event)&&event.key==='Escape'){event.preventDefault();closeInline(true);}}}/>
                       {photoButton('inline')}
-                      <DictationButton keepFocus={Boolean(inlineSuggestions.options.length)} label={dictationLabel} onClick={()=>dictation.start('inline',inlineReply)}/>
+                      <DictationButton keepFocus={Boolean(inlineSuggestions.options.length)} label={dictationLabel} onClick={()=>startDictating('inline')}/>
                       <button type="submit" className="ep-primary" aria-label={t('Отправить ответ','Antwort senden')} onMouseDown={event=>{if(inlineSuggestions.options.length)event.preventDefault();}} disabled={!inlineReply.trim()}><ArrowUp size={16}/></button>
                     </div>}
                     {micStatus('inline')}
@@ -768,7 +785,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
           {dictation.panelField&&<div ref={voiceDock} className="ep-voice-dock" tabIndex={-1}>{voicePanel(dictation.panelField)}</div>}
           {!replyFor&&!dictation.panelField&&<>{photoFor==='main'?<div className="ep-voice-main">{photoPanel}</div>:<form className="ep-assistant-input" onSubmit={e=>{e.preventDefault();void ask(question);}}>
             <input ref={inputRef} {...mainSuggestions.input} onKeyDown={mainSuggestions.handleKey} aria-label={t('Твой вопрос','Deine Frage')} placeholder={mode==='lookup'?t('Название или часть названия…','Duftname oder Namensfragment…'):t('Задайте любой вопрос…','Stelle deine Frage…')} value={question} onChange={e=>{cancelDictation();setQuestion(e.target.value);mainSuggestions.changed();}} maxLength={assistantMessageLimit}/>
-            {!busy&&<>{photoButton('main')}<DictationButton keepFocus={Boolean(mainSuggestions.options.length)} label={dictationLabel} onClick={()=>dictation.start('main',question)}/></>}
+            {!busy&&<>{photoButton('main')}<DictationButton keepFocus={Boolean(mainSuggestions.options.length)} label={dictationLabel} onClick={()=>startDictating('main')}/></>}
             <button aria-label={t('Отправить','Senden')} type="submit" onMouseDown={event=>{if(mainSuggestions.options.length)event.preventDefault();}} disabled={!question.trim()||busy}><ArrowUp size={18}/></button>
             <NameOptions suggestions={mainSuggestions} label={namesLabel}/>
           </form>}{micStatus('main')}</>}
