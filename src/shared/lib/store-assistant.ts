@@ -145,7 +145,7 @@ export function faq(q0:string,lang:Language,giftState?:PersianGoldGiftState, liv
   if(rules)return rules;
   const q=fold(q0);
   const a=(x:string,y:string,path?:string):Answer=>({text:ru(lang,x,y),...(path?{link:path}:{})});
-  if (/(?:посылк|трек|где мо[йия] заказ|статус заказ|отслед|bestellstatus|sendungsverfolg|mein paket|where is my order|tracking)/u.test(q)) {
+  if (/(?:посылк|трек|где мо[йия] заказ|статус заказ|отслед|bestellstatus|sendungsverfolg|mein paket|wo (?:ist|bleibt) (?:meine|die) bestellung|wann kommt meine bestellung|where (?:is|s) my order|tracking)/u.test(q)) {
     if(live)return a('Статус заказа можно посмотреть после входа: «Личный кабинет» → «Мои заказы». Не вводи номер заказа или email в чат.','Den Status findest du nach dem Login unter „Mein Konto“ → „Meine Bestellungen“. Gib keine Bestellnummer oder E-Mail im Chat ein.','profile');
     if (contains(q,'10026')) return a('Тестовый заказ №10026: посылка передана DHL и находится в пути. Это демонстрация, не реальный заказ.','Testbestellung Nr. 10026: an DHL übergeben und unterwegs. Dies ist keine echte Bestellung.');
     if (contains(q,'10027')) return a('Тестовый заказ №10027: этикетка создана, но передачи DHL ещё нет. Это демонстрация, не реальный заказ.','Testbestellung Nr. 10027: Versandetikett erstellt, aber noch nicht an DHL übergeben. Dies ist keine echte Bestellung.');
