@@ -170,6 +170,23 @@ export function nextRecommendationCursor(ids:number[],seen:readonly number[],tot
   return ids.length&&totalRemaining>ids.length&&next.length<recommendationBrowseLimit?next:undefined;
 }
 export type Similarity = {notes:Label[]; families:Label[]; excludeIds:number[]};
+export type FragranceAudience='women'|'men'|'unisex';
+const audiencePhrase=/(?:^| )(женск[а-я]*|для (?:женщин[а-я]*|девуш[а-я]*|нее)|damenduft|damenparfum|fur frauen|fur sie|for women|for her|мужск[а-я]*|для (?:мужчин[а-я]*|парня|него)|herrenduft|herrenparfum|fur manner|fur ihn|for men|for him|унисекс|unisex(?: duft)?)(?= |$)/gu;
+export function fragranceAudience(input:string):FragranceAudience|undefined{
+ const last=[...fold(input).matchAll(audiencePhrase)].at(-1)?.[1];
+ if(!last)return;
+ if(/унисекс|unisex/u.test(last))return 'unisex';
+ if(/женск|женщин|девуш|нее|damen|frauen|sie|women|her/u.test(last)&&!/^herren/u.test(last))return 'women';
+ return 'men';
+}
+export const audienceFilterWord:Record<FragranceAudience,string>={women:'женские',men:'мужские',unisex:'унисекс'};
+export function matchesFragranceAudience(item:Fragrance,audience?:FragranceAudience):boolean{
+ if(!audience)return true;
+ const label=fold(item.gender??'');
+ return audience==='women'?/^(?:female|women|woman|femme)$/u.test(label):
+  audience==='men'?/^(?:male|men|man|homme)$/u.test(label):label==='unisex';
+}
+
 export function recommend(input:string,lang:Language,data:Fragrance[],previous?:string,similarity?:Similarity,directionIds?:string[],gourmandAccent?:GourmandAccent,page?:RecommendationPage): Answer {
   const current=fold(input);
   const pickedId=input.match(/^@catalog-item:(\d{1,10})$/u)?.[1];
@@ -189,7 +206,7 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
   const formatHits=[...raw.matchAll(/(?:оригинальн[а-я]* флакон|полноразмер[а-я]*|полный флакон|originalflakon|full bottle|отливант[а-я]*|пробник[а-я]*|abfullung[en]*|duftprobe[ns]*|decant)/gu)];
   const kind=formatHits.length ? (/отливант|пробник|abfullung|duftprobe|decant/.test(formatHits.at(-1)![0])?'decant':'bottle') : null;
   const concentration= /\b(extrait|parfum extrait)\b|экстракт/u.test(raw)?'extrait':/\b(eau de toilette|edt)\b/u.test(raw)?'toilette':/\b(eau de parfum|edp)\b/u.test(raw)?'eau de parfum':null;
-  const gender = /(?:унисекс|unisex)/u.test(raw)?'unisex':/(?:женски|женское|damenduft|fur frauen|for women)/u.test(raw)?'women':/(?:мужски|мужское|herrenduft|fur manner|for men)/u.test(raw)?'men':null;
+  const gender=fragranceAudience(raw);
   const confirmedOnly=requiresConfirmedStock(raw);
   const fragrances=data.filter(r=>r.formats.length);
   const brandMatch=[...new Set(data.map(r=>r.brand))].flatMap(b=>aliases(b).filter(k=>contains(q,k)).map(k=>({b,k}))).sort((a,b)=>b.k.length-a.k.length)[0]?.b;
@@ -258,7 +275,7 @@ export function recommend(input:string,lang:Language,data:Fragrance[],previous?:
     .filter(r=>(!exact||exactNames.some(x=>x.s===exact.s&&x.r.id===r.id)) && (!brandMatch||r.brand===brandMatch)
       &&(!perfumerMatch||r.perfumer?.split(/[,;·/&]+/).some(p=>fold(p)===fold(perfumerMatch)))
       &&(!concentration||(r.concentration&&fold(r.concentration).includes(concentration)))
-      &&(!gender||(r.gender&&((gender==='women'&&/female|women|woman|femme/.test(fold(r.gender)))||(gender==='men'&&/^(male|men|man|homme)$/.test(fold(r.gender)))||fold(r.gender)===gender))))
+      &&matchesFragranceAudience(r,gender))
     .filter(r=>!spiceExclusion||!hasListedSpice(r))
     .filter(r=>filters.every(f=>{
       const list=f.type==='note'?r.notes:f.type==='family'?r.families:r.tags;

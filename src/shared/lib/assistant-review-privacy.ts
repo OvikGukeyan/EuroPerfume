@@ -2,9 +2,12 @@
  * Unknown words, arbitrary proper names, numbers, links and punctuation are never kept.
  * Questions about a specific transaction/contact are counted without text.
  */
-export const assistantReviewReasons = ['unresolved', 'request_error', 'negative_feedback'] as const;
+export const assistantReviewReasons = ['unresolved', 'request_error', 'negative_feedback', 'positive_feedback'] as const;
 export type AssistantReviewReason = typeof assistantReviewReasons[number];
 export type AssistantReviewLanguage = 'ru' | 'de';
+export function assistantFeedbackReason(vote:'positive'|'negative'):AssistantReviewReason {
+  return vote==='positive'?'positive_feedback':'negative_feedback';
+}
 
 const safeVocabulary = new Set(`
 а аромат аромата ароматы ароматов ароматом атласный база базовые балл баллов баллы без белые белый

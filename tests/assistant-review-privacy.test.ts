@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sanitizeAssistantReviewQuestion} from '../src/shared/lib/assistant-review-privacy';
+import {assistantFeedbackReason,assistantReviewReasons,sanitizeAssistantReviewQuestion} from '../src/shared/lib/assistant-review-privacy';
 
 test('preserves useful shop vocabulary for RU and DE cases', () => {
   assert.equal(sanitizeAssistantReviewQuestion('Что будет с баллами при частичном возврате?'), 'что будет с баллами при частичном возврате');
@@ -27,4 +27,11 @@ test('never retains unapproved tokens or punctuation', () => {
   assert.equal(sanitizeAssistantReviewQuestion('👋'), '');
   assert.equal(sanitizeAssistantReviewQuestion('x'.repeat(401)), '');
   assert.ok(sanitizeAssistantReviewQuestion(('оригинальность ').repeat(21)).length <= 160);
+});
+
+test('both feedback ratings map to count-only review reasons', () => {
+  for (const [vote,reason] of [['positive','positive_feedback'],['negative','negative_feedback']] as const) {
+    assert.equal(assistantFeedbackReason(vote),reason);
+    assert.ok(assistantReviewReasons.includes(reason));
+  }
 });

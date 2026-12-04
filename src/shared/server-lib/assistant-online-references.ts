@@ -119,7 +119,7 @@ export async function onlineFragranceGuide(question:string,language:Language,dat
  }
  if(page||baseline.bottleOptions?.length||baseline.cards?.length||baseline.catalogOptions?.length||
    shopping.test(q)||sensitive.test(question)||question.startsWith('@')||
-   (old.stage&&!['pref','recent','clarify','reference-catalog','reference-bottle','consult'].includes(old.stage)))return baseline;
+   (old.stage&&!['audience','pref','recent','clarify','reference-catalog','reference-bottle','consult'].includes(old.stage)))return baseline;
  const statedBrand=safeFragranceBrand(q,data);
  const rememberedBrand=typeof old.bottleBrand==='string'&&old.bottleBrand.length<=60?safeFragranceBrand(fold(old.bottleBrand),data):undefined;
  const brand=statedBrand??rememberedBrand;
