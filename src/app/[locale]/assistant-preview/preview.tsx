@@ -9,7 +9,7 @@ import {DictationPanel} from './dictation-panel';
 import {AssistantPhotoLookup} from './assistant-photo-lookup';
 import {FormEvent,type KeyboardEvent,useEffect,useId,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
-import {keepChatElementVisible,lockChatBackground,mobileChatMedia,positionChatAboveKeyboard} from './chat-viewport';
+import {keepChatElementVisible,lockChatBackground,mobileChatMedia,positionChatAboveKeyboard,scrollTopForPhotoPicker} from './chat-viewport';
 import {ArrowUp,ArrowUpRight,Camera,Check,ChevronLeft,ChevronRight,ChevronsDown,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Minus,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
 import {findCatalogNames,type CatalogName} from '@/src/shared/lib/assistant-name-search';
 import {fragranceNoteBackground,fragranceNoteVisual} from '@/src/shared/lib/fragrance-note-visual';
@@ -19,17 +19,16 @@ import {prefersSystemDictation} from './dictation-engine';
 import {assistantMessageLimit,assistantQuestionLimit} from '@/src/shared/lib/assistant-input-limits';
 import {archiveConversation,fixtureEmail,guidedQuestion,previewTracking,type Conversation,type Entry,type Mode,type TrackResult} from '@/src/shared/lib/assistant-conversation';
 
-// Keep images in view when the latest response is taller than a compact log.
+// The latest bubble can be taller than a phone’s message area. Anchor
+// the beginning of the photo picker rather than clipping bottle caps above
+// the viewport by scrolling all the way to the feedback buttons.
 function scrollChatToLatest(log:HTMLDivElement) {
   const visual=log.querySelector<HTMLElement>('[data-ep-active-bottle-strip]');
-  if(visual&&visual.getBoundingClientRect().height>0){
-    const viewport=log.getBoundingClientRect();
-    const row=visual.getBoundingClientRect();
-    const available=log.clientHeight-8;
-    if(available>0&&row.height+50>available){
-      log.scrollTop+=row.top-viewport.top-4;
-      return;
-    }
+  if(visual?.getBoundingClientRect().height){
+    const picker=visual.closest<HTMLElement>('.ep-bottle-reference')??visual;
+    log.scrollTop=scrollTopForPhotoPicker(log.scrollTop,log.scrollHeight,log.clientHeight,
+      log.getBoundingClientRect().top,picker.getBoundingClientRect().top);
+    return;
   }
   log.scrollTop=log.scrollHeight;
 }

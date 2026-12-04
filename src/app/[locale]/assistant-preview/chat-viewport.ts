@@ -43,3 +43,7 @@ export function lockChatBackground(body:HTMLElement,viewport:Pick<Window,'scroll
     viewport.scrollTo({left:scrollX,top:scrollY,behavior:'instant'});
   };
 }
+
+export function scrollTopForPhotoPicker(scrollTop:number,scrollHeight:number,clientHeight:number,viewportTop:number,pickerTop:number){
+  return Math.max(0,Math.min(scrollHeight-clientHeight,scrollTop+pickerTop-viewportTop-6));
+}

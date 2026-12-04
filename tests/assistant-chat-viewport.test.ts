@@ -53,3 +53,10 @@ test('mobile modal locks the body at the current storefront position and restore
  a.equal(values.has('width'),false);
  a.deepEqual(scrolls,[{left:22,top:670,behavior:'instant'}]);
 });
+
+test('latest photo picker is anchored at its heading instead of clipping the tops of the photos',async()=>{
+ const {scrollTopForPhotoPicker}=await import('../src/app/[locale]/assistant-preview/chat-viewport');
+ a.equal(scrollTopForPhotoPicker(240,600,200,250,205),189);
+ a.equal(scrollTopForPhotoPicker(0,170,200,250,270),0);
+ a.equal(scrollTopForPhotoPicker(0,600,200,250,730),400);
+});
