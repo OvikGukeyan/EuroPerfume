@@ -70,3 +70,90 @@ test('real URLs only, v0 clients get usable text, unrelated sensitive queries do
  a.equal(new URL(calls.at(-1)!).searchParams.get('q'),'Gucci blue fragrance');
  a.equal(wiki.catalogOptions,undefined);
 });
+
+const brandy:Fragrance={...data[0],id:502,name:'Apple Brandy on the Rocks',brand:'Kilian (By Kilian)',
+ notes:[{ru:'Бренди',de:'Brandy',stage:'HEART'}],families:[{ru:'Алкогольные',de:'Alkoholisch'}]};
+const catalog=[...data,brandy];
+const memory='Я не помню свой аромат я знаю что это был бренд Dolce & Gabbana синего цвета';
+test('brand in a past memory must never fall through to the note бренди, even over another recommendation',async()=>{
+ a.deepEqual(guideFragrance(memory,'ru',catalog).catalogOptions?.map(row=>row.id),[502]);
+ const contexts=[
+  undefined,recent('ru'),
+  '@duft:{"stage":"styles","directions":["gourmand"],"limit":"5 ml"}',
+  '@duft:{"stage":"name","target":"details","limit":"","indexMode":"catalog"}',
+  '@duft:{"stage":"consult","limit":"","screen":"бренди","optionIds":[502]}',
+  '@duft:{"stage":"direction","key":"odgvt01jmvt0009v000","limit":"","bottleLanguage":"ru"}',
+ ];
+ for(const previous of contexts){
+  const {calls,fetcher}=harness();
+  const answer=await onlineFragranceGuide(memory,'ru',catalog,previous,undefined,fetcher);
+  a.equal(answer.bottleOptions?.length,2,previous);
+  a.equal(answer.catalogOptions,undefined,previous);
+  a.equal(answer.cards,undefined,previous);
+  a.deepEqual(calls,['https://www.dolcegabbana.com/en-us/beauty/light-blue/']);
+  a.ok(adaptBottlePicker(answer,'ru','photos').bottleOptions?.every(x=>!x.makerUrl&&!x.photoSource));
+  if(previous?.includes('5 ml'))a.match(answer.followup??'',/"limit":"5 ml"/u);
+ }
+});
+
+test('memory + house + bottle color works across languages, and not only for one house',async()=>{
+ const last='@duft:{"stage":"styles","directions":["gourmand"],"limit":""}';
+ for(const [phrase,ui,expected] of [
+  ['Ich erinnere mich nicht an meinen Duft, ich weiss nur, die Marke war Dolce & Gabbana und der Flakon war blau','de','de'],
+  ['I do not remember the fragrance name, I only know it was the brand Dolce & Gabbana in a blue bottle','de','en'],
+ ] as const){
+  const {fetcher}=harness();
+  const answer=await onlineFragranceGuide(phrase,ui,catalog,last,undefined,fetcher);
+  a.equal(answer.bottleLanguage,expected);
+  a.equal(answer.bottleOptions?.length,2);
+  a.equal(answer.catalogOptions,undefined);
+ }
+ const {fetcher,calls}=harness();
+ const versace=await onlineFragranceGuide('Раньше пользовался, помню только бренд Versace и синий флакон','ru',catalog,last,undefined,fetcher);
+ a.equal(versace.bottleOptions?.length,8);
+ a.equal(calls.length,0);
+ const gucci=await onlineFragranceGuide('Я не помню, как назывался аромат, но это был бренд Gucci в синем флаконе','ru',catalog,last,undefined,fetcher);
+ a.match(gucci.text,/Gucci.*Blue Example.*форму флакона/u);
+ a.equal(gucci.catalogOptions,undefined);
+ a.equal(gucci.cards,undefined);
+ const unknown=await onlineFragranceGuide('Не помню, это был аромат бренда Prada синего цвета','ru',catalog,last,undefined,fetcher);
+ a.match(unknown.text,/Prada.*форму флакона/u);
+ a.equal(unknown.catalogOptions,undefined);
+ const splitBrand=await onlineFragranceGuide('Помню только, что он был синий','ru',catalog,
+  '@duft:{"stage":"recent","limit":"","bottleBrand":"Dolce&Gabbana"}',undefined,fetcher);
+ a.equal(splitBrand.bottleOptions?.length,2);
+});
+
+test('explicit store requests, order questions, or private details never trigger brand-color browsing',async()=>{
+ const {calls,fetcher}=harness();
+ for(const [q,lang] of [
+  [memory+' Есть у вас в наличии?','ru'],
+  ['У вас есть аромат Versace в синем флаконе?','ru'],
+  ['Ich hatte einen blauen Versace-Flakon. Wie viel kostet er?','de'],
+  ['I remember a blue Dolce & Gabbana bottle. Is it in stock?','de'],
+  [memory+' Это мой заказ номер 12345','ru'],
+ ] as const){
+  const result=await onlineFragranceGuide(q,lang,catalog,recent(lang),undefined,fetcher);
+  a.equal(result.bottleOptions,undefined,q);
+ }
+ a.equal(calls.length,0);
+});
+
+test('the find-aroma composer may wrap a remembered bottle in a notes prompt',async()=>{
+ const {calls,fetcher}=harness();
+ const answer=await onlineFragranceGuide('Какие ноты у '+memory,'ru',catalog,undefined,undefined,fetcher);
+ a.equal(answer.bottleOptions?.length,2);
+ a.equal(answer.cards,undefined);
+ a.equal(answer.catalogOptions,undefined);
+ a.equal(calls.length,1);
+});
+
+test('unknown memory brand + color asks for clarification instead of selling a note',async()=>{
+ const {calls,fetcher}=harness();
+ const q='Я не помню аромат. Это был бренд Zyrfovax в синем флаконе.';
+ const answer=await onlineFragranceGuide(q,'ru',catalog,undefined,undefined,fetcher);
+ a.match(answer.text,/название бренда пока не распознал/u);
+ a.equal(answer.cards,undefined);
+ a.equal(answer.catalogOptions,undefined);
+ a.equal(calls.length,0);
+});

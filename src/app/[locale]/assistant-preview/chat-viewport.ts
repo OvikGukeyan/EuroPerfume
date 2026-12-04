@@ -17,3 +17,29 @@ export function keepChatElementVisible(parent:HTMLElement,child:HTMLElement,padd
   if(inner.bottom>bounds.bottom-padding)parent.scrollTop+=inner.bottom-bounds.bottom+padding;
   else if(inner.top<bounds.top+padding)parent.scrollTop+=inner.top-bounds.top-padding;
 }
+
+export const mobileChatMedia='(max-width: 760px), (max-width: 1024px) and (pointer: coarse)';
+
+const lockedStyles=['position','top','left','width','overflow'] as const;
+// WebKit can pan the document underneath a modal even with root overflow
+// hidden. Fixing the body preserves the page position without preventing
+// native scrolling or text entry inside the dialog's top layer.
+export function lockChatBackground(body:HTMLElement,viewport:Pick<Window,'scrollX'|'scrollY'|'scrollTo'>){
+  const scrollX=viewport.scrollX,scrollY=viewport.scrollY;
+  const previous=lockedStyles.map(name=>[name,body.style.getPropertyValue(name),body.style.getPropertyPriority(name)] as const);
+  body.style.setProperty('position','fixed');
+  body.style.setProperty('top',`-${scrollY}px`);
+  body.style.setProperty('left',`-${scrollX}px`);
+  body.style.setProperty('width','100%');
+  body.style.setProperty('overflow','hidden');
+  let locked=true;
+  return ()=>{
+    if(!locked)return;
+    locked=false;
+    for(const [name,value,priority] of previous){
+      if(value)body.style.setProperty(name,value,priority);
+      else body.style.removeProperty(name);
+    }
+    viewport.scrollTo({left:scrollX,top:scrollY,behavior:'instant'});
+  };
+}

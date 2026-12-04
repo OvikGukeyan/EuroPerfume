@@ -9,7 +9,7 @@ import {DictationPanel} from './dictation-panel';
 import {AssistantPhotoLookup} from './assistant-photo-lookup';
 import {FormEvent,type KeyboardEvent,useEffect,useId,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
-import {keepChatElementVisible,positionChatAboveKeyboard} from './chat-viewport';
+import {keepChatElementVisible,lockChatBackground,mobileChatMedia,positionChatAboveKeyboard} from './chat-viewport';
 import {ArrowUp,ArrowUpRight,Camera,Check,ChevronLeft,ChevronRight,ChevronsDown,Clock3,History,Maximize2,MessageCircle,Mic,Minimize2,Minus,Package,Search,Sparkles,SquarePen,ThumbsDown,ThumbsUp,Truck,UsersRound,X} from 'lucide-react';
 import {findCatalogNames,type CatalogName} from '@/src/shared/lib/assistant-name-search';
 import {fragranceNoteBackground,fragranceNoteVisual} from '@/src/shared/lib/fragrance-note-visual';
@@ -232,7 +232,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const [supportNote,setSupportNote]=useState('');
   const [simulated,setSimulated]=useState(false);
   const [helpDone,setHelpDone]=useState<string|null>(null);
-  const shell=useRef<HTMLElement>(null);
+  const shell=useRef<HTMLElement|null>(null);
   const chatLog=useRef<HTMLDivElement>(null);
   const voiceDock=useRef<HTMLDivElement>(null);
   const inputRef=useRef<HTMLInputElement>(null);
@@ -314,6 +314,32 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     setHist(next);
     try{localStorage.setItem(demoKey,JSON.stringify(next));}catch{/* optional demo history */}
   };
+  useEffect(()=>{
+    if(!live||!dialog||login)return;
+    const panel=shell.current;
+    if(!(panel instanceof HTMLDialogElement))return;
+    const media=window.matchMedia(mobileChatMedia);
+    let unlock:(()=>void)|undefined;
+    let wasMobile:boolean|undefined;
+    const sync=()=>{
+      const mobile=media.matches;
+      if(wasMobile===mobile&&panel.open)return;
+      if(panel.open)panel.close();
+      unlock?.();unlock=undefined;
+      wasMobile=mobile;
+      if(mobile){
+        unlock=lockChatBackground(document.body,window);
+        panel.showModal();
+      }else panel.show();
+    };
+    sync();
+    media.addEventListener('change',sync);
+    return ()=>{
+      media.removeEventListener('change',sync);
+      if(panel.open)panel.close();
+      unlock?.();
+    };
+  },[dialog,live,login]);
   useEffect(()=>{
     if(!live||!dialog||login)return;
     const panel=shell.current;
@@ -610,6 +636,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     </section>;
   }
   const Wrapper=live?'div':'main';
+  const ChatShell=live?'dialog':'article';
   const compactDetail=live&&(mode==='tracking'||mode==='team')&&!historyOpen;
   const renderedExpanded=expanded&&!compactDetail&&!needsAccess;
   const assistantName='Bazhena';
@@ -622,7 +649,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     </div>}
     {live&&login&&<AuthModal open onClose={()=>setLogin(false)}/>}
     {!dialog&&!login&&<button ref={launcher} type="button" className="ep-reopen" aria-label={chatLabel} onClick={()=>setDialog(true)}><MessageCircle size={18}/>{assistantName}</button>}
-    {dialog&&!login&&<article ref={shell} data-ep-voice={dictation.panelField??undefined} className={`ep-assistant-shell ${renderedExpanded?'ep-assistant-expanded':''} ${compactDetail?'ep-assistant-service':''}`} aria-label={chatLabel}>
+    {dialog&&!login&&<ChatShell ref={node=>{shell.current=node;}} onCancel={event=>{event.preventDefault();hideChat();}} data-ep-voice={dictation.panelField??undefined} className={`ep-assistant-shell ${renderedExpanded?'ep-assistant-expanded':''} ${compactDetail?'ep-assistant-service':''}`} aria-label={chatLabel}>
       <header className="ep-assistant-header">
         <div className="ep-head-name"><span className="ep-avatar ep-avatar-photo"><Image src="/assets/bazhena-assistant-avatar.webp" alt="" width={36} height={36} unoptimized/></span><div><strong>{assistantName}</strong><small>{assistantRole} · EURO PERFUME</small></div></div>
         <div className="ep-head-actions">
@@ -795,6 +822,6 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
       {live?<footer className="ep-live-footer"><a href={href('data-protection')+'#duftassistent'}>{t('Конфиденциальность','Datenschutz')}</a></footer>:<footer><button type="button" className="ep-text-button" onClick={()=>{const blob=new Blob([localStorage.getItem(reviewKey)??'[]'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='assistant-review.json';a.click();URL.revokeObjectURL(url);}}>{t('Скачать вопросы теста','Testfragen exportieren')}</button><span><Clock3 size={11}/>{t('Тест. На витрине не опубликовано.','Test. Nicht im Shop veröffentlicht.')}</span>
         <div className="ep-assistant-lang" aria-label="Language"><Link href="/ru/assistant-preview" aria-current={language==='ru'?'page':undefined}>RU</Link><Link href="/de/assistant-preview" aria-current={language==='de'?'page':undefined}>DE</Link></div>
       </footer>}
-    </article>}
+    </ChatShell>}
   </Wrapper>;
 }
