@@ -86,7 +86,7 @@ export async function POST(req:NextRequest) {
     const gift=isGiftCampaignQuestion(question)?await persianGoldGiftState().catch(()=>undefined):undefined;
     const known=faq(question,language,gift,true);
     const answer=known??await onlineFragranceGuide(question,language,await freshCatalog(),previous,seenIds?{seenIds}:undefined);
-    if(!seenIds&&!known&&isUnanswered(answer))await recordAssistantReview({topic:classifyUnansweredAssistantQuestion(question,answer.text),language,reason:'unresolved'});
+    if(!seenIds&&!known&&isUnanswered(answer))await recordAssistantReview({topic:classifyUnansweredAssistantQuestion(question,answer.text),question,language,reason:'unresolved'});
     return NextResponse.json(adaptBottlePicker(answer,language,bottlePicker),{headers});
   }catch{
     await recordAssistantReview({language,reason:'request_error'});
