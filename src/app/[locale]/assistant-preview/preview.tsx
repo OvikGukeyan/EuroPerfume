@@ -565,17 +565,19 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const Wrapper=live?'div':'main';
   const compactDetail=live&&(mode==='tracking'||mode==='team')&&!historyOpen;
   const renderedExpanded=expanded&&!compactDetail&&!needsAccess;
-  const chatLabel=live?t('Парфюмерный помощник','Duftassistent'):t('Чат EURO PERFUME','EURO PERFUME Chat');
+  const assistantName='Bazhena';
+  const assistantRole=t('Парфюмерный помощник','Duftassistent');
+  const chatLabel=assistantName+' · '+assistantRole;
   return <Wrapper className={live?'ep-assistant ep-assistant-live':'ep-assistant'}>
     {!live&&<div aria-hidden="true" className="ep-preview-backdrop">
       <div className="ep-store-nav"><div><span className="ep-store-logo">EP</span><strong>EURO PERFUME</strong></div><div className="ep-store-navlinks"><span>{t('Главная','Startseite')}</span><span>{t('Новинки','Neu')}</span><span>{t('Парфюмерия','Parfümerie')}</span></div></div>
       <section className="ep-store-hero"><div className="ep-decor"><div className="ep-decor-frame"><Sparkles size={58}/><span>EURO PERFUME</span></div></div><div><p>EURO PERFUME STUDIO</p><h2>{t('Нишевая парфюмерия','Nischenparfümerie')}</h2><p>{t('Знакомьтесь, сравнивайте и находите свой аромат.','Entdecken, vergleichen und den eigenen Duft finden.')}</p></div></section>
     </div>}
     {live&&login&&<AuthModal open onClose={()=>setLogin(false)}/>}
-    {!dialog&&!login&&<button ref={launcher} type="button" className="ep-reopen" onClick={()=>setDialog(true)}><MessageCircle size={18}/>{chatLabel}</button>}
+    {!dialog&&!login&&<button ref={launcher} type="button" className="ep-reopen" aria-label={chatLabel} onClick={()=>setDialog(true)}><MessageCircle size={18}/>{assistantName}</button>}
     {dialog&&!login&&<article ref={shell} data-ep-voice={dictation.panelField??undefined} className={`ep-assistant-shell ${renderedExpanded?'ep-assistant-expanded':''} ${compactDetail?'ep-assistant-service':''}`} aria-label={chatLabel}>
       <header className="ep-assistant-header">
-        <div className="ep-head-name"><span className="ep-avatar"><Image src="/assets/logo-mobile.png" alt="" width={36} height={36}/></span><div><strong>EURO PERFUME</strong><small>{live?chatLabel:t('Закрытый тест','Private Vorschau')}</small></div></div>
+        <div className="ep-head-name"><span className="ep-avatar ep-avatar-photo"><Image src="/assets/bazhena-assistant-avatar.webp" alt="" width={36} height={36} unoptimized/></span><div><strong>{assistantName}</strong><small>{assistantRole} · EURO PERFUME</small></div></div>
         <div className="ep-head-actions">
           {(!live||readyAccount)&&<button type="button" disabled={busy} className="ep-icon" title={t('История чата','Chatverlauf')} aria-label={t('История чата','Chatverlauf')} aria-pressed={historyOpen} onClick={()=>setHistoryOpen(!historyOpen)}><History size={17}/></button>}
           {!needsAccess&&(Boolean(entries.length)||historyOpen||mode!=='chat')&&<button type="button" disabled={busy} className="ep-icon" title={t('Новый чат','Neuer Chat')} aria-label={t('Новый чат','Neuer Chat')} onClick={newChat}><SquarePen size={17}/></button>}
