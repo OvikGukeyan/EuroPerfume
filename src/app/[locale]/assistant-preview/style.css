@@ -180,3 +180,8 @@
 .ep-bottle-none{min-height:32px;color:#544f4a;text-align:start;padding:3px 6px;font-size:12px}
 .ep-avatar-photo{overflow:hidden}
 .ep-avatar-photo img{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+.ep-bottle-tile{min-width:0;display:grid;grid-template-rows:1fr auto;scroll-snap-align:start}
+.ep-bottle-tile .ep-bottle-option{width:100%;justify-content:center;min-height:74px}
+.ep-bottle-tile .ep-bottle-option img{height:61px;width:78px;border-radius:4px;object-fit:contain}
+.ep-bottle-source{display:flex;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;min-height:25px;padding:2px 3px;text-align:center;color:#655951;font-size:9px;line-height:1.15;text-decoration:underline;text-underline-offset:2px}
+.ep-bottle-source:focus-visible{outline:2px solid #615a54;outline-offset:-2px;border-radius:4px}

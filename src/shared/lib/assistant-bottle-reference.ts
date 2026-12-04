@@ -1,3 +1,4 @@
+import {bottlePicture} from './assistant-bottle-photos';
 import {contains,fold,type Language} from './store-assistant';
 import {externalReferences} from './assistant-fragrance-references';
 
@@ -15,7 +16,7 @@ const shades={
  pink:/\b(?:pink|rosa)\b|(?:^| )розов[а-я]+(?: |$)/u,
 };
 export type BottleLanguage=Language|'en';
-export type BottleOption={key:string;name:string;variant:string;image:string};
+export type BottleOption={key:string;name:string;variant:string;image?:string;photoCredit?:string;photoSource?:string;makerUrl?:string};
 type Search = {brand:string;color:keyof typeof shades;language:BottleLanguage;options:BottleOption[]};
 const explicitVisual=/\b(?:bottle|flacon|flakon)\b|(?:^| )флакон[а-я]*(?: |$)/u;
 const english=/\b(?:blue|navy|bottle|teal|black|green|pink|white|red|used to|can t remember)\b/u;
@@ -39,7 +40,10 @@ export function bottleLookup(s:string,lang:Language,rememberedBrand?:string):Sea
  const full=externalReferences.map((ref,i)=>({ref,key:'e'+i})).filter(({ref})=>ref.visual?.brand===brand&&ref.visual.colors.includes(color));
  const variant=contains(q,'edt')||contains(q,'eau de toilette')?'Eau de Toilette':contains(q,'edp')||contains(q,'eau de parfum')?'Eau de Parfum':undefined;
  const rows=full.filter(({ref})=>!variant||ref.variant===variant);
- return {brand,color,language:bottleLanguage(q,lang),options:rows.slice(0,10).map(({ref,key})=>({
-  key,name:ref.name,variant:ref.variant,image:'/assistant-bottle-guides/'+ref.visual!.art+'.svg',
- }))};
+ const options=rows.slice(0,10).map(({ref,key}):BottleOption=>{
+  const photo=bottlePicture(ref.visual!.art);
+  return {key,name:ref.name,variant:ref.variant,makerUrl:ref.source,
+   ...photo&&{image:photo.image,photoCredit:photo.credit,photoSource:photo.source}};
+ }).sort((a,b)=>Number(Boolean(b.image))-Number(Boolean(a.image)));
+ return {brand,color,language:bottleLanguage(q,lang),options};
 }

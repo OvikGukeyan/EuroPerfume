@@ -1,3 +1,4 @@
+import {bottlePicture} from '../lib/assistant-bottle-photos';
 import {bottleBrand,bottleColor,bottleLanguage,type BottleLanguage,type BottleOption} from '../lib/assistant-bottle-reference';
 import {guideFragrance,type OnlineFragranceReference} from '../lib/assistant-guided-selection';
 import {contains,fold,norm,type Answer,type Fragrance,type Label,type Language,type RecommendationPage} from '../lib/store-assistant';
@@ -44,11 +45,11 @@ export function parseOfficialLightBlue(html:string):Listing[]{
   const [path,gender,line,concentration,sku]=a[1].match(safePath)??[];
   if(!path||seen.has(sku.toLowerCase()))continue;
   seen.add(sku.toLowerCase());
-  const him=gender==='him',capri=line.includes('capri-in-love'),edp=concentration==='eau-de-parfum';
+  const him=gender==='him',edp=concentration==='eau-de-parfum';
   const display=line.split('-').map(x=>x==='in'?'in':x.charAt(0).toUpperCase()+x.slice(1)).join(' ');
-  const shape=capri?(him?'dg-capri-men':'dg-capri-women'):(him?'dg-men':'dg-women')+(edp?'-edp':'-edt');
+  const photo=bottlePicture('dg-'+sku.toLowerCase().slice(0,6));
   out.push({key:'odg'+sku.toLowerCase(),name:'Dolce&Gabbana '+display,variant:edp?'Eau de Parfum':'Eau de Toilette',
-   image:'/assistant-bottle-guides/'+shape+'.svg',url:site+path,line,him});
+   ...photo&&{image:photo.image,photoCredit:photo.credit,photoSource:photo.source},makerUrl:site+path,url:site+path,line,him});
   if(out.length>=8)break;
  }
  return out;
@@ -84,7 +85,7 @@ async function download(url:string,fetcher:typeof fetch,max=2_500_000):Promise<s
 }
 const readDolce=async(fetcher:typeof fetch)=>parseOfficialLightBlue(await download(collection,fetcher));
 const tx=(lang:BottleLanguage,ru:string,de:string,en:string)=>lang==='en'?en:lang==='de'?de:ru;
-const format=(row:Listing):BottleOption=>({key:row.key,name:row.name,variant:row.variant,image:row.image});
+const format=({key,name,variant,image,photoCredit,photoSource,makerUrl}:Listing):BottleOption=>({key,name,variant,image,photoCredit,photoSource,makerUrl});
 const lSupported=(x:unknown):x is BottleLanguage=>x==='ru'||x==='de'||x==='en';
 const onlineKey=(s:string|undefined)=>typeof s==='string'&&/^odg[a-z0-9]{5,24}$/u.test(s)?s:undefined;
 const knownState=(answer:Answer,previous:Flow,lang:BottleLanguage,brand:string,opts:BottleOption[])=>{
@@ -131,7 +132,7 @@ export async function onlineFragranceGuide(question:string,language:Language,dat
   const exactGender=/(?:pour homme|men s|for men|мужск[а-я]*|herren)/u.test(q)?'him':/(?:pour femme|women s|for women|женск[а-я]*|damen)/u.test(q)?'her':undefined;
   const exactEdition=/(?:capri|капри)/u.test(q)?'capri-in-love':undefined;
   const exactType=/(?:^| )(?:edp|eau de parfum)(?: |$)/u.test(q)?'Eau de Parfum':/(?:^| )(?:edt|eau de toilette)(?: |$)/u.test(q)?'Eau de Toilette':undefined;
-  const options=found.filter(row=>(!exactGender||row.him===(exactGender==='him'))&&(!exactEdition||row.line.includes(exactEdition))&&(!exactType||row.variant===exactType)).map(format);
+  const options=found.filter(row=>(!exactGender||row.him===(exactGender==='him'))&&(!exactEdition||row.line.includes(exactEdition))&&(!exactType||row.variant===exactType)).map(format).sort((a,b)=>Number(Boolean(b.image))-Number(Boolean(a.image)));
   if(options.length)return {text:tx(lang,
    'На официальном сайте Dolce&Gabbana нашёл версии Light Blue. Узнаёте свой флакон? Это ориентиры, не товары нашего магазина.',
    'Auf der offiziellen Website von Dolce&Gabbana habe ich Light-Blue-Versionen gefunden. Welchen Flakon erkennen Sie wieder?',
@@ -174,9 +175,11 @@ export async function onlineFragranceGuide(question:string,language:Language,dat
   replyPrompt:true,followup:knownState(baseline,old,lang,brand,[])};
 }
 
-export function adaptBottlePicker(answer:Answer,language:Language,enabled?:true):Answer{
- if(enabled||!answer.bottleOptions?.length)return answer;
- // Old tabs keep the recognizable labels and can still type a variant.
- const titles=answer.bottleOptions.map(item=>item.name+' · '+item.variant).join('; ');
- return {...answer,text:(language==='ru'?'Чтобы увидеть изображения флаконов, обновите страницу. Подходящие варианты: ':'Laden Sie die Seite neu, um die Flakons zu sehen. Mögliche Varianten: ')+titles+'.',replyPrompt:true};
+export function adaptBottlePicker(answer:Answer,language:Language,enabled?:true|'photos'):Answer{
+ if(enabled==='photos'||!answer.bottleOptions?.length)return answer;
+ // Open tabs from previous deployments cannot render a reference without an
+ // image. Give those tabs the names as text, and never send a drawn placeholder.
+ const {bottleOptions,...rest}=answer;
+ const titles=bottleOptions.map(item=>item.name+' · '+item.variant).join('; ');
+ return {...rest,text:(language==='ru'?'Чтобы увидеть новый список флаконов, обновите страницу. Подходящие варианты: ':'Laden Sie die Seite neu, um die aktuelle Flakonliste zu sehen. Mögliche Varianten: ')+titles+'.',replyPrompt:true};
 }

@@ -26,7 +26,9 @@ for(const [query,l,want] of [
   a.equal(visual.bottleLanguage,want);
   a.equal(visual.bottleOptions?.length,8);
   a.equal(visual.cards,undefined);a.equal(visual.catalogOptions,undefined);a.equal(visual.referenceSource,undefined);
-  a.ok(visual.bottleOptions!.every(op=>existsSync('public'+op.image)));
+  a.equal(visual.bottleOptions!.filter(op=>op.image).length,2);
+  a.ok(visual.bottleOptions!.filter(op=>op.image).every(op=>existsSync('public'+op.image)&&op.image?.endsWith('.webp')));
+  a.ok(visual.bottleOptions!.every(op=>op.makerUrl?.startsWith('https://www.versace.com/')));
   const eros=visual.bottleOptions!.find(r=>r.name==='Versace Eros'&&r.variant==='Eau de Toilette')!;
   const selected=guideFragrance('@reference-bottle:'+eros.key,l,data,visual.followup);
   a.match(selected.text,/Versace Eros/u);

@@ -28,6 +28,8 @@ for(const [query,lang] of [['дольче габана голубой','ru'],['D
   const a1=await onlineFragranceGuide(query,lang,data,recent(lang),undefined,fetcher);
   a.equal(a1.bottleOptions?.length,2);
   a.equal(a1.catalogOptions,undefined);
+  a1.bottleOptions?.forEach(row=>a.ok(row.makerUrl?.startsWith('https://www.dolcegabbana.com/')));
+  a.equal(a1.bottleOptions?.filter(row=>row.image).length,1);
   a.equal(calls.length,1);
   a.match(calls[0],/^https:\/\/www\.dolcegabbana\.com\//u);
   const a2=await onlineFragranceGuide('@reference-bottle:'+a1.bottleOptions![0].key,lang,data,a1.followup,undefined,fetcher);
@@ -42,7 +44,8 @@ test('real URLs only, v0 clients get usable text, unrelated sensitive queries do
  a.equal(parseOfficialLightBlue(fixture).length,2);
  const answer=await onlineFragranceGuide('дольче габана голубой','ru',data,recent('ru'),undefined,fetcher);
  a.match(adaptBottlePicker(answer,'ru').text,/обновите страницу.*Light Blue/u);
- a.equal(adaptBottlePicker(answer,'ru',true),answer);
+ a.equal(adaptBottlePicker(answer,'ru',true).bottleOptions,undefined);
+ a.equal(adaptBottlePicker(answer,'ru','photos'),answer);
  const previous=calls.length;
  for(const phrase of ['У вас есть Дольче Габана голубой?','дольче габана голубой, мой адрес такой','gucci blue test@example.org','gucci blue #183928']){
   await onlineFragranceGuide(phrase,'ru',data,recent('ru'),undefined,fetcher);
