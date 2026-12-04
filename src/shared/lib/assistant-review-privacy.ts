@@ -53,9 +53,19 @@ atelier baccarat blanche bleu bdk chanel clive collection creed dior diptyque do
 guerlain hermes hermès initio maison matiére matière memo montale mugler nasomatto
 nishane parfum parly première santal serge tom ford versace xerjoff yehwang
 dhl discovery shopify paypal mastercard visa klarna apple google pay
+помню запомнил помню помнишь пользовался пользовалась носил носила кажись вроде бренд синя синий синего голубой голубого
+крышка крышкой квадратный прозрачный незнакомый название названия версия концентрация экстракт аккорд аккорды
+ищу ищете определить найдите подбери похожий подобрать пример примерно сладость шлейф мужской женский унисекс
+версасе версачи версаче дольче габбана габана килиан кильян каяли орто париси флер флёр наркотик контральто
+kilian kayali orto parisi megamare terroni bergamask boccanera cuoium bergamask bergamot
+dolce gabbana light blue intense parfum eau toilette fleur narcotique ex nihilo sospiro contralto dylan eros fraiche
+hat vanille welcher was ist ähnlich marke blau blauen hellblau flasche dunkelblau farbe namen name erinnern erinnere weiß weiss vorher
+what which shade bottle blue fragrance perfume remember forgot forgot notes name brand like without similar used
+композиция ноты пирамида пудровый вишнёвый вишневый вишня миндаль ром виски коньяк карамель кофе шоколад ладан
+ветивер сандал пачули фиалка солёный соленый морской кожаные сливочный гурманский чистый свежесть
 `.trim().split(/\s+/u));
 
-const transactionOrIdentity = /(?:@|https?:|www\.|[\p{N}]{2,}|[#№][\s\p{N}]|(?:^|[^\p{L}])(?:anschrift|straße|strasse|postnummer|postleitzahl|handynummer|telefonnummer|telefon|anrufen|mail|email|trackingnummer|sendungsnummer|bestellnummer|postfach|kundenkonto|nachname|vorname|heiß[eßt]|adresse|voller name|mein name|meine bestellung|mein paket|meine sendung|мой заказ|моя посылка|номер заказа|трек|трекномер|отследить|отслеживание|получатель|фамилия|адрес|имя|зовут|телефон|почта|паспорт|почту|телеграм|инстаграм)(?:$|[^\p{L}]))/iu;
+const transactionOrIdentity = /(?:@|https?:|www\.|[\p{N}]{2,}|[#№][\s\p{N}]|(?:^|[^\p{L}])(?:password|passwort|пароль|логин|почтовый индекс|банковская карта|кредитная карта|код подтверждения|лечусь|диагноз|беременна|schwanger|krankheit|diagnose|gesundheitsdaten|anschrift|straße|strasse|postnummer|postleitzahl|handynummer|telefonnummer|telefon|anrufen|mail|email|trackingnummer|sendungsnummer|bestellnummer|postfach|kundenkonto|nachname|vorname|heiß[eßt]|adresse|voller name|mein name|meine bestellung|mein paket|meine sendung|мой заказ|моя посылка|номер заказа|трек|трекномер|отследить|отслеживание|получатель|фамилия|адрес|имя|зовут|телефон|почта|паспорт|почту|телеграм|инстаграм)(?:$|[^\p{L}]))/iu;
 
 export function sanitizeAssistantReviewQuestion(question: string): string {
   // Avoid inspecting or copying lengthy pasted documents, unusual invisible input,
@@ -74,4 +84,11 @@ export function sanitizeAssistantReviewQuestion(question: string): string {
     length = next;
   }
   return snippet.join(' ');
+}
+
+/** Versioned key lets the owner report read current safe excerpts, never legacy free text. */
+export function assistantReviewQuestionKey(topic: string, question: string | undefined, reason: AssistantReviewReason): string {
+  if (reason !== 'unresolved') return '';
+  const safe = question ? sanitizeAssistantReviewQuestion(question) : '';
+  return safe ? `v1|${topic || 'topic:other'}|${safe}` : topic;
 }
