@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="132" viewBox="0 0 120 132">
+ <title>Original schematic bottle guide: EAU FRAÎCHE</title>
+ <defs><linearGradient id="glass" x2="0.76" y2="1"><stop stop-color="#ace4ee"/><stop offset="1" stop-color="#5aa9ca"/></linearGradient></defs>
+ <style>.cap{fill:#bbd3e2}.ring,.mark{fill:none;stroke:#bbd3e2;stroke-width:1.2}</style>
+ <ellipse cx="60" cy="120" rx="38" ry="3" fill="#192132" opacity=".12"/>
+ <g fill="url(#glass)" stroke="#5aa9ca" stroke-width="1.1"><path d="M29 49H91L96 55V111L91 117H29L24 111V55Z"/><rect x="43" y="29" width="34" height="16" rx="3" class="cap"/><path d="M30 58V108M90 58V108" class="mark"/></g>
+ <text x="60" y="85" text-anchor="middle" fill="#17344b" font-size="7.5" font-weight="600" font-family="sans-serif" letter-spacing=".6">EAU FRAÎCHE</text>
+</svg>

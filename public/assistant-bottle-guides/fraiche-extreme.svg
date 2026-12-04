@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="132" viewBox="0 0 120 132">
+ <title>Original schematic bottle guide: EXTRÊME</title>
+ <defs><linearGradient id="glass" x2="0.76" y2="1"><stop stop-color="#176787"/><stop offset="1" stop-color="#15304e"/></linearGradient></defs>
+ <style>.cap{fill:#8fc4ce}.ring,.mark{fill:none;stroke:#8fc4ce;stroke-width:1.2}</style>
+ <ellipse cx="60" cy="120" rx="38" ry="3" fill="#192132" opacity=".12"/>
+ <g fill="url(#glass)" stroke="#15304e" stroke-width="1.1"><path d="M26 50H94L99 56V110L94 117H26L21 110V56Z"/><rect x="43" y="25" width="34" height="20" rx="3"/><path d="M30 57V110M90 57V110M34 59V108M86 59V108" class="mark"/></g>
+ <text x="60" y="86" text-anchor="middle" fill="#fff" font-size="7.5" font-weight="600" font-family="sans-serif" letter-spacing=".6">EXTRÊME</text>
+</svg>

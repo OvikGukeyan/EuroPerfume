@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="132" viewBox="0 0 120 132">
+ <title>Original schematic bottle guide: EROS</title>
+ <defs><linearGradient id="glass" x2="0.76" y2="1"><stop stop-color="#1f648b"/><stop offset="1" stop-color="#082d58"/></linearGradient></defs>
+ <style>.cap{fill:#93b3cc}.ring,.mark{fill:none;stroke:#93b3cc;stroke-width:1.2}</style>
+ <ellipse cx="60" cy="120" rx="38" ry="3" fill="#192132" opacity=".12"/>
+ <g fill="url(#glass)" stroke="#082d58" stroke-width="1.1"><rect x="23" y="46" width="74" height="70" rx="4"/><rect x="44" y="25" width="32" height="19" rx="2"/><rect x="30" y="53" width="60" height="56" rx="2" class="ring"/><circle cx="60" cy="75" r="14" class="ring"/></g>
+ <text x="60" y="98" text-anchor="middle" fill="#fff" font-size="7.5" font-weight="600" font-family="sans-serif" letter-spacing=".6">EROS</text>
+</svg>

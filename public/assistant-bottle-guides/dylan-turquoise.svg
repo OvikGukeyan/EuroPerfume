@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="132" viewBox="0 0 120 132">
+ <title>Original schematic bottle guide: TURQUOISE</title>
+ <defs><linearGradient id="glass" x2="0.76" y2="1"><stop stop-color="#9de2da"/><stop offset="1" stop-color="#399fa9"/></linearGradient></defs>
+ <style>.cap{fill:#d7bb79}.ring,.mark{fill:none;stroke:#d7bb79;stroke-width:1.2}</style>
+ <ellipse cx="60" cy="120" rx="38" ry="3" fill="#192132" opacity=".12"/>
+ <g fill="url(#glass)" stroke="#399fa9" stroke-width="1.1"><path d="M43 45Q23 50 24 81Q24 108 40 118H80Q96 108 96 81Q97 50 77 45Z"/><path d="M44 40V32Q44 24 60 24Q76 24 76 32V40Z" class="cap"/><rect x="46" y="39" width="28" height="8" class="cap"/><circle cx="60" cy="73" r="14" class="ring"/></g>
+ <text x="60" y="99" text-anchor="middle" fill="#fff" font-size="7.5" font-weight="600" font-family="sans-serif" letter-spacing=".6">TURQUOISE</text>
+</svg>

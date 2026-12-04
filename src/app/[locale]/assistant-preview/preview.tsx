@@ -449,7 +449,7 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
       if(typeof a.text!=='string')throw Error();
       if(!live && (a.support || (!a.cards?.length && /не удалось надёжно определить|nicht sicher zuordnen|не нашлось|nicht[s]? Ähnliches|не нашёл|не удалось получить|Keine Antwort/iu.test(a.text))))saveReview(value,a.text,'unresolved');
       if(a.followup&&current.current)current.current.query=a.followup.slice(-450);
-      const next=add({answer:a,poll:Boolean(a.cards?.length)||(!a.choices?.length&&!a.catalogOptions?.length&&!a.followup?.startsWith('@duft:'))});
+      const next=add({answer:a,poll:Boolean(a.cards?.length)||(!a.choices?.length&&!a.catalogOptions?.length&&!a.bottleOptions?.length&&!a.followup?.startsWith('@duft:'))});
       if(r.ok&&a.moreRecommendationIds?.length)browseRequest.current={id:next.entries.at(-1)!.id,question:q,previous:previous||undefined};
       if(r.ok)saveConversation(next);
     } catch {if(epoch!==scope.current||controller.signal.aborted)return;if(!live)saveReview(value,'','request_error');add({answer:{text:t('Не удалось получить ответ. Можно задать вопрос ещё раз или обратиться в команду.','Keine Antwort. Versuch es erneut oder wende dich an unser Team.'),support:true},poll:true});}
@@ -597,6 +597,18 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                   {formatList(c)}
                 </>}
               </article>)}
+              {entries.at(-1)?.id===e.id&&mode==='chat'&&Boolean(e.answer.bottleOptions?.length)&&<div className="ep-bottle-reference">
+                <small className="ep-bottle-guide-label">{e.answer.bottleLanguage==='en'?'Bottle sketches':e.answer.bottleLanguage==='de'?'Flakon-Skizzen':'Схемы флаконов'}</small>
+                <div className="ep-bottle-grid">{e.answer.bottleOptions!.map(item=><button type="button" className="ep-bottle-option" key={item.key}
+                  disabled={busy} onClick={()=>void ask(item.name+' · '+item.variant,'chat','@reference-bottle:'+item.key)}>
+                  <Image src={item.image} alt="" width={120} height={132} unoptimized/>
+                  <strong>{item.name}</strong><small>{item.variant}</small>
+                </button>)}</div>
+                <button className="ep-bottle-none" type="button" disabled={busy}
+                  onClick={()=>void ask(e.answer?.bottleLanguage==='en'?'None of these':e.answer?.bottleLanguage==='de'?'Keiner davon':'Ни один из этих','chat','@reference-bottle:none')}>
+                  {e.answer.bottleLanguage==='en'?'None of these':e.answer.bottleLanguage==='de'?'Keiner davon':'Ни один из этих'}
+                </button>
+              </div>}
               {e.answer.referenceSource&&/^https:\/\//.test(e.answer.referenceSource)&&<a className="ep-text-button" href={e.answer.referenceSource} target="_blank" rel="noreferrer">{t('Источник профиля аромата','Quelle zum Duftprofil')} <ArrowUpRight size={13}/></a>}
               {e.answer.directionPicker&&entries.at(-1)?.id===e.id&&mode==='chat'&&
                 <AssistantDirections picker={e.answer.directionPicker} language={language} disabled={busy}
