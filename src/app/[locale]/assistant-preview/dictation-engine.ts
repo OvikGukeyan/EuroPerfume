@@ -1,3 +1,5 @@
+import {assistantMessageLimit,dictationDraftLimit} from '@/src/shared/lib/assistant-input-limits';
+
 export type DictationField='main'|'inline';
 export type DictationStatus='starting'|'listening'|'finishing'|'paused'|'unsupported'|'permission'|'no-speech'|'unavailable';
 type SpeechCandidate={transcript:string};
@@ -15,8 +17,8 @@ export function browserSpeechEngine(scope:unknown):SpeechEngineConstructor|undef
   const w=scope as {SpeechRecognition?:SpeechEngineConstructor;webkitSpeechRecognition?:SpeechEngineConstructor}|null;
   return w?.SpeechRecognition??w?.webkitSpeechRecognition;
 }
-const join=(a:string,b:string,max=350)=>[a.trimEnd(),b.trimStart()].filter(Boolean).join(' ').slice(0,max);
-export function combineSpeechResults(base:string,event:ResultEvent,max=350):string{
+const join=(a:string,b:string,max=dictationDraftLimit)=>[a.trimEnd(),b.trimStart()].filter(Boolean).join(' ').slice(0,max);
+export function combineSpeechResults(base:string,event:ResultEvent,max=dictationDraftLimit):string{
   return join(base,Array.from(event.results,result=>result[0]?.transcript?.trim()??'').filter(Boolean).join(' '),max);
 }
 export function dictationFailure(reason:string):DictationStatus{
@@ -29,7 +31,7 @@ export const isDictationPanelStatus=(status:DictationStatus):status is 'starting
 export const voiceDraftText=(base:string,transcript:string)=>join(base,transcript);
 export const dictationSeconds=(elapsed:number,started:number|null,now:number)=>Math.floor((elapsed+(started===null?0:Math.max(0,now-started)))/1000);
 
-export type VoiceView={field:DictationField;status:DictationStatus;elapsed:number;transcript:string;canSend:boolean};
+export type VoiceView={field:DictationField;status:DictationStatus;elapsed:number;transcript:string;canSend:boolean;tooLong:boolean};
 type Draft={field:DictationField;base:string;done:string;elapsed:number;started:number|null};
 type Round={engine:SpeechEngine;finals:Map<number,string>;partial:string;started:boolean;ended:boolean;
   idle:number;finish:number;settle:number;closing:boolean};
@@ -66,9 +68,9 @@ export class DictationCapture{
   }
   private view(status:DictationStatus){
     if(!this.draft)return;
-    const transcript=this.text();
+    const transcript=this.text(),tooLong=voiceDraftText(this.draft.base,transcript).length>assistantMessageLimit;
     this.publish({field:this.draft.field,status,elapsed:Math.floor(this.elapsed()/1000),transcript,
-      canSend:Boolean(transcript.trim())});
+      canSend:Boolean(transcript.trim())&&!tooLong,tooLong});
   }
   private clearClock(){
     const d=this.draft;
@@ -87,7 +89,7 @@ export class DictationCapture{
     if(!d)return;
     const callback=this.sendAfterStop;
     this.sendAfterStop=undefined;
-    if(callback&&d.done.trim()){
+    if(callback&&d.done.trim()&&voiceDraftText(d.base,d.done).length<=assistantMessageLimit){
       const text=voiceDraftText(d.base,d.done);
       this.draft=null;this.publish(null);callback(text);return;
     }
@@ -148,6 +150,7 @@ export class DictationCapture{
         this.view(current.closing?'finishing':'listening');
         // On Safari a final result can arrive just after the end event.
         if(current.ended)this.settle(current);
+        if(!current.closing&&voiceDraftText(this.draft?.base??'',this.text()).length>assistantMessageLimit)this.stop();
       };
       engine.onend=()=>{
         if(this.round!==current)return;
@@ -214,10 +217,10 @@ export class DictationCapture{
     if(this.round)this.detach(this.round,true);
     this.running=false;this.clearClock();
     this.sendAfterStop=undefined;
-    this.draft.done=value.slice(0,350);this.view('paused');
+    this.draft.done=value.slice(0,dictationDraftLimit);this.view('paused');
   }
   send(callback:(text:string)=>void){
-    if(!this.draft||!this.text().trim())return;
+    if(!this.draft||!this.text().trim()||voiceDraftText(this.draft.base,this.text()).length>assistantMessageLimit)return;
     this.sendAfterStop=callback;
     if(this.round)this.stop();
     else this.pauseOrSend();

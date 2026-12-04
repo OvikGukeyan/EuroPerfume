@@ -1,3 +1,4 @@
+import {assistantBodyLimit,assistantQuestionLimit} from '@/src/shared/lib/assistant-input-limits';
 import {recommendationBrowseLimit} from '@/src/shared/lib/store-assistant';
 import {NextRequest, NextResponse} from 'next/server';
 import {z} from 'zod';
@@ -16,7 +17,7 @@ const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofo
 // Older loaded tabs may send the former opt-in; its value is ignored.
 const common={language:z.enum(['ru','de']),shareReview:z.boolean().optional()};
 const input=z.union([
-  z.object({...common,question:z.string().trim().min(1).max(400),previous:z.string().max(450).optional(),bottlePicker:z.union([z.literal(true),z.literal('photos')]).optional(),seenIds:z.array(z.number().int().positive().max(2147483647)).min(1).max(recommendationBrowseLimit-1).optional()}).strict(),
+  z.object({...common,question:z.string().trim().min(1).max(assistantQuestionLimit),previous:z.string().max(450).optional(),bottlePicker:z.union([z.literal(true),z.literal('photos')]).optional(),seenIds:z.array(z.number().int().positive().max(2147483647)).min(1).max(recommendationBrowseLimit-1).optional()}).strict(),
   z.object({...common,feedback:z.enum(['positive','negative']),question:z.string().trim().max(400).optional()}).strict()
 ]);
 const hits=new Map<string,{n:number,until:number}>();
@@ -56,7 +57,7 @@ export async function POST(req:NextRequest) {
   if(origin!==req.nextUrl.origin&&origin!==`https://${req.headers.get('host')}`)return new NextResponse(null,{status:403,headers});
   if(!req.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return new NextResponse(null,{status:415,headers});
   if(!rateAllowed(req))return new NextResponse(null,{status:429,headers});
-  if(Number(req.headers.get('content-length')??0)>4096)return new NextResponse(null,{status:413,headers});
+  if(Number(req.headers.get('content-length')??0)>assistantBodyLimit)return new NextResponse(null,{status:413,headers});
   const reader=req.body?.getReader();
   if(!reader)return new NextResponse(null,{status:400,headers});
   let value:unknown;
@@ -67,7 +68,7 @@ export async function POST(req:NextRequest) {
       const part=await reader.read();
       if(part.done)break;
       count+=part.value.byteLength;
-      if(count>4096){await reader.cancel();return new NextResponse(null,{status:413,headers});}
+      if(count>assistantBodyLimit){await reader.cancel();return new NextResponse(null,{status:413,headers});}
       raw+=decoder.decode(part.value,{stream:true});
     }
     value=JSON.parse(raw+decoder.decode());

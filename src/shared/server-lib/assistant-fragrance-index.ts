@@ -46,7 +46,11 @@ export const fragranceHouseAliases:Record<string,string[]> = {
 };
 type Rows=[string,number,string,string][];
 export type IndexRecord={brand:string;name:string;version:string;key:string};
-const records:IndexRecord[]=(snapshot.fragrances as Rows).map(([key,house,name,type])=>({brand:snapshot.houses[house],name,key,version:versions[type]??''}));
+const records:IndexRecord[]=(snapshot.fragrances as Rows).map(([key,house,name,type])=>({brand:snapshot.houses[house],name,key,version:versions[type]??''}))
+ .filter(row=>!(row.brand==='Versace'&&row.name==='Dylan Blue'&&row.version==='Eau de Toilette'));
+// The short Scento record is a duplicate of Pour Homme. The distinct edition
+// from the official Versace profile must not be hidden by that duplicate.
+records.push({brand:'Versace',name:'Dylan Blue Pour Femme',version:'Eau de Parfum',key:'d8c517fb120b'});
 const canonicalHouses=[...new Set([...snapshot.houses,...Object.keys(fragranceHouseAliases)])];
 const aliasesOf=(name:string)=>[name,...fragranceHouseAliases[name]??[]];
 const exactHouse=new Map(canonicalHouses.flatMap(name=>aliasesOf(name).map(alias=>[compact(alias),name])));
@@ -123,7 +127,7 @@ for(const row of indexRows){
   knownTitles.set(key,[...(knownTitles.get(key)??[]),row.id]);
  }
 }
-export function lookupIndexTitles(value:string,brand?:string):IndexRecord[]{
+export function lookupIndexTitles(value:string,brand?:string,exactOnly=false):IndexRecord[]{
  let clue=value.replace(/ e d [pt]$/u,m=>m.replaceAll(' ','').replace(/^e/u,' e'));
  const type=/(?:^| )(eau de parfum|eau de toilette|eau de cologne|edp|edt|edc|extrait(?: de parfum)?|parfum)$/u.exec(clue);
  if(type)clue=clue.slice(0,type.index).trim();
@@ -132,7 +136,7 @@ export function lookupIndexTitles(value:string,brand?:string):IndexRecord[]{
  const version=({edp:'eau de parfum',edt:'eau de toilette',edc:'eau de cologne',extrait:'extrait de parfum'} as Record<string,string>)[type?.[1]??'']??type?.[1];
  const eligible=(r:CatalogName)=> (!brand||sameFragranceHouse(brand,r.brand))&&(!version||fold(r.concentration??'')===version);
  const direct=[...new Set([...(knownTitles.get(clue)??[]),...(knownTitles.get(compact(clue))??[])])].map(i=>indexRows[i]).filter(eligible);
- if(direct.length)return direct.slice(0,6).map(r=>records[r.id]);
+ if(direct.length||exactOnly)return direct.slice(0,6).map(r=>records[r.id]);
  // Fuzzy results must keep an explicitly remembered number (28, 33, 540, ...)
  // and a minimum likeness to the whole title. Only use looser prefix lookup
  // when the house is known; do not match an arbitrary word anywhere.
@@ -160,4 +164,24 @@ export function catalogRowsForReference(item:IndexRecord,data:Fragrance[]):Fragr
  return data.filter(r=>r.formats.length>0&&sameFragranceHouse(r.brand,item.brand)&&
   (compact(r.name)===compact(item.name)||compact(r.name)===compact(item.brand+item.name))&&
   (!item.version||fold(r.concentration??'')===fold(item.version)));
+}
+
+// In longer dictated text, try only small windows after a clear name/memory
+// cue, and require an exact indexed spelling or verified alias in each window.
+export function embeddedExactIndexTitles(question:string,data:Fragrance[]):IndexRecord[]{
+ const text=fold(question);
+ if(text.length<80)return [];
+ const anchors=Array.from(text.matchAll(/(?:^| )(?:на флаконе (?:было )?написано|назывался|называлась|название (?:было|вроде)|это был[аио]?|я (?:носил[а]?|пользовал(?:ся|ась))|i (?:used to wear|wore)|it was called|the bottle (?:said|read)|(?:ich trug|ich hatte)|der duft hiess|auf dem flakon stand)(?= )/gu)).slice(-8);
+ for(const anchor of anchors.reverse()){
+  const tail=text.slice((anchor.index??0)+anchor[0].length).trim();
+  const words=indexClue(tail).split(' ').slice(0,8);
+  for(let n=words.length;n>0;n--){
+   const clue=words.slice(0,n).join(' ');
+   const prefix=inferredHousePrefix(clue,data);
+   const name=prefix?.title??clue;
+   const hit=lookupIndexTitles(name,prefix?.brand,true).filter(row=>isExactIndexTitle(name,row));
+   if(hit.length)return hit;
+  }
+ }
+ return [];
 }

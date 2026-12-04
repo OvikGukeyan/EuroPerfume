@@ -1,9 +1,10 @@
 import {bottlePicture} from '../lib/assistant-bottle-photos';
 import {bottleBrand,bottleColor,bottleLanguage,type BottleLanguage,type BottleOption} from '../lib/assistant-bottle-reference';
+import {externalReferences} from '../lib/assistant-fragrance-references';
 import {guideFragrance,type OnlineFragranceReference} from '../lib/assistant-guided-selection';
 import {contains,fold,norm,type Answer,type Fragrance,type Label,type Language,type RecommendationPage} from '../lib/store-assistant';
 
-import {catalogRowsForReference,fragranceHouseAliases,indexChoice,indexHouseItems,indexSource,inferredHousePrefix,isExactIndexTitle,labelIndexItem,lookupIndexTitles,lookupOnlyHouse,recordFromKey,sameFragranceHouse,spokenIndexClue,type IndexRecord} from './assistant-fragrance-index';
+import {catalogRowsForReference,embeddedExactIndexTitles,fragranceHouseAliases,indexChoice,indexHouseItems,indexSource,inferredHousePrefix,isExactIndexTitle,labelIndexItem,lookupIndexTitles,lookupOnlyHouse,recordFromKey,sameFragranceHouse,spokenIndexClue,type IndexRecord} from './assistant-fragrance-index';
 
 const site='https://www.dolcegabbana.com';
 const collection=site+'/en-us/beauty/light-blue/';
@@ -72,7 +73,7 @@ const safeFragranceBrand=(q:string,data:Fragrance[])=>{const brands=findReferenc
 const shopping=/^(?:(?:а |und |and )?(?:у вас есть|есть ли|купить|детали |какие ноты|habt ihr|gibt es|welche noten|do you have|can i buy|is .* available|how much|what are the notes))/u;
 const sensitive=/(?:@|https?:|www\.|(?:\+?\d[ ()-]?){5,}|(?:^|\s)(?:заказ|трек|order|tracking|bestellnummer|lieferadresse|email|адрес|телефон|password|passwort|пароль)(?:\s|$))/iu;
 const colorTerms={blue:'blue',black:'black',green:'green',red:'red',pink:'pink',white:'white'};
-type Flow={stage?:string;occasion?:'daily'|'evening'|'gift';intensity?:'light'|'pronounced';limit?:string;exclusions?:string;bottleBrand?:string;bottleLanguage?:BottleLanguage;variantKeys?:string[];key?:string;indexMode?:'catalog'|'consult';indexPage?:number};
+type Flow={stage?:string;occasion?:'daily'|'evening'|'gift';intensity?:'light'|'pronounced';limit?:string;exclusions?:string;bottleBrand?:string;bottleLanguage?:BottleLanguage;variantKeys?:string[];key?:string;indexMode?:'catalog'|'consult';indexPage?:number;namedLookup?:boolean};
 function context(old?:string):Flow{
  if(old?.startsWith('@duft:'))try {return JSON.parse(old.slice(6))??{};} catch { /* ignore */ }
  return {};
@@ -229,7 +230,8 @@ function broadIndexAnswer(question:string,language:Language,data:Fragrance[],pre
    ...sourceRows.length&&{referenceSource:indexSource},
    followup:'@duft:'+JSON.stringify({...state,indexPage:offset+5,variantKeys:options.map(r=>r.key)})};
  }
- const hits=selection?[selection]:lookupIndexTitles(name,brand);
+ const embedded=name.length>100?embeddedExactIndexTitles(question,data):[];
+ const hits=selection?[selection]:embedded.length?embedded:lookupIndexTitles(name,brand);
  if(!hits.length){
   // If the visitor gave an unverified brand + title, avoid replacing it
   // with an unrelated house. The old consultation retains its other filters.
@@ -247,7 +249,7 @@ function broadIndexAnswer(question:string,language:Language,data:Fragrance[],pre
   choices:hits.map(labelIndexItem),replyPrompt:true,referenceSource:indexSource,
   followup:'@duft:'+JSON.stringify({...state,variantKeys:hits.map(x=>'si'+x.key)})};
  const r=hits[0], matches=catalogRowsForReference(r,data);
- const exactChoice=Boolean(selection)||isExactIndexTitle(name,r);
+ const exactChoice=Boolean(selection)||embedded.includes(r)||isExactIndexTitle(name,r);
  if(!exactChoice&&!old.variantKeys?.includes('si'+r.key)){
   return {text:tx(lang,'Вы имели в виду этот аромат?','Meinen Sie diesen Duft?','Did you mean this fragrance?')+sourceSuffix,
    choices:[labelIndexItem(r)],replyPrompt:true,referenceSource:indexSource,
@@ -269,11 +271,47 @@ function broadIndexAnswer(question:string,language:Language,data:Fragrance[],pre
   `Recognized: ${labelIndexItem(r)}. I can’t confirm this exact version in our shop. Want something similar? Tell me what you liked about it.`)+sourceSuffix,
   replyPrompt:true,referenceSource:indexSource,followup:'@duft:'+JSON.stringify({...state,stage:'consult',step:0,bottleBrand:r.brand})};
 }
+const dylanLine=/(?:^| )(?:dylan blue|дилан блю|дилан блу)(?: |$)/u;
+function knownDylanEdition(question:string,language:Language,baseline:Answer,old:Flow):Answer|undefined{
+ const q=fold(question),selection=question.match(/^@reference-bottle:(e[0-9]{1,3})$/u)?.[1];
+ const known=externalReferences.map((ref,i)=>({ref,key:'e'+i})).filter(x=>x.ref.name.startsWith('Versace Dylan Blue '));
+ const lang=lSupported(old.bottleLanguage)?old.bottleLanguage:bottleLanguage(q,language);
+ const notesOrLookup=old.stage==='name'||!old.stage||/^(?:какие ноты|ноты у|welche noten|what notes)/u.test(q);
+ const describe=(winner:typeof known[number])=>{
+  const {ref}=winner;
+  const notes=ref.notes.slice(0,4).map(n=>n[language]??n.ru).join(', ');
+  return {text:tx(lang,`${ref.name} · ${ref.variant}. Ноты: ${notes}.`,
+   `${ref.name} · ${ref.variant}. Noten: ${notes}.`,
+   `${ref.name} · ${ref.variant}. See the official fragrance profile for its notes.`),
+   referenceSource:ref.source,replyPrompt:true,followup:'@duft:'+JSON.stringify({stage:'name',target:'details',limit:''})};
+ };
+ if(selection&&old.namedLookup&&old.stage==='reference-bottle'&&Array.isArray(old.variantKeys)&&old.variantKeys.includes(selection)){
+  const winner=known.find(x=>x.key===selection);
+  return winner?describe(winner):undefined;
+ }
+ if(!dylanLine.test(q)||/^(?:есть ли|у вас есть|сколько стоит|цена|habt ihr|gibt es|wie viel|do you have|how much)|(?:^| )(?:в наличии|auf lager|in stock|\d+ (?:мл|ml))(?: |$)/u.test(q))return;
+ const female=/(?:^| )(?:pour femme|for women|damen|женск[а-я]*|edp|eau de parfum)(?: |$)/u.test(q);
+ const male=/(?:^| )(?:pour homme|for men|herren|мужск[а-я]*|edt|eau de toilette)(?: |$)/u.test(q);
+ if(female&&male)return;
+ const candidates=known.filter(x=>(!female||x.ref.name.endsWith('Pour Femme'))&&(!male||x.ref.name.endsWith('Pour Homme')));
+ if(notesOrLookup&&candidates.length===1)return describe(candidates[0]);
+ const options=candidates.map(({key,ref})=>({key,name:ref.name,variant:ref.variant,makerUrl:ref.source}));
+ if(!options.length)return;
+ return {text:tx(lang,'У Versace есть несколько вариантов Dylan Blue. Какой флакон вы имели в виду? Это варианты для опознания, не наличие в магазине.',
+  'Versace hat mehrere Dylan-Blue-Versionen. Welchen Flakon meinen Sie? Dies ist keine Bestandsauskunft.',
+  'Versace has several Dylan Blue editions. Which bottle did you mean? This is not a stock check.'),
+  bottleOptions:options,bottleLanguage:lang,replyPrompt:true,
+  followup:'@duft:'+JSON.stringify({...context(knownState(baseline,old,lang,'Versace',options)),namedLookup:notesOrLookup})};
+}
 export async function onlineFragranceGuide(question:string,language:Language,data:Fragrance[],previous?:string,page?:RecommendationPage,fetcher:typeof fetch=fetch):Promise<Answer>{
  const old=context(previous),q=fold(question),baseline=guideFragrance(question,language,data,previous,page);
  // Never request an external reference for a storefront/order question. Opaque
  // store action markers are not part of shopper text and remain internal.
  if(!question.startsWith('@')&&sensitive.test(question))return baseline;
+ if(!page&&old.stage!=='order'){
+  const official=knownDylanEdition(question,language,baseline,old);
+  if(official)return official;
+ }
  if(!page&&!question.startsWith('@')&&old.stage!=='order'){
   const answer=broadIndexAnswer(question,language,data,previous,baseline);
   if(answer)return answer;
