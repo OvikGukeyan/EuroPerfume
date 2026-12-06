@@ -7,6 +7,7 @@ export type AssistantStatsDay = {
   day: string;
   received: number;
   receiving: boolean;
+  partial: boolean;
   ru: number;
   de: number;
   unresolved: number;
@@ -16,15 +17,15 @@ export type AssistantStatsDay = {
 };
 type Example = {topic: AssistantReviewTopic | null; excerpt: string | null; hits: number};
 
+// Production began counting on 6 December 2026, partway through the Berlin day.
+const assistantCountStarted = '2026-12-06T14:18:10.306Z';
+
 export async function readAssistantStats(days: 1 | 7 | 30) {
   const [daily, examples] = await Promise.all([
     prisma.$queryRaw<AssistantStatsDay[]>`
       WITH bounds AS (
-        SELECT (statement_timestamp() AT TIME ZONE 'Europe/Berlin')::date AS today
-      ), coverage AS (
-        SELECT min(review_day) AS first_day
-        FROM europerfume_internal.assistant_review, bounds
-        WHERE reason='question_received' AND review_day BETWEEN today - 29 AND today
+        SELECT (statement_timestamp() AT TIME ZONE 'Europe/Berlin')::date AS today,
+          (${assistantCountStarted}::timestamptz AT TIME ZONE 'Europe/Berlin')::date AS first_day
       ), daily AS (
         SELECT review_day,
           sum(hits) FILTER (WHERE reason = 'question_received') AS received,
@@ -41,11 +42,12 @@ export async function readAssistantStats(days: 1 | 7 | 30) {
         GROUP BY review_day
       )
       SELECT to_char(today - n, 'YYYY-MM-DD') AS day,
-        today - n >= coalesce(first_day,today) AS receiving,
+        today - n >= first_day AS receiving,
+        today - n = first_day AS partial,
         coalesce(received,0)::int AS received, coalesce(ru,0)::int AS ru, coalesce(de,0)::int AS de,
         coalesce(unresolved,0)::int AS unresolved, coalesce(errors,0)::int AS errors,
         coalesce(positive,0)::int AS positive, coalesce(negative,0)::int AS negative
-      FROM bounds CROSS JOIN coverage CROSS JOIN generate_series(0,${days}::int - 1) AS series(n)
+      FROM bounds CROSS JOIN generate_series(0,${days}::int - 1) AS series(n)
       LEFT JOIN daily ON review_day = today - n
       ORDER BY n
     `,

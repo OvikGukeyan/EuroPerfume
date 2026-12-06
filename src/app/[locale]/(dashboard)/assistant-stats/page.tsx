@@ -28,7 +28,7 @@ export default async function AssistantStatsPage({params, searchParams}: Props) 
   const number = new Intl.NumberFormat(ru ? 'ru-RU' : 'de-DE').format;
   const date = new Intl.DateTimeFormat(ru ? 'ru-RU' : 'de-DE', {dateStyle:'medium',timeZone:'Europe/Berlin'});
   const data = await readAssistantStats(days).catch(() => null);
-  const incompleteCoverage = Boolean(data?.daily.some(row => !row.receiving));
+  const incompleteCoverage = Boolean(data?.daily.some(row => !row.receiving || row.partial));
   const metrics = [
     ['received', 'Запросы', 'Anfragen'],
     ['unresolved', 'Без ответа', 'Unbeantwortet'],
@@ -67,7 +67,7 @@ export default async function AssistantStatsPage({params, searchParams}: Props) 
         <h2 className="text-xl">{ru ? 'По дням' : 'Tagesübersicht'}</h2>
         <div className="mt-3 space-y-2">
           {data.daily.map(row => <div key={row.day} className="grid gap-1 border-b py-2 text-sm last:border-b-0 sm:grid-cols-[10rem_1fr]">
-            <time dateTime={row.day} className="font-medium">{date.format(new Date(row.day + 'T12:00:00Z'))}</time>
+            <div><time dateTime={row.day} className="font-medium">{date.format(new Date(row.day + 'T12:00:00Z'))}</time>{row.partial && <span className="block text-xs text-neutral-500">{ru ? 'Неполный день' : 'Unvollständiger Tag'}</span>}</div>
             <span className="text-neutral-700">{ru ? 'Запросы' : 'Anfragen'}: {row.receiving ? `${number(row.received)} (RU ${number(row.ru)}, DE ${number(row.de)})` : '—'} · {ru ? 'Без ответа' : 'Unbeantwortet'}: {number(row.unresolved)} · {ru ? 'Ошибки' : 'Fehler'}: {number(row.errors)} · 👍 {number(row.positive)} · 👎 {number(row.negative)}</span>
           </div>)}
         </div>
