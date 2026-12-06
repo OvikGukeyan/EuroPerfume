@@ -52,3 +52,9 @@ test('only unresolved records have a versioned safe excerpt', () => {
  assert.equal(assistantReviewQuestionKey('topic:other',q,'negative_feedback'),'');
  assert.equal(assistantReviewQuestionKey('topic:other',q,'request_error'),'');
 });
+
+test('bounds the entire persisted versioned key to the database field', () => {
+ const key=assistantReviewQuestionKey('topic:product-details', 'оригинальность '.repeat(24).trim(), 'unresolved');
+ assert.ok(key.length <= 160);
+ assert.match(key,/^v1\|topic:product-details\|(?:оригинальность )*оригинальность$/u);
+});
