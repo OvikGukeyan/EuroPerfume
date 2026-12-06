@@ -1,6 +1,6 @@
 import {assistantBodyLimit,assistantQuestionLimit} from '@/src/shared/lib/assistant-input-limits';
 import {recommendationBrowseLimit} from '@/src/shared/lib/store-assistant';
-import {NextRequest, NextResponse} from 'next/server';
+import {after, NextRequest, NextResponse} from 'next/server';
 import {z} from 'zod';
 import {isGiftCampaignQuestion} from '@/src/shared/lib/assistant-checkout-faq';
 import {adaptBottlePicker,onlineFragranceGuide} from '@/src/shared/server-lib/assistant-online-references';
@@ -10,7 +10,7 @@ import {persianGoldGiftState} from '@/src/shared/server-lib/persian-gold-gift';
 import {storeAssistantCatalog} from '@/src/shared/server-lib/store-assistant-catalog';
 import {assistantFeedbackReason} from '@/src/shared/lib/assistant-review-privacy';
 import {classifyUnansweredAssistantQuestion} from '@/src/shared/lib/assistant-review-topic';
-import {recordAssistantReview} from '@/src/shared/server-lib/assistant-review';
+import {recordAssistantQuestion,recordAssistantReview} from '@/src/shared/server-lib/assistant-review';
 
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
@@ -82,14 +82,21 @@ export async function POST(req:NextRequest) {
     return new NextResponse(null,{status:saved?204:503,headers});
   }
   const {question,previous,seenIds,bottlePicker}=parsed.data;
+  const countQuestion=process.env.VERCEL_ENV==='production';
   try{
     const gift=isGiftCampaignQuestion(question)?await persianGoldGiftState().catch(()=>undefined):undefined;
     const known=faq(question,language,gift,true);
     const answer=known??await onlineFragranceGuide(question,language,await freshCatalog(),previous,seenIds?{seenIds}:undefined);
-    if(!seenIds&&!known&&isUnanswered(answer))await recordAssistantReview({topic:classifyUnansweredAssistantQuestion(question,answer.text),question,language,reason:'unresolved'});
-    return NextResponse.json(adaptBottlePicker(answer,language,bottlePicker),{headers});
+    const result=adaptBottlePicker(answer,language,bottlePicker);
+    const missingPhoto=Boolean(answer.bottleOptions?.length&&!result.bottleOptions?.length&&bottlePicker==='photos');
+    if(!seenIds&&!known&&(isUnanswered(answer)||missingPhoto)) {
+      after(async()=>{ await recordAssistantReview({topic:missingPhoto?'topic:catalog-name':classifyUnansweredAssistantQuestion(question,result.text),question,language,reason:'unresolved',countQuestion}); });
+    } else if(countQuestion) {
+      after(async()=>{ await recordAssistantQuestion(language); });
+    }
+    return NextResponse.json(result,{headers});
   }catch{
-    await recordAssistantReview({language,reason:'request_error'});
+    after(async()=>{ await recordAssistantReview({language,reason:'request_error',countQuestion}); });
     return NextResponse.json({text:language==='ru'?'Каталог сейчас недоступен. Попробуй ещё раз или напиши нашей команде.':'Der Katalog ist gerade nicht erreichbar. Versuch es erneut oder schreib unserem Team.',support:true},{status:503,headers});
   }
 }

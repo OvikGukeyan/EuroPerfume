@@ -90,5 +90,8 @@ export function sanitizeAssistantReviewQuestion(question: string): string {
 export function assistantReviewQuestionKey(topic: string, question: string | undefined, reason: AssistantReviewReason): string {
   if (reason !== 'unresolved') return '';
   const safe = question ? sanitizeAssistantReviewQuestion(question) : '';
-  return safe ? `v1|${topic || 'topic:other'}|${safe}` : topic;
+  const prefix = `v1|${topic || 'topic:other'}|`;
+  const available = 160 - prefix.length;
+  const bounded = safe.length <= available ? safe : safe.slice(0, available + 1).replace(/\s+\S*$/u, '').trim();
+  return bounded ? prefix + bounded : topic;
 }
