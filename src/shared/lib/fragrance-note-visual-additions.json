@@ -450,6 +450,8 @@
       "file": "materials-03",
       "cell": 2,
       "grid": 2
-    }
+    },
+    {"ru":"Душистый перец","de":"Duftiger Pfeffer","file":"pimenta-dioica-commons","grid":1,"cell":0,"credit":{"author":"Tarasna0922","source":"https://commons.wikimedia.org/wiki/File:Allspice_1.jpg"}},
+    {"ru":"Куркума","de":"Kurkuma","file":"curcuma-longa-commons","grid":1,"cell":0,"credit":{"author":"Lavinia Engelbrecht","source":"https://commons.wikimedia.org/wiki/File:Turmeric_rhizomes.jpg"}}
   ]
 }
