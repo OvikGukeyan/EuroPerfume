@@ -34,7 +34,7 @@ export function fragranceNoteVisual(note: Names): Visual | undefined {
 }
 
 export function fragranceNoteBackground({file, grid, cell}: Visual) {
-  if (grid === 1) return { backgroundImage: `url(/assets/notes/${file}.webp)`, backgroundSize: "cover", backgroundPosition: "center" };
+  if (grid === 1) return { backgroundImage: `url(/assets/notes/${file}.webp)`, backgroundSize: "contain", backgroundPosition: "center", borderRadius: 0 };
   const step = 100 / (grid - 1);
   return {
     backgroundImage: `url(/assets/notes/${file}.webp)`,
