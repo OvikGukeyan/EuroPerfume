@@ -1,7 +1,9 @@
 import existing from "./fragrance-note-images.json";
 import additions from "./fragrance-note-visual-additions.json";
 
-type Visual = { file: string; grid: number; cell: number };
+type Credit = { author: string; source: string };
+type Visual = { file: string; grid: number; cell: number; credit?: Credit };
+const photos: Array<Visual & { ru: string; de: string }> = additions.photos;
 type Names = { labelRu: string; labelDe: string };
 const key = (s: string) => s.normalize("NFKC").trim().toLowerCase().replace(/[\s‑–—-]+/gu, " ").replaceAll("ё", "е");
 
@@ -20,8 +22,7 @@ for (const {ru, de, source} of additions.aliases) {
   russian.set(key(ru), visual);
   german.set(key(de), visual);
 }
-for (const {ru, de, file, grid, cell} of additions.photos) {
-  const visual = { file, grid, cell };
+for (const {ru, de, ...visual} of photos) {
   russian.set(key(ru), visual);
   german.set(key(de), visual);
 }
@@ -33,6 +34,7 @@ export function fragranceNoteVisual(note: Names): Visual | undefined {
 }
 
 export function fragranceNoteBackground({file, grid, cell}: Visual) {
+  if (grid === 1) return { backgroundImage: `url(/assets/notes/${file}.webp)`, backgroundSize: "cover", backgroundPosition: "center" };
   const step = 100 / (grid - 1);
   return {
     backgroundImage: `url(/assets/notes/${file}.webp)`,
