@@ -35,7 +35,11 @@ export function checkoutFaq(q0:string,lang:Language,giftState?:PersianGoldGiftSt
  const quote=all.length===1&&amountIsGoods&&spent!==undefined&&!/(?:промокод|купон|gutschein|rabattcode|coupon|включая доставку|inkl\.? versand|после списания|nach punkteabzug|после скидок)/u.test(q)
    ?{goods:all[0],points:Number(spent)}:undefined;
  const reliableQuote=quote&&quote.points<=Math.floor(quote.goods*POINT_REDEMPTION_MAX_PERCENT/100)?quote:undefined;
+ const giftUnavailable=giftState==='off'||giftState==='exhausted';
  const sentences:string[]=[];
+ if(wantsGift&&giftUnavailable)sentences.push(giftState==='off'
+  ?t('Сейчас акция The Persian Gold не действует.','Die Aktion The Persian Gold ist derzeit nicht aktiv.')
+  :t('Все подарки по этой акции уже распределены.','Alle Geschenke dieser Aktion sind bereits vergeben.'));
  if(wantsMinimum){
   sentences.push(t(`Минимум заказа: ${min} € по обычным ценам товаров, до скидок на товары, промокодов и списания баллов. Доставка в минимум не входит.`,`Mindestbestellwert: ${min} € zu regulären Warenpreisen vor Aktionsrabatten, Gutscheinen und Punkteeinlösung. Versandkosten zählen nicht.`));
   if(all.length===2&&/(?:стоил|обычн[а-я]* цен|regul[aä]r|normalpreis|statt)/u.test(q)&&/(?:по акции|со скидк|сейчас|im angebot|angebot|aktionspreis)/u.test(q)&&all[0]>all[1]){
@@ -50,17 +54,15 @@ export function checkoutFaq(q0:string,lang:Language,giftState?:PersianGoldGiftSt
    sentences.push(t(`Доставка ${germany.test(q)?'по Германии':'при доставке в Германию'}: ${qualifies?'бесплатно':'не бесплатно'}. ${m(reliableQuote.goods)} сравниваем с порогом ${freeAt} € до промокода и баллов.`,`Versand nach Deutschland: ${qualifies?'kostenlos':'nicht kostenlos'}. Für die Grenze von ${freeAt} € zählen die ${m(reliableQuote.goods)} vor Gutschein und Punkteeinlösung.`));
   } else sentences.push(t(`По Германии доставка бесплатна от ${freeAt} € стоимости товаров по текущим ценам до промокода и списания баллов. Для других стран ЕС тариф показан при оформлении.`,`In Deutschland ist der Versand ab ${freeAt} € Warenwert zu aktuellen Preisen vor Gutschein und Punkteeinlösung kostenlos. Für andere EU-Länder gilt der Tarif im Checkout.`));
  }
- if(wantsGift){
+ if(wantsGift&&!giftUnavailable){
   const at=m(PERSIAN_GOLD_GIFT.thresholdCents), {ml,slots}=PERSIAN_GOLD_GIFT;
   if(reliableQuote){
    const after=reliableQuote.goods-reliableQuote.points;
    const threshold=qualifiesForPersianGold(reliableQuote.goods,0,reliableQuote.points);
    sentences.push(t(`Для подарка нужно ${at} товаров после промокода и баллов, без доставки. Если баллы спишутся полностью и других скидок нет, остаётся ${m(after)}. ${threshold?'Порог выполнен.':'Порог не выполнен.'}`,`Für das Geschenk sind ${at} Warenwert nach Gutschein und Punkten erforderlich, ohne Versand. Bei vollständiger Einlösung und ohne weitere Rabatte bleiben ${m(after)}. ${threshold?'Die Wertgrenze ist erreicht.':'Die Wertgrenze ist nicht erreicht.'}`));
   } else sentences.push(t(`Правило акции: ${ml} мл The Persian Gold для первых ${slots} подходящих заказов. Нужно минимум ${at} за товары после промокода и баллов, без доставки.`,`Aktionsregel: ${ml} ml The Persian Gold für die ersten ${slots} berechtigten Bestellungen. Es zählen mindestens ${at} Warenwert nach Gutschein und Punkten, ohne Versand.`));
-  if(giftState==='exhausted')sentences.push(t('Все подарки по этой акции уже распределены.','Alle Geschenke dieser Aktion sind bereits vergeben.'));
-  else if(giftState==='off')sentences.push(t('Сейчас эта акция не действует.','Diese Aktion ist derzeit nicht aktiv.'));
-  else sentences.push(t('Наличие подарка и его добавление подтвердятся при оформлении, если акция действует и подарки ещё остались.','Ob das Geschenk verfügbar ist und hinzugefügt wird, bestätigt der Checkout, wenn die Aktion läuft und Geschenke übrig sind.'));
+  sentences.push(t('Наличие подарка и его добавление подтвердятся при оформлении, если акция действует и подарки ещё остались.','Ob das Geschenk verfügbar ist und hinzugefügt wird, bestätigt der Checkout, wenn die Aktion läuft und Geschenke übrig sind.'));
  }
- if(wantsPoints&&!reliableQuote)sentences.push(t(`100 баллов = 1 € скидки. Списание ограничено ${POINT_REDEMPTION_MAX_PERCENT}% стоимости подходящих товаров после промокода.`,`100 Punkte = 1 € Rabatt. Einlösbar sind bis zu ${POINT_REDEMPTION_MAX_PERCENT} % des qualifizierten Warenwerts nach Gutschein.`));
+ if(wantsPoints&&(!reliableQuote||(wantsGift&&giftUnavailable)))sentences.push(t(`100 баллов = 1 € скидки. Списание ограничено ${POINT_REDEMPTION_MAX_PERCENT}% стоимости подходящих товаров после промокода.`,`100 Punkte = 1 € Rabatt. Einlösbar sind bis zu ${POINT_REDEMPTION_MAX_PERCENT} % des qualifizierten Warenwerts nach Gutschein.`));
  return {text:sentences.join(' '),...(wantsShipping?{link:'delivery-and-payment'}:{})};
 }

@@ -29,7 +29,13 @@ for(const lang of ['ru','de'] as const){
   a.match(got(),ru?/первых 6 подходящих/:/ersten 6 berechtigten/);
   a.match(got(),ru?/подтвердятся при оформлении/:/bestätigt der Checkout/);
   a.match(got('exhausted'),ru?/уже распределены/:/bereits vergeben/);
-  a.match(got('off'),ru?/не действует/:/nicht aktiv/);
+  a.match(got('off'),ru?/^Сейчас акция The Persian Gold не действует/:/^Die Aktion The Persian Gold ist derzeit nicht aktiv/);
+  a.doesNotMatch(got('off'),/100\s*€|5\s*(?:мл|ml)|первых|ersten/);
+  const closed=faq(combined.replace('105','110'),lang,'off')!;
+  a.ok(closed.text.startsWith(got('off')));
+  a.match(closed.text,ru?/по Германии: бесплатно/:/nach Deutschland: kostenlos/);
+  a.match(closed.text,ru?/100 баллов/:/100 Punkte/);
+  a.doesNotMatch(closed.text,/Порог выполнен|Wertgrenze ist erreicht|Для подарка нужно|Für das Geschenk sind/);
   a.equal(isGiftCampaignQuestion(ru?'Есть The Persian Gold 5 мл купить отдельно, не подарок?':'Kann ich The Persian Gold 5 ml separat kaufen?'),false);
   a.equal(faq(ru?'Хочу подобрать аромат в подарок маме':'Ich suche einen Duft als Geschenk für meine Mutter',lang),null);
  });
