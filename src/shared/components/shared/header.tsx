@@ -117,6 +117,7 @@ export const Header: React.FC<Props> = ({
           {hasSearch && (
             <div className="storefront-header-search mx-10 flex-1 hidden min-[1200px]:flex">
               <SearchInput
+                storefront
                 onProductClick={(product: ProductDTO) => router.push(`/product/${product.id}`)}
               />
             </div>
