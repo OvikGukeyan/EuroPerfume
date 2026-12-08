@@ -8,6 +8,9 @@ export const SUBSCRIBER_OFFER = {
   minCents: 8000,
   percentage: 10,
 } as const;
+// The approved email can go out tonight; checkout eligibility keeps its own start.
+export const subscriberOfferSendOpen = (now: number) =>
+  now >= Date.parse('2026-12-08T18:00:00+01:00') && now < Date.parse(SUBSCRIBER_OFFER.endsAt);
 export const isSubscriberOfferCode = (code?: string) => /^EPDEC10-/i.test(code?.trim() ?? '');
 export const subscriberOfferOpen = (now: number) =>
   now >= Date.parse(SUBSCRIBER_OFFER.startsAt) && now < Date.parse(SUBSCRIBER_OFFER.endsAt);
