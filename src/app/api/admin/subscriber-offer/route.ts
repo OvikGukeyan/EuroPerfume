@@ -4,7 +4,7 @@ import {UserRole} from "@prisma/client";
 import {prisma} from "@/prisma/prisma-client";
 import {getUserSession} from "@/src/shared/server-lib/get-user-session";
 import {marketingOptOutToken,optOutUserId} from "@/src/shared/server-lib/marketing-optout";
-import {SUBSCRIBER_OFFER,subscriberOfferOpen} from "@/src/shared/lib/subscriber-offer";
+import {SUBSCRIBER_OFFER,subscriberOfferSendOpen} from "@/src/shared/lib/subscriber-offer";
 import {renderSubscriberNewsletter,SUBSCRIBER_CAMPAIGN_ID as campaignId,SUBSCRIBER_ORIGIN,SUBSCRIBER_SUBJECT} from "@/src/shared/lib/subscriber-newsletter-template";
 
 const audience={verified:{not:null},accountConsent:{is:{marketingConfirmedAt:{not:null},marketingWithdrawnAt:null}}} as const;
@@ -34,7 +34,7 @@ export async function POST(request:Request){
  if(new URL(request.url).origin!==SUBSCRIBER_ORIGIN||request.headers.get("origin")!==SUBSCRIBER_ORIGIN||!await authorized())return NextResponse.json({error:"FORBIDDEN"},{status:403});
  const input=await request.json().catch(()=>null);
  if(input?.action!=="send_approved"||input?.campaignId!==campaignId)return NextResponse.json({error:"INPUT"},{status:400});
- if(!subscriberOfferOpen(Date.now()))return NextResponse.json({error:"OUTSIDE_APPROVED_DATES"},{status:409});
+ if(!subscriberOfferSendOpen(Date.now()))return NextResponse.json({error:"OUTSIDE_APPROVED_DATES"},{status:409});
  const key=process.env.RESEND_API_KEY;
  if(!key||optOutUserId(marketingOptOutToken(1))!==1)return NextResponse.json({error:"EMAIL_NOT_READY"},{status:503});
  // No generic newsletter path may send this campaign. Queue a fixed consented cohort once.
@@ -54,7 +54,7 @@ export async function POST(request:Request){
  if(!campaign)return NextResponse.json({error:"QUEUE_NOT_READY"},{status:503});
  const queued=await prisma.marketingDelivery.findMany({where:{campaignId,status:"QUEUED"},select:{id:true,userId:true},orderBy:{userId:"asc"},take:5});
  for(const row of queued){
-  if(!subscriberOfferOpen(Date.now()))break;
+  if(!subscriberOfferSendOpen(Date.now()))break;
   // Claim globally once. An ambiguous call remains UNKNOWN and is never auto-retried.
   const claim=await prisma.marketingDelivery.updateMany({where:{id:row.id,status:"QUEUED"},data:{status:"SENDING"}});
   if(!claim.count)continue;
@@ -73,7 +73,7 @@ export async function POST(request:Request){
     prisma.couponPolicy.create({data:{code,kind:`SUBSCRIBER:${row.userId}`,globalLimit:1,perUserLimit:1,...dates}})
    ]);
    const current=await prisma.user.findFirst({where:{id:row.userId,email:recipient.email,...audience},select:{id:true}});
-   if(!current||!subscriberOfferOpen(Date.now()))throw new Error("NOT_ELIGIBLE_NOW");
+   if(!current||!subscriberOfferSendOpen(Date.now()))throw new Error("NOT_ELIGIBLE_NOW");
    providerCalled=true;
    const r=await fetch(provider+"/emails",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"ep-subscriber-dec26/"+row.id},
     body:JSON.stringify({from:"Euro Perfume <info@euro-perfume.com>",to:[recipient.email],subject:SUBSCRIBER_SUBJECT,html,

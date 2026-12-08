@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { couponQuote } from '../src/shared/lib/coupon-eligibility';
-import { SUBSCRIBER_OFFER } from '../src/shared/lib/subscriber-offer';
+import { SUBSCRIBER_OFFER, subscriberOfferSendOpen } from '../src/shared/lib/subscriber-offer';
 const now=Date.parse(SUBSCRIBER_OFFER.startsAt);
 const code='EPDEC10-FIXTURE';
 const line=(grossCents:number,excluded=false,newsletterPerfume=true)=>({productId:1,grossCents,excluded,newsletterPerfume});
@@ -68,4 +68,14 @@ test('released subscriber discount does not return on a second pre-invoice edit'
  const restored=reviseOrderPricing([double],'DEU',0,at,readPricing(released));
  assert.equal(restored.subtotalGrossCents,8000);
  assert.equal(restored.discountGrossCents,0);
+});
+
+test('email can go out tonight without enabling checkout before Berlin midnight',()=>{
+ const sendAt=Date.parse('2026-12-08T18:00:00+01:00');
+ assert.equal(subscriberOfferSendOpen(sendAt-1),false);
+ assert.equal(subscriberOfferSendOpen(sendAt),true);
+ assert.equal(subscriberOfferSendOpen(now-1),true);
+ assert.equal(quote([line(8000)],now-1).discountCents,0);
+ assert.equal(quote([line(8000)],now).discountCents,800);
+ assert.equal(subscriberOfferSendOpen(Date.parse(SUBSCRIBER_OFFER.endsAt)),false);
 });
