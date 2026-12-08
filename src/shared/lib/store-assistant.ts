@@ -5,7 +5,7 @@ import {catalogName,lookupCatalogName,type CatalogName} from './assistant-name-s
 import type {PersianGoldGiftState} from './persian-gold-gift';
 export type Language = 'ru' | 'de';
 export type Label = Record<Language, string>;
-export type Format = {ml: number; cents: number; kind: 'decant' | 'bottle'; physicalStock?: boolean};
+export type Format = {ml: number; cents: number; kind: 'decant' | 'bottle'; physicalStock?: boolean; purchaseProductId?: number};
 export type Fragrance = {
   id: number; name: string; brand: string; perfumer: string | null;
   concentration: string | null; tags: Label[]; gender: string | null;

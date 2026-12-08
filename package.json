@@ -6,7 +6,7 @@
   "scripts": {
     "test:supplier-import": "tsx --test tests/supplier-import.test.ts tests/supplier-pilot-plan.test.ts tests/bottle-inquiry.test.ts",
     "test:supplier-ordering": "tsx --test tests/supplier-ordering.test.ts",
-    "prebuild": "npm run prepare:assistant-ocr && prisma generate && npm run test:supplier-import && npm run test:supplier-ordering && tsx --test tests/fragrance-variants.test.ts tests/full-bottle.test.ts tests/minimum-order.test.ts tests/vat-catalog-cutover.test.ts tests/decant-packs.test.ts tests/secret-box.test.ts",
+    "prebuild": "npm run prepare:assistant-ocr && prisma generate && npm run test:supplier-import && npm run test:supplier-ordering && tsx --test tests/fragrance-variants.test.ts tests/full-bottle.test.ts tests/minimum-order.test.ts tests/vat-catalog-cutover.test.ts tests/decant-packs.test.ts tests/secret-box.test.ts tests/assistant-cart.test.ts",
     "prepare:assistant-ocr": "node scripts/stage-assistant-ocr-assets.mjs",
     "predev": "npm run prepare:assistant-ocr",
     "dev": "next dev",

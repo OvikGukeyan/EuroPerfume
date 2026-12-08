@@ -43,10 +43,10 @@ export async function storeAssistantCatalog():Promise<Fragrance[]> {
   const labels=(x:{labelRu:string;labelDe:string})=>({ru:x.labelRu,de:x.labelDe});
   return rows.map(p=>{
     const formats:Format[]=[];
-    const append=(kind:Format['kind'], ml:number, source: Parameters<typeof offerPrices>[0], quantity:number, physicalStock:boolean)=>{
+    const append=(kind:Format['kind'], ml:number, source: Parameters<typeof offerPrices>[0] & {id:number}, quantity:number, physicalStock:boolean)=>{
       if(!Number.isInteger(ml)||ml<=0 || !Number.isFinite(Number(source.price)) || Number(source.price)<=0)return;
       const cents=Math.round(offerPrices(source,quantity,kind==='decant',now).effective*100);
-      if(cents>0) formats.push({kind,ml,cents,physicalStock});
+      if(cents>0) formats.push({kind,ml,cents,physicalStock,purchaseProductId:source.id});
     };
     // The storefront authorizes decants by published availability, not stockMl.
     // In particular, zero here is not a reliable out-of-stock signal for decants.
