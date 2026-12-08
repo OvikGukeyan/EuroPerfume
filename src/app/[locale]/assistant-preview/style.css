@@ -207,3 +207,12 @@
 .ep-assistant-live dialog.ep-assistant-shell:not([open]){display:none}
 .ep-assistant-live dialog.ep-assistant-shell::backdrop{background:rgb(37 29 27 / .27);backdrop-filter:blur(2px);overscroll-behavior:none;touch-action:none}
 .ep-assistant-live dialog.ep-assistant-shell .ep-history{overscroll-behavior:contain}
+
+.ep-duft .ep-format-buy{display:grid;grid-template-columns:minmax(0,1fr);gap:0;list-style:none;padding:0}
+.ep-duft .ep-format-buy>li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;min-height:44px;padding:4px 0;border-bottom:1px solid #eee8e0}
+.ep-assistant .ep-format-add{min-height:36px;padding:4px 8px;border:1px solid #dfd6cc;border-radius:7px;background:#fff;color:#262422;font-size:12px;font-weight:650;line-height:1.2}
+.ep-assistant .ep-format-add:hover:not(:disabled){background:#f8f5f0;border-color:#938579}
+.ep-assistant .ep-format-add:disabled{opacity:.55}
+.ep-duft .ep-format-note,.ep-duft .ep-format-cart-status{margin:6px 0 2px;color:#655b50;font-size:11px;line-height:1.35}
+.ep-duft .ep-format-cart-status:empty{margin:0}
+.ep-duft .ep-format-open-cart{min-height:36px;margin-top:3px}

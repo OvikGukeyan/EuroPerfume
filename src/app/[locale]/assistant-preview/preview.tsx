@@ -3,6 +3,9 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {useSession} from 'next-auth/react';
 import {AuthModal} from '@/src/shared/components/shared/modals/auth-modal';
+import {useLocale} from 'next-intl';
+import {assistantCartSelection,assistantLauncherLabel} from '@/src/shared/lib/assistant-cart';
+import {AssistantCartFormats} from './assistant-cart-formats';
 import {AssistantDirections} from './directions';
 import {isDictationPanelStatus,useDictation,type DictationStatus} from './use-dictation';
 import {DictationPanel} from './dictation-panel';
@@ -190,6 +193,7 @@ const newId=()=>crypto.randomUUID();
 const empty=():Conversation=>({id:newId(),date:Date.now(),entries:[],query:''});
 
 export function AssistantPreview({language,live=false}:{language:Language;live?:boolean}) {
+  const storefrontLocale=useLocale();
   const {data:session,status:sessionStatus}=useSession();
   const userId=session?.user?.id;
   const [dialog,setDialog]=useState(!live);
@@ -616,11 +620,9 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
     setMode('chat');setOrderNo('');setEmail('');setHelpDone(null);
   }
   const stages:Record<string,string>={TOP:t('Верхние','Kopf'),HEART:t('Сердце','Herz'),BASE:t('База','Basis')};
-  const price=(cents:number)=>new Intl.NumberFormat(language==='ru'?'ru-RU':'de-DE',{style:'currency',currency:'EUR'}).format(cents/100);
   const lastEntry=entries.at(-1);
   const completedAnswer=lastEntry?.poll&&lastEntry?.answer&&!lastEntry.answer.replyPrompt&&!lastEntry.answer.choices?.length&&
     !lastEntry.answer.catalogOptions?.length&&!lastEntry.answer.bottleOptions?.length?lastEntry.id:undefined;
-  const formatList=(c:Card)=><ul className="ep-format-list">{c.formats.map((f,j)=><li key={j}>{f.kind==='decant'?t('Отливант','Abfüllung'):t('Флакон','Flakon')} · {f.ml} {t('мл','ml')} · <strong>{price(f.cents)}</strong>{f.physicalStock===false&&<small> · {t('остаток не подтверждён','Bestand nicht bestätigt')}</small>}{f.physicalStock===true&&<small> · {t('в наличии','auf Lager')}</small>}</li>)}</ul>;
   const notePyramid=(c:Card,open:boolean)=>c.pyramid?.length?<details open={open||undefined} className={c.detail?'ep-detail-all-notes':undefined}>
     <summary>{c.detail?t('Все ноты','Alle Duftnoten'):t('Пирамида нот','Duftpyramide')}</summary>
     {Object.entries(stages).map(([stage,label])=>{
@@ -644,13 +646,18 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
   const assistantName='Bazhena';
   const assistantRole=t('Виртуальный помощник','Virtueller Duftassistent');
   const chatLabel=assistantName+' · '+assistantRole;
+  const launcherLabel=assistantLauncherLabel(live?storefrontLocale:language);
+  const openCart=()=>{
+    hideChat();
+    requestAnimationFrame(()=>document.dispatchEvent(new CustomEvent('europerfume:open-cart')));
+  };
   return <Wrapper className={live?'ep-assistant ep-assistant-live':'ep-assistant'}>
     {!live&&<div aria-hidden="true" className="ep-preview-backdrop">
       <div className="ep-store-nav"><div><span className="ep-store-logo">EP</span><strong>EURO PERFUME</strong></div><div className="ep-store-navlinks"><span>{t('Главная','Startseite')}</span><span>{t('Новинки','Neu')}</span><span>{t('Парфюмерия','Parfümerie')}</span></div></div>
       <section className="ep-store-hero"><div className="ep-decor"><div className="ep-decor-frame"><Sparkles size={58}/><span>EURO PERFUME</span></div></div><div><p>EURO PERFUME STUDIO</p><h2>{t('Нишевая парфюмерия','Nischenparfümerie')}</h2><p>{t('Знакомьтесь, сравнивайте и находите свой аромат.','Entdecken, vergleichen und den eigenen Duft finden.')}</p></div></section>
     </div>}
     {live&&login&&<AuthModal open onClose={()=>setLogin(false)}/>}
-    {!dialog&&!login&&<button ref={launcher} type="button" className="ep-reopen" aria-label={chatLabel} onClick={()=>setDialog(true)}><MessageCircle size={18}/>{assistantName}</button>}
+    {!dialog&&!login&&<button ref={launcher} type="button" className="ep-reopen" aria-label={launcherLabel} onClick={()=>setDialog(true)}><MessageCircle size={18} aria-hidden="true"/>{launcherLabel}</button>}
     {dialog&&!login&&<ChatShell ref={node=>{shell.current=node;}} onCancel={event=>{event.preventDefault();hideChat();}} data-ep-voice={dictation.panelField??undefined} className={`ep-assistant-shell ${renderedExpanded?'ep-assistant-expanded':''} ${compactDetail?'ep-assistant-service':''}`} aria-label={chatLabel}>
       <header className="ep-assistant-header">
         <div className="ep-head-name"><span className="ep-avatar ep-avatar-photo"><Image src="/assets/bazhena-assistant-avatar.webp" alt="" width={36} height={36} unoptimized/></span><div><strong>{assistantName}</strong><small>{assistantRole} · EURO PERFUME</small></div></div>
@@ -721,14 +728,14 @@ export function AssistantPreview({language,live=false}:{language:Language;live?:
                   {notePyramid(c,false)}
                   {Boolean(c.formats.length)&&<details className="ep-detail-price" open={c.detail.priceOpen||undefined}>
                     <summary><span className="ep-price-closed">{t('Узнать цену','Preis ansehen')}</span><span className="ep-price-open">{t('Скрыть цены','Preise ausblenden')}</span></summary>
-                    {formatList(c)}
-                    <a className="ep-text-button" href={href('product/'+c.id)} target="_blank" rel="noopener noreferrer">{t('Выбрать объём на сайте','Größe im Shop wählen')} <ArrowUpRight size={13}/></a>
+                    <AssistantCartFormats card={c} language={language} live={live} openCart={openCart}/>
+                    {(!live||!c.formats.some(assistantCartSelection))&&<a className="ep-text-button" href={href('product/'+c.id)} target="_blank" rel="noopener noreferrer">{t('Выбрать объём на сайте','Größe im Shop wählen')} <ArrowUpRight size={13}/></a>}
                   </details>}
                 </>:<>
                   {c.group?.length?<p>{t('Семейство','Duftfamilie')}: {c.group.join(', ')}</p>:null}
                   {c.matches.length>0&&<p>{t('Совпало','Passt zu')}: {c.matches.join(', ')}</p>}
                   {notePyramid(c,true)}
-                  {formatList(c)}
+                  <AssistantCartFormats card={c} language={language} live={live} openCart={openCart}/>
                 </>}
               </article>)}
               {entries.at(-1)?.id===e.id&&mode==='chat'&&Boolean(e.answer.bottleOptions?.length)&&
