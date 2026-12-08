@@ -143,7 +143,9 @@ export function reviseOrderPricing(items: PriceableItem[], country: string, disc
   const shipping=calcTotlalAmountWithDelivery(revised.subtotalGrossCents/100,country,0);
   revised.shippingGrossCents=cents(shipping.deliveryPrice);
   const excluded=previous.lines.some(l=>l.couponExcluded!==undefined);
-  revised.discountGrossCents=couponQuote(revised.lines.map(l=>({
+  // Keep the historical offer marker, but never reapply a released promotion.
+  const subscriberOfferReleased = previous.subscriberOffer && (discount <= 0 || previous.discountGrossCents <= 0);
+  revised.discountGrossCents=subscriberOfferReleased ? 0 : couponQuote(revised.lines.map(l=>({
     productId:l.productId,grossCents:l.grossCents,
     excluded:excluded ? Boolean(l.couponExcluded) : false,newsletterPerfume:l.newsletterPerfume
   })),discount,previous.subscriberOffer?"EPDEC10-SNAPSHOT":undefined,quotedAt.getTime()).discountCents;
