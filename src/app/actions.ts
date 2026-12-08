@@ -1,4 +1,5 @@
 "use server";
+import { isSubscriberOfferCode } from "@/src/shared/lib/subscriber-offer";
 import { cartPackMl } from "@/src/shared/lib/decant-pack";
 import { canOrderQuantity } from "@/src/shared/lib/orderability";
 
@@ -460,6 +461,8 @@ export async function createOrder(data: CheckoutFormValues) {
       // Legacy coupons remain backwards-compatible until the staged migration is approved.
       const couponPolicy = submittedCode && !blackFriday && promo
         ? await findCouponPolicy(tx,promo.code) : null;
+      const subscriber=isSubscriberOfferCode(submittedCode);
+      if(subscriber&&(!couponPolicy||promo?.discount!==10||!promotionTablesReady))throw new Error("PROMOCODE_INVALID");
       if(couponPolicy){
         await tx.$queryRaw`SELECT "code" FROM "CouponPolicy" WHERE "code"=${couponPolicy.code} FOR UPDATE`;
         const currentPolicy=await findCouponPolicy(tx,couponPolicy.code);
@@ -469,7 +472,7 @@ export async function createOrder(data: CheckoutFormValues) {
       }
       const configuredDiscount = promo?.discount ?? 0;
       if (submittedCode && (blackFriday ? !blackFridayActive(orderedAt.getTime()) : !configuredDiscount)) throw new Error("PROMOCODE_INVALID");
-      const promotionProductIds = new Set(validPromotions.flatMap(link => link.promotion.productIds));
+      const promotionProductIds = new Set((subscriber?orderPromotions.filter(link=>promotionLive(link.promotion,orderedAt)):validPromotions).flatMap(link => link.promotion.productIds));
       const pricing = capturePricing(userCart.items.map(item => boxItemIds.has(item.id) ? { ...item, product: { ...item.product, name: "Aroma Box · " + item.product.name } } : item), deliveryCountry, configuredDiscount, orderedAt, undefined, false, promotionProductIds, submittedCode);
       if (submittedCode && pricing.discountGrossCents === 0) throw new Error("PROMOCODE_INELIGIBLE");
       const couponBaseCents = pricing.lines.reduce((sum, line) => sum + (line.couponExcluded ? 0 : line.grossCents), 0);
@@ -478,6 +481,7 @@ export async function createOrder(data: CheckoutFormValues) {
       // Lock wallet so two concurrent checkouts cannot spend the same points.
       const requestedPoints=data.redeemPoints||0;
       if(!Number.isSafeInteger(requestedPoints)||requestedPoints<0)throw new Error("LOYALTY_INVALID");
+      if(requestedPoints&&subscriber)throw new Error("LOYALTY_INVALID");
       if(requestedPoints){
         if(process.env.EUROPERFUME_CLUB_REDEMPTION_ENABLED!=="true")throw new Error("LOYALTY_DISABLED");
         if(!accountSession)throw new Error("LOYALTY_INVALID");

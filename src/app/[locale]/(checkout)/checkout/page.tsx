@@ -4,6 +4,7 @@ import {PersianGoldGiftLine,usePersianGoldOffer} from "@/src/shared/components/s
 import {qualifiesForPersianGold} from "@/src/shared/lib/persian-gold-gift";
 import {pointRedemptionQuote} from "@/src/shared/lib/loyalty-arithmetic";
 import { BLACK_FRIDAY, blackFridayActive, blackFridayMinimumMessage, isBlackFridayCode } from "@/src/shared/lib/black-friday";
+import { isSubscriberOfferCode, newsletterPerfume, SUBSCRIBER_OFFER } from "@/src/shared/lib/subscriber-offer";
 import { couponQuote, giftPromotionProductIds } from "@/src/shared/lib/coupon-eligibility";
 import { useDayOfferClock } from "@/src/shared/hooks/use-day-offer";
 import { useForm, FormProvider } from "react-hook-form";
@@ -88,18 +89,21 @@ export default function Checkout() {
 
   const [appliedCode, setAppliedCode] = useState("");
   const enteredCode = (form.watch("promocode") || "").trim();
-  const promoNow = useDayOfferClock({dayOfferStartsAt:BLACK_FRIDAY.startsAt,dayOfferEndsAt:BLACK_FRIDAY.endsAt});
+  const promoNow = useDayOfferClock([{dayOfferStartsAt:BLACK_FRIDAY.startsAt,dayOfferEndsAt:BLACK_FRIDAY.endsAt},{dayOfferStartsAt:SUBSCRIBER_OFFER.startsAt,dayOfferEndsAt:SUBSCRIBER_OFFER.endsAt}]);
   const blackFriday = isBlackFridayCode(appliedCode);
   const configuredDiscount = form.watch("discount") || 0;
   const currentCode = appliedCode === enteredCode ? appliedCode : "";
+  const subscriber=isSubscriberOfferCode(currentCode);
   const blockedGiftIds = giftPromotionProductIds(promotions);
+  const activeIds=new Set(promotions.filter(p=>p.live).flatMap(p=>p.productIds));
   const coupon = couponQuote(items.map(item=>({
     productId:item.productId,grossCents:Math.round(item.price*100),
-    excluded:Boolean(item.discounted||item.dayOffer||blockedGiftIds.has(item.productId))
+    excluded:Boolean(item.discounted||item.dayOffer||blockedGiftIds.has(item.productId)||(subscriber&&activeIds.has(item.productId))),
+    newsletterPerfume:newsletterPerfume(item.categoryId,item.productId,item.aromaBox)
   })),currentCode ? configuredDiscount : 0,currentCode,promoNow);
   const eligibleAfterCouponCents=Math.max(0,coupon.eligibleCents-coupon.discountCents);
   const loyaltyQuote=pointRedemptionQuote({balancePoints:walletBalance,eligibleAfterCouponCents});
-  const redeemPoints=applyPoints && loyaltyAvailable ? loyaltyQuote.spendPoints:0;
+  const redeemPoints=applyPoints && loyaltyAvailable && !subscriber ? loyaltyQuote.spendPoints:0;
   const deliveryCountry = deliveryCountryForCheckout({shippingMethod:form.watch("shippingMethod"),deliveryCountry:form.watch("deliveryCountry"),country:form.watch("country")});
   const totals=calcTotlalAmountWithDelivery(totalAmount,deliveryCountry,0);
   const totalAmountWithDelivery=(Math.round(totals.totalAmountWithDelivery*100)-coupon.discountCents-redeemPoints)/100;
@@ -337,9 +341,9 @@ export default function Checkout() {
                 hasCouponExclusions={coupon.hasExclusions && coupon.discountCents>0}
                 promoError={promoError}
                 walletBalance={walletBalance}
-                redemptionEnabled={loyaltyAvailable}
+                redemptionEnabled={loyaltyAvailable&&!subscriber}
                 redeemPoints={redeemPoints}
-                applyPoints={applyPoints}
+                applyPoints={applyPoints&&!subscriber}
                 onApplyPointsChange={setApplyPoints}
               />
             </div>
