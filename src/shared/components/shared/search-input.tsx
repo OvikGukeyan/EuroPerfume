@@ -284,7 +284,7 @@ export const SearchInput: React.FC<Props> = ({ className, onProductClick, adminV
           className={cn(
             "rounded-md border outline-none w-full bg-gray-100",
             storefront
-              ? "min-w-0 pl-9 pr-2 text-base font-medium tracking-normal text-neutral-900 placeholder:text-neutral-600 placeholder:opacity-100 focus-visible:ring-2 focus-visible:ring-neutral-500"
+              ? "min-w-0 pl-9 pr-2 text-base min-[1200px]:text-[17px] font-medium tracking-normal text-neutral-900 placeholder:text-neutral-600 placeholder:opacity-100 focus-visible:ring-2 focus-visible:ring-neutral-500"
               : "pl-11"
           )}
           type="text"
