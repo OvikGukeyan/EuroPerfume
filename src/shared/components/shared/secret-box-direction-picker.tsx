@@ -13,8 +13,8 @@ export function SecretBoxDirectionPicker({ value, onChange, locale }: {
     <legend className="mb-2 text-sm font-medium text-neutral-800">
       {locale === "ru" ? "Направление бокса" : "Duftrichtung der Box"}
     </legend>
-    <div className="grid grid-cols-3 gap-1.5">
-      {secretBoxDirections.map(direction => <label key={direction} className="relative min-w-0">
+    <div className="flex flex-wrap gap-1.5">
+      {secretBoxDirections.map(direction => <label key={direction} className="relative grow basis-auto">
         <input type="radio" name={groupName} value={direction} checked={value === direction}
           onChange={() => onChange(direction)} required className="peer sr-only" />
         <span className="flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-neutral-300 px-1.5 py-1 text-center text-xs font-medium text-neutral-800 transition-colors hover:border-neutral-700 peer-checked:border-neutral-900 peer-checked:bg-neutral-900 peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-neutral-900 sm:text-sm">
