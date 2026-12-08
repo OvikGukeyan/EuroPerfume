@@ -54,3 +54,18 @@ test('real German email has packshots, exact dates, exclusions and a personalize
  assert.equal((html.match(/<img /g)||[]).length,4);
  assert.doesNotMatch(html,/data:image|__PERSONAL_CODE__|__UNSUB_URL__/);
 });
+
+test('released subscriber discount does not return on a second pre-invoice edit',()=>{
+ const single=item(710,40);
+ const double={...single,quantity:2};
+ const at=new Date(now);
+ const afterOffer=new Date(SUBSCRIBER_OFFER.endsAt);
+ const initial=capturePricing([double],'DEU',10,at,undefined,false,new Set(),code);
+ assert.equal(initial.discountGrossCents,800);
+ assert.equal(reviseOrderPricing([double],'DEU',10,afterOffer,initial).discountGrossCents,800);
+ const released=reviseOrderPricing([single],'DEU',10,at,initial);
+ assert.equal(released.discountGrossCents,0);
+ const restored=reviseOrderPricing([double],'DEU',0,at,readPricing(released));
+ assert.equal(restored.subtotalGrossCents,8000);
+ assert.equal(restored.discountGrossCents,0);
+});
