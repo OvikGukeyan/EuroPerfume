@@ -1,3 +1,4 @@
+import { secretBoxDirectionFor, type SecretBoxDirection } from "./secret-box";
 import { dayOfferActive, offerPrices } from "./day-offer";
 import { TAX_SETTINGS } from "../../config/tax";
 import { minimumOrderGoodsCents } from "./minimum-order";
@@ -13,6 +14,7 @@ export type CartStateItem = {
   discounted?: boolean;
   offerBoundary?: string | null;
   aromaBox?: boolean;
+  secretBoxDirection?: SecretBoxDirection | null;
   id: number;
   productId:number;
   quantity: number;
@@ -45,6 +47,7 @@ export const getCartDetails = (data: CartDTO): ReturnProps => {
     id: item.id,
     productId:item.productId,
     aromaBox: item.aromaBox,
+    secretBoxDirection: secretBoxDirectionFor(item.productId, item.secretBoxDirection),
     quantity: item.quantity,
     packMl: item.product.productGroup?.onTap ? cartPackMl(item.quantity, item.packMl) : null,
     invalidPack: Boolean(item.product.productGroup?.onTap) && !cartPackMl(item.quantity, item.packMl),

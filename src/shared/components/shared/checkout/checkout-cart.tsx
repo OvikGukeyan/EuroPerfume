@@ -1,4 +1,5 @@
 "use client";
+import { secretBoxDirectionLabel } from "@/src/shared/lib/secret-box";
 import React, { FC } from "react";
 import { DecantPackOptions } from "../decant-pack-options";
 import { PromotionCartGroup } from "../promotion-cart-group";
@@ -24,7 +25,7 @@ export const CheckoutCart:FC<Props>=({className,items,promotions=[],totalAmount,
     name={item.name+(item.dayOffer?(ru?" · Товар дня −10%":" · Tagesangebot −10%"):"")}
     brand={item.brand} price={item.price} onTap={Boolean(item.productGroup?.onTap)}
     packMl={item.packMl} lockedCount={item.aromaBox || item.invalidPack} options={<DecantPackOptions item={item}/>}
-    quantity={item.quantity} disabled={item.disabled} variation={item.variationName}
+    quantity={item.quantity} disabled={item.disabled} variation={item.secretBoxDirection ? secretBoxDirectionLabel(item.secretBoxDirection, ru ? "ru" : "de") : item.variationName}
     onClickCountButton={type=>onClickCountButton(item.id,item.quantity,type,item.packMl)}
     onClickRemove={()=>removeCartItem(item.id)}
   />;

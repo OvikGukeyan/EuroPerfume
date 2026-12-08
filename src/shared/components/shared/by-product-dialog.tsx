@@ -1,4 +1,6 @@
 "use client";
+import { SecretBoxDirectionPicker } from "./secret-box-direction-picker";
+import { isSecretBox, type SecretBoxDirection } from "../../lib/secret-box";
 import { DecantQuantityPicker } from "./decant-quantity-picker";
 import { hasPreVatPriceHistory, offerPrices, type DayOfferWindow } from "../../lib/day-offer";
 import { useDayOfferClock } from "../../hooks/use-day-offer";
@@ -66,6 +68,8 @@ export const ByProductDialog: FC<Props> = ({
   const [open,setOpen]=useState(false);
   const [busy,setBusy]=useState(false);
   const [packCount, setPackCount] = useState(1);
+  const secretBox = isSecretBox(id);
+  const [direction, setDirection] = useState<SecretBoxDirection | null>(null);
   const [volume, setVolume] = useState<Volume>(volumes[0]);
   const [activeVariationId, setActiveVariationId] = useState<number>(
     variations[0]?.id
@@ -82,12 +86,14 @@ export const ByProductDialog: FC<Props> = ({
 
   const onSubmit = async (checkout=false) => {
     if(busy || !selectedAvailable)return;
+    if (secretBox && !direction) return;
     setBusy(true);
     try {
       await addCartItem({
         productId: bottle?.id ?? id,
         volume: !bottle && productGroup.onTap ? volume : 1,
         packCount: !bottle && productGroup.onTap ? packCount : undefined,
+        secretBoxDirection: secretBox ? direction ?? undefined : undefined,
         variationId: !bottle && activeVariation ? activeVariation.id : undefined,
       });
       setOpen(false);
@@ -143,6 +149,7 @@ export const ByProductDialog: FC<Props> = ({
         </div>
         <FragranceFormatPicker bottles={bottles} selected={bottleId} onSelect={setBottleId} decantAvailable={available} hasDecants={Boolean(productGroup.onTap)}/>
         <p className="text-xs text-neutral-600">{ru ? "Артикул" : "Artikelnummer"}: EP-{bottle?.id ?? id}</p>
+        {secretBox && <SecretBoxDirectionPicker value={direction} onChange={setDirection} locale={ru ? "ru" : "de"}/>}
         {!bottle && productGroup.onTap && (
           <VolumeSelection
             className="mb-4"
@@ -168,8 +175,8 @@ export const ByProductDialog: FC<Props> = ({
         <p className="mb-4 text-xs text-neutral-600"><Link href="/delivery-and-payment" className="underline">{ru?"Дополнительно доставка":"Zzgl. Versand"}</Link></p>
         <DialogFooter>
           <div className="flex flex-col gap-5 w-full">
-            <Button type="button" loading={busy} disabled={loading || !selectedAvailable} onClick={()=>onSubmit()} className="h-12 rounded-lg bg-neutral-900 hover:bg-neutral-800">{t("addToCart")}</Button>
-            <Button type="button" disabled={loading || busy || !selectedAvailable} variant="outline" onClick={()=>onSubmit(true)} className="h-12 rounded-lg">{t("checkout")}</Button>
+            <Button type="button" loading={busy} disabled={loading || !selectedAvailable || (secretBox && !direction)} onClick={()=>onSubmit()} className="h-12 rounded-lg bg-neutral-900 hover:bg-neutral-800">{t("addToCart")}</Button>
+            <Button type="button" disabled={loading || busy || !selectedAvailable || (secretBox && !direction)} variant="outline" onClick={()=>onSubmit(true)} className="h-12 rounded-lg">{t("checkout")}</Button>
           </div>
         </DialogFooter>
       </DialogContent>

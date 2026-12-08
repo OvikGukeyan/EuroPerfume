@@ -305,6 +305,7 @@ model Cart {
 }
 
 model CartItem {
+  secretBoxDirection String?
   packMl      Int?     // null means legacy aggregate volume or a non-decant item
   id          Int               @id @default(autoincrement())
   cartId      Int
@@ -425,6 +426,7 @@ model InvoiceCounter {
 }
 
 model OrderItem {
+  secretBoxDirection String?
   packMl      Int?     // null means legacy aggregate volume or a non-decant item
   id            Int               @id @default(autoincrement())
   name          String

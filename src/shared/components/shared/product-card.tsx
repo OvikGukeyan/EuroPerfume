@@ -1,4 +1,6 @@
 "use client";
+import { SecretBoxDirectionPicker } from "./secret-box-direction-picker";
+import { isSecretBox, type SecretBoxDirection } from "../../lib/secret-box";
 import { hasPreVatPriceHistory, offerPrices, type DayOfferWindow } from "../../lib/day-offer";
 import { useDayOfferClock } from "../../hooks/use-day-offer";
 import "./compact-product-card.css";
@@ -73,6 +75,8 @@ export const ProductCard: React.FC<Props> = ({
   const [bottleId,setBottleId]=useState<number|null>(()=>!available?(bottles.find(b=>b.available)?.id ?? null):null);
   const bottle=bottles.find(b=>b.id===bottleId);
   const selectedAvailable=bottle?bottle.available:available;
+  const secretBox = isSecretBox(id);
+  const [direction, setDirection] = useState<SecretBoxDirection | null>(null);
   const [volume, setVolume] = useState<Volume>(volumes[0]);
   const [activeVariationId, setActiveVariationId] = useState<number>(
     variations[0]?.id
@@ -98,10 +102,12 @@ export const ProductCard: React.FC<Props> = ({
     e.stopPropagation();
     e.preventDefault();
     if (!selectedAvailable) return;
+    if (secretBox && !direction) return;
     try {
       await addCartItem({
         productId: bottle?.id ?? id,
         volume: !bottle && productGroup.onTap ? volume : 1,
+        secretBoxDirection: secretBox ? direction ?? undefined : undefined,
         variationId: !bottle && activeVariation ? activeVariation.id : undefined,
       });
       toast.success(name + " added to cart");
@@ -150,9 +156,10 @@ export const ProductCard: React.FC<Props> = ({
       </div>
       <FragranceFormatPicker bottles={bottles} selected={bottleId} onSelect={setBottleId} decantAvailable={available}/>
       {!bottle && productGroup.onTap && <VolumeSelection className="compact-product-volumes" volumes={[...volumes]} volume={volume} setVolume={setVolume} />}
+      {secretBox && <SecretBoxDirectionPicker value={direction} onChange={setDirection} locale={locale}/>}
       {!bottle && variations.length > 1 && <ChooseVariation setActiveVariationId={setActiveVariationId} activeVariationId={activeVariationId} className="compact-product-variations" items={variations} />}
       <div className="home-product-buy">
-        <Button disabled={!selectedAvailable || loading} onClick={onSubmit} variant="outline" className="w-full" aria-label={`${t("addToCart")} ${name}`}>
+        <Button disabled={!selectedAvailable || loading || (secretBox && !direction)} onClick={onSubmit} variant="outline" className="w-full" aria-label={`${t("addToCart")} ${name}`}>
           <ShoppingCart size={16} />{selectedAvailable?t("addToCart"):(locale==="ru"?"Нет в наличии":"Ausverkauft")}
         </Button>
       </div>
