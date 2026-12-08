@@ -17,6 +17,7 @@ export type CartStateItem = {
   secretBoxDirection?: SecretBoxDirection | null;
   id: number;
   productId:number;
+  categoryId?:number;
   quantity: number;
   packMl?: number | null;
   invalidPack?: boolean;
@@ -46,6 +47,7 @@ export const getCartDetails = (data: CartDTO): ReturnProps => {
     offerBoundary: item.product.dayOfferEndsAt ? String(item.product.dayOfferEndsAt) : null,
     id: item.id,
     productId:item.productId,
+    categoryId:item.product.categoryId,
     aromaBox: item.aromaBox,
     secretBoxDirection: secretBoxDirectionFor(item.productId, item.secretBoxDirection),
     quantity: item.quantity,

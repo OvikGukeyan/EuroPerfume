@@ -1,3 +1,4 @@
+import { isSubscriberOfferCode, subscriberEligible, subscriberOfferPercent } from "./subscriber-offer";
 import { blackFridayActive, blackFridayPercent, couponDiscountCents, isBlackFridayCode } from "./black-friday";
 
 /** Pure shared coupon policy, used by both checkout and server snapshots. */
@@ -5,6 +6,7 @@ export type CouponLine = {
   productId: number;
   grossCents: number;
   excluded: boolean;
+  newsletterPerfume?: boolean;
 };
 export type GiftPromotionEligibility = {
   eligible: boolean;
@@ -17,11 +19,13 @@ export function giftPromotionProductIds(promotions: readonly GiftPromotionEligib
 export function couponQuote(lines: readonly CouponLine[], percent: number, code?: string, now = Date.now()) {
   if (!Number.isInteger(percent) || percent < 0 || percent > 100) throw new Error("Invalid coupon percentage");
   if (lines.some(l => !Number.isSafeInteger(l.grossCents) || l.grossCents < 0)) throw new Error("Invalid coupon line");
-  const eligibleCents = lines.filter(l => !l.excluded).reduce((s,l) => s + l.grossCents,0);
-  const excludedCents = lines.filter(l => l.excluded).reduce((s,l) => s + l.grossCents,0);
+  const newsletter = isSubscriberOfferCode(code);
+  const eligible = (line: CouponLine) => newsletter ? subscriberEligible(line) : !line.excluded;
+  const eligibleCents = lines.filter(eligible).reduce((s,l) => s + l.grossCents,0);
+  const excludedCents = lines.filter(l => !eligible(l)).reduce((s,l) => s + l.grossCents,0);
   const blackFriday = isBlackFridayCode(code);
-  const percentage = blackFriday ? (blackFridayActive(now) ? blackFridayPercent(eligibleCents) : 0) : percent;
-  const meetsMinimum = !blackFriday || percentage > 0;
+  const percentage = blackFriday ? (blackFridayActive(now) ? blackFridayPercent(eligibleCents) : 0) : newsletter ? subscriberOfferPercent(eligibleCents, now) : percent;
+  const meetsMinimum = !(blackFriday || newsletter) || percentage > 0;
   const discountCents = couponDiscountCents(eligibleCents,percentage);
   return {eligibleCents,excludedCents,discountCents,percentage,meetsMinimum,hasExclusions:excludedCents>0};
 }

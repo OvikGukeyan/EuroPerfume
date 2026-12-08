@@ -4,6 +4,7 @@ import {useState} from "react";
 import {useLocale} from "next-intl";
 import {useRouter} from "next/navigation";
 import {MailPlus, Send, Pause, Play, ShieldCheck} from "lucide-react";
+import {SUBSCRIBER_CAMPAIGN_ID} from "@/src/shared/lib/subscriber-newsletter-template";
 import {PALLAS_NEWSLETTER_ID} from "@/src/shared/lib/pallas-promo-newsletter";
 type Campaign={id:string;name:string;segment:string;status:string;subjectRu:string;subjectDe:string;sent:number;total:number};
 export function MarketingConsole({ready,counts,campaigns}:{
@@ -20,6 +21,26 @@ export function MarketingConsole({ready,counts,campaigns}:{
    setNotice(input.action==="send_next"
      ? (ru?`Отправлено: ${res.sent}, не доставлено: ${res.failed}. Для следующей партии нажмите ещё раз.`:`Versendet: ${res.sent}, Fehler: ${res.failed}. Für nächste Charge erneut klicken.`)
      : (ru?"Сохранено":"Gespeichert"));
+   router.refresh();
+  }catch(e){setNotice(e instanceof Error?e.message:"FAILED")}finally{setBusy(false)}
+ };
+ const subscriberCampaign=async(doSend:boolean)=>{
+  setBusy(true);setNotice("");
+  try{
+   if(doSend){
+    for(let i=0;i<20;i++){
+     const r=await fetch("/api/admin/subscriber-offer",{method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({action:"send_approved",campaignId:SUBSCRIBER_CAMPAIGN_ID})});
+     const data=await r.json();if(!r.ok)throw new Error(data.error||"FAILED");if(data.queued===0)break;
+    }
+   }
+   const r=await fetch("/api/admin/subscriber-offer",{cache:"no-store"});
+   const data=await r.json();if(!r.ok)throw new Error(data.error||"FAILED");
+   const e=data.providerLastEvent||{}, c=data.counts||{};
+   setNotice((ru?"Отправлено: ":"Versendet: ")+(c.SENT||0)+(ru?". Доставлено по данным сервиса: ":". Laut Versanddienst zugestellt: ")+
+    ((e.delivered||0)+(e.opened||0)+(e.clicked||0))+(ru?". События открытия: ":". Öffnungsereignisse: ")+(e.opened||0)+
+    (ru?". В очереди: ":". In Warteschlange: ")+(c.QUEUED||0)+(ru?". Требуют сверки: ":". Zu prüfen: ")+
+    ((c.FAILED||0)+(c.SENDING||0)+(c.UNKNOWN||0)+(e.unknown||0)+(e.bounced||0)));
    router.refresh();
   }catch(e){setNotice(e instanceof Error?e.message:"FAILED")}finally{setBusy(false)}
  };
@@ -54,6 +75,13 @@ export function MarketingConsole({ready,counts,campaigns}:{
      {label:ru?"Есть заказы":"Mit Bestellungen",value:counts.withOrders}
     ].map(item=><div key={item.label} className="rounded-lg border p-3"><p className="text-[11px] text-neutral-500">{item.label}</p><strong className="mt-1 block text-xl font-medium tabular-nums">{item.value}</strong></div>)}
    </div>
+   <section className="rounded-lg border p-4">
+    <h2 className="font-medium">{ru?"Рассылка 9–11 декабря · 10% от 80 € без Sale":"Newsletter 9.–11. Dezember · 10 % ab 80 € ohne Sale"}</h2>
+    <div className="mt-3 flex flex-wrap gap-2">
+     <button type="button" disabled={busy||!ready} className="rounded-md border px-3 py-2 text-sm" onClick={()=>{if(confirm(ru?"Отправить утверждённые письма только подтвердившим подписку?":"Freigegebene E-Mails nur an bestätigte Abonnenten versenden?"))void subscriberCampaign(true)}}>{ru?"Отправить утверждённое письмо":"Freigegebenen Newsletter versenden"}</button>
+     <button type="button" disabled={busy||!ready} className="rounded-md border px-3 py-2 text-sm" onClick={()=>void subscriberCampaign(false)}>{ru?"Статистика отправки":"Versandstatistik"}</button>
+    </div>
+   </section>
    {!ready&&<p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{ru?"Маркетинговая база ещё не обновлена. До миграции рассылка отключена.":"Migration ausstehend: Newsletter ist deaktiviert."}</p>}
    {notice&&<p role="status" className="rounded-md bg-[#f8f5f2] p-3 text-sm">{notice}</p>}
    <div className="overflow-hidden rounded-lg border bg-white"><h2 className="border-b p-4 text-lg font-medium">{ru?"Кампании":"Kampagnen"}</h2>
@@ -62,7 +90,7 @@ export function MarketingConsole({ready,counts,campaigns}:{
      <p className="mt-1 text-xs text-neutral-500">{ru?"Получили":"Versendet"}: {c.sent} · {ru?"Попыток":"Versuche"}: {c.total} · {c.segment}</p></div>
       <span className="rounded bg-neutral-100 px-2 py-1 text-[11px]">{c.status}</span></div>
      <div className="mt-3 flex flex-wrap gap-2">
-      {c.status!=="ACTIVE"&&c.status!=="DONE"&&<button disabled={busy||!ready} type="button" onClick={()=>{if(confirm(ru?"Запустить выбранную кампанию?":"Kampagne aktivieren?"))void send({action:"activate",id:c.id})}} className="inline-flex min-h-9 items-center gap-2 rounded-md border px-3 text-xs"><Play size={14}/>{ru?"Активировать":"Aktivieren"}</button>}
+      {c.id!==SUBSCRIBER_CAMPAIGN_ID&&c.status!=="ACTIVE"&&c.status!=="DONE"&&<button disabled={busy||!ready} type="button" onClick={()=>{if(confirm(ru?"Запустить выбранную кампанию?":"Kampagne aktivieren?"))void send({action:"activate",id:c.id})}} className="inline-flex min-h-9 items-center gap-2 rounded-md border px-3 text-xs"><Play size={14}/>{ru?"Активировать":"Aktivieren"}</button>}
       {c.status==="ACTIVE"&&<>
        <button disabled={busy||!ready} type="button" onClick={()=>{if(confirm(ru?"Отправить ещё 5 писем только подтвердившим подписку?":"5 weitere Newsletter an bestätigte Abonnenten senden?"))void send({action:"send_next",id:c.id})}} className="inline-flex min-h-9 items-center gap-2 rounded-md bg-neutral-900 px-3 text-xs text-white"><Send size={14}/>{ru?"Отправить следующую пятёрку":"Weitere 5 senden"}</button>
        <button disabled={busy} onClick={()=>void send({action:"pause",id:c.id})} className="inline-flex min-h-9 items-center gap-2 rounded-md border px-3 text-xs"><Pause size={14}/>{ru?"Пауза":"Pause"}</button>

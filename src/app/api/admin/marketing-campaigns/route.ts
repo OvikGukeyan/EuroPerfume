@@ -1,3 +1,4 @@
+import {SUBSCRIBER_CAMPAIGN_ID} from "@/src/shared/lib/subscriber-newsletter-template";
 import React from "react";
 import {z} from "zod";
 import {NextResponse} from "next/server";
@@ -69,6 +70,7 @@ export async function POST(request:Request){
    }});
    return NextResponse.json({ok:true,id:created.id});
   }
+  if(input.id===SUBSCRIBER_CAMPAIGN_ID)return NextResponse.json({error:"DEDICATED_CAMPAIGN"}, {status:409});
   const campaign=await prisma.marketingCampaign.findUnique({where:{id:input.id}});
   if(!campaign)return NextResponse.json({error:"NOT_FOUND"},{status:404});
   const pallas=campaign.id===PALLAS_NEWSLETTER_ID;
