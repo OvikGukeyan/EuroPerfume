@@ -8,7 +8,7 @@ import { Search } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useLocale } from "next-intl";
 import Image from "next/image";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { useClickAway, useDebounce } from "react-use";
 
 interface Props {
@@ -168,7 +168,6 @@ export const SearchInput: React.FC<Props> = ({ className, onProductClick, adminV
   const [focused, setFocused] = useState(false);
   const [products, setProducts] = useState<ProductDTO[]>([]);
   const ref = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
   const { data: session } = useSession();
   const ru = useLocale() === "ru";
   const router = useRouter();
@@ -176,64 +175,12 @@ export const SearchInput: React.FC<Props> = ({ className, onProductClick, adminV
   const customerName = session?.user?.name?.trim();
   const firstName = customerName?.split(/\s+/, 1)[0];
   const defaultHint = ru ? "Найти аромат…" : "Nach Düften suchen…";
-  const shortHint = ru ? "Поиск" : "Suche";
   const personalizedHint = customerName
     ? (ru ? `${customerName}, что ищете?` : `${customerName}, welchen Duft suchen Sie?`)
     : defaultHint;
   const storefrontHint = firstName
     ? (ru ? `${firstName}, что ищете?` : `${firstName}, welchen Duft suchen Sie?`)
     : defaultHint;
-  const compactNamedHint = firstName
-    ? (ru ? `${firstName}, ищем?` : `${firstName}, welcher Duft?`)
-    : undefined;
-  const [fittedHint, setFittedHint] = useState<{ source: string; text: string }>();
-  const visibleHint = fittedHint?.source === storefrontHint
-    ? fittedHint.text
-    : (firstName ?? shortHint);
-
-  useEffect(() => {
-    const input = inputRef.current;
-    if (!storefront || !input) return;
-
-    const canvas = document.createElement("canvas").getContext("2d");
-    if (!canvas) return;
-    let active = true;
-    const fitHint = () => {
-      if (!active || input.clientWidth === 0) return;
-      const style = window.getComputedStyle(input);
-      canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      const usableWidth = input.clientWidth
-        - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 4;
-      const fits = (hint: string) => canvas.measureText(hint).width <= usableWidth;
-      const candidates = firstName && compactNamedHint
-        ? [storefrontHint, compactNamedHint, `${firstName}?`, firstName]
-        : [defaultHint, shortHint];
-      let hint = candidates.find(fits);
-      if (!hint && firstName) {
-        const letters = Array.from(firstName);
-        for (let length = letters.length - 1; length > 0; length--) {
-          const abbreviated = letters.slice(0, length).join("") + "…";
-          if (fits(abbreviated)) {
-            hint = abbreviated;
-            break;
-          }
-        }
-        // Keep the first letter even when the field is too narrow for an ellipsis.
-        hint ??= letters[0];
-      }
-      setFittedHint({ source: storefrontHint, text: hint ?? shortHint });
-    };
-
-    fitHint();
-    const observer = new ResizeObserver(fitHint);
-    observer.observe(input);
-    void document.fonts.ready.then(fitHint);
-    return () => {
-      active = false;
-      observer.disconnect();
-    };
-  }, [storefront, storefrontHint, compactNamedHint, firstName, defaultHint, shortHint]);
-
   useClickAway(ref, () => {
     setFocused(false);
   });
@@ -303,16 +250,15 @@ export const SearchInput: React.FC<Props> = ({ className, onProductClick, adminV
           )}
         />
         <input
-          ref={inputRef}
           className={cn(
             "rounded-md border outline-none w-full bg-gray-100",
             storefront
-              ? "min-w-0 pl-9 pr-2 text-base min-[1200px]:text-[17px] font-medium tracking-normal text-neutral-900 placeholder:text-neutral-600 placeholder:opacity-100 focus-visible:ring-2 focus-visible:ring-neutral-500"
+              ? "min-w-0 pl-9 pr-2 text-base min-[1200px]:text-[17px] font-medium tracking-normal text-neutral-900 placeholder:text-[15px] min-[1200px]:placeholder:text-base placeholder:text-neutral-600 placeholder:opacity-100 focus-visible:ring-2 focus-visible:ring-neutral-500"
               : "pl-11"
           )}
           type="text"
           aria-label={storefront ? (ru ? "Поиск ароматов" : "Düfte suchen") : undefined}
-          placeholder={storefront ? visibleHint : personalizedHint}
+          placeholder={storefront ? storefrontHint : personalizedHint}
           onFocus={() => setFocused(true)}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
