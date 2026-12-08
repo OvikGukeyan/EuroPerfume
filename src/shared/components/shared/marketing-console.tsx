@@ -12,6 +12,7 @@ export function MarketingConsole({ready,counts,campaigns}:{
 }){
  const ru=useLocale()==="ru",router=useRouter();
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const [confirmSubscriberSend,setConfirmSubscriberSend]=useState(false);
  const [form,setForm]=useState({name:"",segment:"ALL",subjectRu:"",subjectDe:"",bodyRu:"",bodyDe:""});
  const send=async(input:Record<string,unknown>)=>{
   setBusy(true);setNotice("");
@@ -78,9 +79,16 @@ export function MarketingConsole({ready,counts,campaigns}:{
    <section className="rounded-lg border p-4">
     <h2 className="font-medium">{ru?"Рассылка 9–11 декабря · 10% от 80 € без Sale":"Newsletter 9.–11. Dezember · 10 % ab 80 € ohne Sale"}</h2>
     <div className="mt-3 flex flex-wrap gap-2">
-     <button type="button" disabled={busy||!ready} className="rounded-md border px-3 py-2 text-sm" onClick={()=>{if(confirm(ru?"Отправить утверждённые письма только подтвердившим подписку?":"Freigegebene E-Mails nur an bestätigte Abonnenten versenden?"))void subscriberCampaign(true)}}>{ru?"Отправить утверждённое письмо":"Freigegebenen Newsletter versenden"}</button>
+     <button type="button" disabled={busy||!ready} className="rounded-md border px-3 py-2 text-sm" onClick={()=>setConfirmSubscriberSend(true)}>{ru?"Отправить утверждённое письмо":"Freigegebenen Newsletter versenden"}</button>
      <button type="button" disabled={busy||!ready} className="rounded-md border px-3 py-2 text-sm" onClick={()=>void subscriberCampaign(false)}>{ru?"Статистика отправки":"Versandstatistik"}</button>
     </div>
+    {confirmSubscriberSend&&<div role="group" aria-label={ru?"Подтверждение рассылки":"Versand bestätigen"} className="mt-3 rounded-md border p-3 text-sm">
+     <p>{ru?"Отправить утверждённое письмо только подтвердившим подписку на Vercel?":"Den freigegebenen Newsletter nur an bestätigte Vercel-Abonnenten senden?"}</p>
+     <div className="mt-2 flex flex-wrap gap-2">
+      <button type="button" className="rounded-md border px-3 py-2" onClick={()=>setConfirmSubscriberSend(false)}>{ru?"Отмена":"Abbrechen"}</button>
+      <button type="button" disabled={busy||!ready} className="rounded-md border px-3 py-2" onClick={()=>{setConfirmSubscriberSend(false);void subscriberCampaign(true)}}>{ru?"Подтвердить отправку":"Versand bestätigen"}</button>
+     </div>
+    </div>}
    </section>
    {!ready&&<p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{ru?"Маркетинговая база ещё не обновлена. До миграции рассылка отключена.":"Migration ausstehend: Newsletter ist deaktiviert."}</p>}
    {notice&&<p role="status" className="rounded-md bg-[#f8f5f2] p-3 text-sm">{notice}</p>}
