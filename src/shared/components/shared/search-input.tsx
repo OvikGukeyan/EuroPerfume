@@ -174,12 +174,22 @@ export const SearchInput: React.FC<Props> = ({ className, onProductClick, adminV
   const router = useRouter();
 
   const customerName = session?.user?.name?.trim();
+  const firstName = customerName?.split(/\s+/, 1)[0];
   const defaultHint = ru ? "Найти аромат…" : "Nach Düften suchen…";
   const shortHint = ru ? "Поиск" : "Suche";
   const personalizedHint = customerName
     ? (ru ? `${customerName}, что ищете?` : `${customerName}, welchen Duft suchen Sie?`)
     : defaultHint;
-  const [fittedHint, setFittedHint] = useState("");
+  const storefrontHint = firstName
+    ? (ru ? `${firstName}, что ищете?` : `${firstName}, welchen Duft suchen Sie?`)
+    : defaultHint;
+  const compactNamedHint = firstName
+    ? (ru ? `${firstName}, ищем?` : `${firstName}, welcher Duft?`)
+    : undefined;
+  const [fittedHint, setFittedHint] = useState<{ source: string; text: string }>();
+  const visibleHint = fittedHint?.source === storefrontHint
+    ? fittedHint.text
+    : (firstName ?? shortHint);
 
   useEffect(() => {
     const input = inputRef.current;
@@ -194,11 +204,24 @@ export const SearchInput: React.FC<Props> = ({ className, onProductClick, adminV
       canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const usableWidth = input.clientWidth
         - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 4;
-      setFittedHint(
-        [personalizedHint, defaultHint, shortHint].find(
-          (hint) => canvas.measureText(hint).width <= usableWidth
-        ) ?? shortHint
-      );
+      const fits = (hint: string) => canvas.measureText(hint).width <= usableWidth;
+      const candidates = firstName && compactNamedHint
+        ? [storefrontHint, compactNamedHint, `${firstName}?`, firstName]
+        : [defaultHint, shortHint];
+      let hint = candidates.find(fits);
+      if (!hint && firstName) {
+        const letters = Array.from(firstName);
+        for (let length = letters.length - 1; length > 0; length--) {
+          const abbreviated = letters.slice(0, length).join("") + "…";
+          if (fits(abbreviated)) {
+            hint = abbreviated;
+            break;
+          }
+        }
+        // Keep the first letter even when the field is too narrow for an ellipsis.
+        hint ??= letters[0];
+      }
+      setFittedHint({ source: storefrontHint, text: hint ?? shortHint });
     };
 
     fitHint();
@@ -209,7 +232,7 @@ export const SearchInput: React.FC<Props> = ({ className, onProductClick, adminV
       active = false;
       observer.disconnect();
     };
-  }, [storefront, personalizedHint, defaultHint, shortHint]);
+  }, [storefront, storefrontHint, compactNamedHint, firstName, defaultHint, shortHint]);
 
   useClickAway(ref, () => {
     setFocused(false);
@@ -289,7 +312,7 @@ export const SearchInput: React.FC<Props> = ({ className, onProductClick, adminV
           )}
           type="text"
           aria-label={storefront ? (ru ? "Поиск ароматов" : "Düfte suchen") : undefined}
-          placeholder={storefront ? (fittedHint || shortHint) : personalizedHint}
+          placeholder={storefront ? visibleHint : personalizedHint}
           onFocus={() => setFocused(true)}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
