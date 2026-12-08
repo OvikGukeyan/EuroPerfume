@@ -20,21 +20,21 @@ export const TopBar: FC<Props> = ({ className }) => {
   return (
     <div
       className={cn(
-        "sticky top-16 bg-white shadow-lg shadow-black/5 z-40 md:hidden",
+        "sticky top-16 bg-white shadow-lg shadow-black/5 z-40 min-[1200px]:hidden",
         className
       )}
     >
       <Container
-        className="flex flex-col gap-4 md:gap-5 items-center justify-between md:flex-row-reverse 
+        className="flex flex-col gap-4 md:gap-5 items-center justify-between 
       
       "
       >
-        <div className="flex w-full md:w-auto justify-between gap-5">
-          <div className="md:hidden min-w-0 flex-1">
+        <div className="flex w-full justify-between gap-3 md:max-w-xl">
+          <div className="min-w-0 flex-1">
             <SearchInput storefront onProductClick={(product: ProductDTO) => router.push(`/product/${product.id}`)}/>
           </div>
 
-          <SortPopup />
+          <div className="contents md:hidden"><SortPopup /></div>
         </div>
 
 
