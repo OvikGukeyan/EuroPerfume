@@ -30,8 +30,8 @@ export const TopBar: FC<Props> = ({ className }) => {
       "
       >
         <div className="flex w-full md:w-auto justify-between gap-5">
-          <div className="md:hidden w-full">
-            <SearchInput onProductClick={(product: ProductDTO) => router.push(`/product/${product.id}`)}/>
+          <div className="md:hidden min-w-0 flex-1">
+            <SearchInput storefront onProductClick={(product: ProductDTO) => router.push(`/product/${product.id}`)}/>
           </div>
 
           <SortPopup />
