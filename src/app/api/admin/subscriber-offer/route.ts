@@ -31,7 +31,7 @@ export async function GET(){
 }
 
 export async function POST(request:Request){
- if(!await authorized()||request.headers.get("origin")!==new URL(request.url).origin)return NextResponse.json({error:"FORBIDDEN"},{status:403});
+ if(new URL(request.url).origin!==SUBSCRIBER_ORIGIN||request.headers.get("origin")!==SUBSCRIBER_ORIGIN||!await authorized())return NextResponse.json({error:"FORBIDDEN"},{status:403});
  const input=await request.json().catch(()=>null);
  if(input?.action!=="send_approved"||input?.campaignId!==campaignId)return NextResponse.json({error:"INPUT"},{status:400});
  if(!subscriberOfferOpen(Date.now()))return NextResponse.json({error:"OUTSIDE_APPROVED_DATES"},{status:409});
