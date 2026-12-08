@@ -1,4 +1,5 @@
 "use client";
+import { secretBoxDirectionLabel } from "@/src/shared/lib/secret-box";
 
 import {PersianGoldGiftLine,usePersianGoldOffer} from "./persian-gold-gift-line";
 import { PromotionCartGroup } from "./promotion-cart-group";
@@ -126,7 +127,7 @@ export const CartDrawer: FC<React.PropsWithChildren> = ({ children }) => {
                         item.packMl
                       )
                     }
-                    variation={item.variationName}
+                    variation={item.secretBoxDirection ? secretBoxDirectionLabel(item.secretBoxDirection, ru ? "ru" : "de") : item.variationName}
                     onClickRemove={() => removeCartItem(item.id)}
                   />
               )}/>)}
@@ -149,7 +150,7 @@ export const CartDrawer: FC<React.PropsWithChildren> = ({ children }) => {
                         item.packMl
                       )
                     }
-                    variation={item.variationName}
+                    variation={item.secretBoxDirection ? secretBoxDirectionLabel(item.secretBoxDirection, ru ? "ru" : "de") : item.variationName}
                     onClickRemove={() => removeCartItem(item.id)}
                   />
               </div>)}

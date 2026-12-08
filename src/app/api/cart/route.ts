@@ -1,3 +1,4 @@
+import { acceptsSecretBoxDirection, isSecretBox, secretBoxDirectionFor } from "@/src/shared/lib/secret-box";
 import { canOrderQuantity } from "@/src/shared/lib/orderability";
 import { roundMoney } from "@/src/shared/lib/money";
 import { ProductGroup } from "@prisma/client";
@@ -39,10 +40,13 @@ export async function POST(req: NextRequest) {
       token = crypto.randomUUID();
     }
 
-    const userCart = await findOrCreateCart(token);
     const data = (await req.json()) as CreateCartItemValues;
     if (!Number.isSafeInteger(data.volume) || data.volume<1 || !Number.isSafeInteger(data.productId))
       return NextResponse.json({message:"Invalid quantity or product"},{status:400});
+    if (!acceptsSecretBoxDirection(data.productId, data.secretBoxDirection) || (isSecretBox(data.productId) && data.variationId != null))
+      return NextResponse.json({message:"Invalid Secret Box direction"},{status:400});
+    const secretBoxDirection = secretBoxDirectionFor(data.productId, data.secretBoxDirection);
+    const userCart = await findOrCreateCart(token);
     const ok=await prisma.$transaction(async tx=>{
       await tx.$queryRaw`SELECT id FROM public."Cart" WHERE id=${userCart.id} FOR UPDATE`;
       const product=await tx.product.findUnique({where:{id:data.productId},select:{available:true,bottleParentId:true,stockPieces:true,allowBackorder:true,productGroup:{select:{onTap:true}}}});
@@ -52,13 +56,13 @@ export async function POST(req: NextRequest) {
       const addedQuantity = onTap ? decantAddVolume(data.volume, packCount) : (data.volume === 1 && packCount === 1 ? 1 : null);
       if (addedQuantity === null) return false;
       const packMl = onTap ? data.volume : null;
-      const rows = await tx.cartItem.findMany({where:{cartId:userCart.id,productId:data.productId,variationId:data.variationId??null,...(packMl ? {OR:[{packMl},{packMl:null,quantity:packMl}]} : {packMl:null})}});
+      const rows = await tx.cartItem.findMany({where:{cartId:userCart.id,productId:data.productId,variationId:data.variationId??null,secretBoxDirection,...(packMl ? {OR:[{packMl},{packMl:null,quantity:packMl}]} : {packMl:null})}});
       const boxIds = new Set(aromaBoxItems(req.cookies.get("discoveryBoxIds")?.value, await tx.cartItem.findMany({where:{cartId:userCart.id}})).map(row=>row.id));
       const existing = rows.find(row => !boxIds.has(row.id));
       const quantity=(existing?.quantity??0)+addedQuantity;
       if(!canOrderQuantity(product,quantity,data.variationId)) return false;
       if(existing) await tx.cartItem.update({where:{id:existing.id},data:{quantity,packMl}});
-      else await tx.cartItem.create({data:{cartId:userCart.id,productId:data.productId,quantity,variationId:data.variationId,packMl}});
+      else await tx.cartItem.create({data:{cartId:userCart.id,productId:data.productId,quantity,variationId:data.variationId,packMl,secretBoxDirection}});
       return true;
     });
     if(!ok) return NextResponse.json({message:"Requested quantity unavailable"},{status:409});

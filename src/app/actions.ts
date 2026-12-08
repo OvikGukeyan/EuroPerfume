@@ -13,6 +13,7 @@ import { BLACK_FRIDAY, blackFridayActive, blackFridayPercent, isBlackFridayCode 
 import { offerPrices } from "../shared/lib/day-offer";
 import { promotionLive, promotionQualified } from "../shared/server-lib/promotions";
 import { bottleGroup } from "@/src/shared/lib/full-bottle";
+import { nameWithSecretBoxDirection } from "@/src/shared/lib/secret-box";
 import { aromaBoxItems } from "@/src/shared/lib/aroma-box";
 
 import {
@@ -547,7 +548,8 @@ export async function createOrder(data: CheckoutFormValues) {
           status: OrderStatus.NEW,
           items: {
             create: userCart.items.map((item) => ({
-              name: (boxItemIds.has(item.id) ? "Aroma Box · " : "") + item.product.name,
+              name: (boxItemIds.has(item.id) ? "Aroma Box · " : "") + nameWithSecretBoxDirection(item.product.name, item.productId, item.secretBoxDirection),
+              secretBoxDirection: item.secretBoxDirection,
               quantity: item.quantity,
               packMl: item.packMl,
               variationId: item.variationId,

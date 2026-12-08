@@ -34,7 +34,7 @@ export async function loadCustomerAccount(userId:number):Promise<AccountData|nul
  const pricing=readPricing(o.pricingSnapshot);
  const shipment=o.shipments.find(s=>!['CANCELED','CANCELLED'].includes(s.status));
  return {id:o.id,date:o.createdAt.toISOString(),status:o.status,paymentConfirmed:Boolean(o.fulfillment?.paymentConfirmedAt),handoverConfirmed:Boolean(o.fulfillment?.shippedConfirmedAt),tracking:shipment?.shipmentNo||o.trackingCode,carrier:shipment?.carrier||'DHL',shipmentStatus:shipment?.status||null,shippedAt:o.fulfillment?.shippedConfirmedAt?.toISOString()??null,total:Number(o.totalAmount),subtotal:pricing?pricing.subtotalGrossCents/100:null,shipping:pricing?pricing.shippingGrossCents/100:null,discount:pricing?pricing.discountGrossCents/100:null,invoice:Boolean(o.invoice),address:[o.deliveryFullNmae,`${o.deliveryAddress} ${o.deliveryHouseNumber}`,`${o.deliveryZip} ${o.deliveryCity}`,o.deliveryCountry].filter(Boolean).join(' · '),items:o.items.map(i=>{
- const line=pricing?.lines.find(l=>l.productId===i.productId&&l.variationId===i.variationId && (l.packMl??null)===i.packMl);
+ const line=pricing?.lines.find(l=>l.productId===i.productId&&l.variationId===i.variationId && (l.packMl??null)===i.packMl && (l.secretBoxDirection??null)===(i.secretBoxDirection??null));
  return {id:i.productId,name:i.name,image:i.product.imageUrl[0]||'',amount:(line?.onTap??i.product.productGroup?.onTap)?formatPackQuantity(i.quantity,true,i.packMl):`${i.quantity} × ${i.product.volume?i.product.volume+' ml':''}`,total:line?line.grossCents/100:null};
  })};
  })};

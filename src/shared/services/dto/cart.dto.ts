@@ -1,3 +1,4 @@
+import type { SecretBoxDirection } from "../../lib/secret-box";
 import { Brand, Cart, CartItem, Product, ProductGroup, ProductVariation } from "@prisma/client";
 import { ProductDTO, SafeProduct } from "./product.dto";
 
@@ -23,5 +24,6 @@ export interface CreateCartItemValues {
   productId: number;
   volume: number; // one atomizer size for a decant, one unit for a bottle
   packCount?: number;
+  secretBoxDirection?: SecretBoxDirection;
   variationId?: number;
 }

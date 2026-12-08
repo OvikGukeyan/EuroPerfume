@@ -1,4 +1,6 @@
 "use client";
+import { SecretBoxDirectionPicker } from "./secret-box-direction-picker";
+import { isSecretBox, type SecretBoxDirection } from "../../lib/secret-box";
 import { DecantQuantityPicker } from "./decant-quantity-picker";
 import { hasPreVatPriceHistory, offerPrices } from "../../lib/day-offer";
 import { useDayOfferClock } from "../../hooks/use-day-offer";
@@ -52,6 +54,8 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
   );
 
   const [packCount, setPackCount] = useState(1);
+  const secretBox = isSecretBox(product.id);
+  const [direction, setDirection] = useState<SecretBoxDirection | null>(null);
   const [volume, setVolume] = useState<Volume>(volumes[0]);
 
   const firstBottle=bottles.find(b=>b.available) ?? bottles[0];
@@ -91,11 +95,13 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
 
   const onSubmit = async () => {
     if (loading) return;
+    if (secretBox && !direction) return;
     try {
       await addCartItem({
         productId: bottle?.id ?? product.id,
         volume: !bottle && product.productGroup.onTap ? volume : 1,
         packCount: !bottle && product.productGroup.onTap ? packCount : undefined,
+        secretBoxDirection: secretBox ? direction ?? undefined : undefined,
         variationId: bottle ? undefined : activeVariation?.id,
       });
       setPackCount(1);
@@ -166,6 +172,7 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
         {setContents && <div className="fragrance-scent-summary"><strong>{ru ? "В наборе" : "Im Set"}</strong>{setContents}</div>}
         <section className="fragrance-purchase" aria-label={ru?"Выбрать формат и купить":"Format auswählen und kaufen"}>
           <FragranceFormatPicker bottles={bottles} selected={bottleId} onSelect={setBottleId} decantAvailable={product.available} hasDecants={Boolean(product.productGroup.onTap)}/>
+          {secretBox && <SecretBoxDirectionPicker value={direction} onChange={setDirection} locale={locale}/>}
           {!bottle && product.variations.length>0 && <ChooseVariation setActiveVariationId={setActiveVariationId} activeVariationId={activeVariationId} items={product.variations}/>}
           {!bottle && product.productGroup.onTap && <div><p className="fragrance-volume-label">{ru?"Выберите объём":"Größe wählen"}</p><VolumeSelection className="fragrance-volumes" volume={volume} setVolume={setVolume} volumes={[...volumes]}/></div>}
           {!bottle && product.productGroup.onTap && product.available && <DecantQuantityPicker count={packCount} volume={volume} onChange={setPackCount} unitPrice={priced.effective}/>}
@@ -178,7 +185,7 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
             <p className="fragrance-disclosure">{ru?"Наличие уточняется. Срок подтверждается после заявки.":"Verfügbarkeit auf Anfrage. Lieferzeit wird nach Ihrer Anfrage bestätigt."}</p>
             <a href={inquiryHref} className="fragrance-buy flex items-center justify-center text-center">{ru?"Запросить наличие по email":"Verfügbarkeit per E-Mail anfragen"}</a>
             <p className="fragrance-disclosure">{ru?"Откроется ваше почтовое приложение. Отправьте письмо, чтобы мы подтвердили возможность заказа.":"Ihr E-Mail-Programm wird geöffnet. Senden Sie die Nachricht, damit wir die Bestellmöglichkeit bestätigen können."}</p>
-          </div> : <Button loading={loading} disabled={bottle ? !bottle.available : !product.available} onClick={onSubmit} className="fragrance-buy">{(bottle ? !bottle.available : !product.available) ? (ru?"Нет в наличии":"Ausverkauft") : (ru?"В корзину":"In den Warenkorb")}</Button>}
+          </div> : <Button loading={loading} disabled={(bottle ? !bottle.available : !product.available) || (secretBox && !direction)} onClick={onSubmit} className="fragrance-buy">{(bottle ? !bottle.available : !product.available) ? (ru?"Нет в наличии":"Ausverkauft") : (ru?"В корзину":"In den Warenkorb")}</Button>}
           <div className="fragrance-service"><span>{ru?"Доставка по Германии и ЕС":"Versand nach Deutschland und in die EU"}</span><Link href="/return-and-exchange" className="underline">{ru?"Условия возврата":"Rückgabebedingungen"}</Link></div>
         </section>
       </div>
