@@ -23,7 +23,7 @@ export default async function Product({
   const product = await prisma.product.findFirst({
     where: { id: productId, ...outsideCatalogArchive },
     include: {
-      fullBottles: {where:{id:{notIn:catalogDraftProductIds},...outsideCatalogArchive},select:{id:true,volume:true,price:true,discountPrice:true,imageUrl:true,stockPieces:true,allowBackorder:true,available:true,dayOfferStartsAt:true,dayOfferEndsAt:true,translations:{select:{language:true,activeIngredients:true}}}},
+      fullBottles: {where:{id:{notIn:catalogDraftProductIds},...outsideCatalogArchive},select:{id:true,volume:true,price:true,discountPrice:true,promotionExcluded:true,imageUrl:true,stockPieces:true,allowBackorder:true,available:true,dayOfferStartsAt:true,dayOfferEndsAt:true,translations:{select:{language:true,activeIngredients:true}}}},
       productGroup: true,
       variations: {
         where: {
