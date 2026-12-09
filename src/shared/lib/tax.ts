@@ -48,7 +48,7 @@ export function findPricingLine(snapshot: PricingSnapshot | null, item: {
     && isAromaBoxTitle(line.title) === aromaBox);
 }
 
-type PriceableItem = { name?: string; productId: number; variationId: number | null; quantity: number; packMl?: number | null; secretBoxDirection?: string | null; product: DayOfferWindow & { name: string; categoryId?: number; price: { toString(): string } | number; discountPrice: { toString(): string } | number | null; brand?: { name: string }; productGroup?: { onTap: boolean | null } | null } };
+type PriceableItem = { name?: string; productId: number; variationId: number | null; quantity: number; packMl?: number | null; secretBoxDirection?: string | null; product: DayOfferWindow & { name: string; categoryId?: number; price: { toString(): string } | number; discountPrice: { toString(): string } | number | null; promotionExcluded?: boolean | null; brand?: { name: string }; productGroup?: { onTap: boolean | null } | null } };
 
 export function capturePricing(
   items: PriceableItem[], country: string, discount = 0, at = new Date(),
@@ -62,7 +62,7 @@ export function capturePricing(
     const activeDayOffer = Boolean(item.product.dayOfferStartsAt && item.product.dayOfferEndsAt &&
       at.getTime() >= new Date(item.product.dayOfferStartsAt).getTime() &&
       at.getTime() < new Date(item.product.dayOfferEndsAt).getTime());
-    const couponExcluded = price.discounted || activeDayOffer || giftProductIds.has(item.productId);
+    const couponExcluded = Boolean(item.product.promotionExcluded) || price.discounted || activeDayOffer || giftProductIds.has(item.productId);
     const direction = secretBoxDirectionFor(item.productId, item.secretBoxDirection);
     const productName = isAromaBoxItem(item.name) && !isAromaBoxItem(item.product.name)
       ? BOX_PREFIX + item.product.name : item.product.name;
