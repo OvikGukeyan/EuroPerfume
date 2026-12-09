@@ -54,7 +54,7 @@ export async function POST(req: Request) {
       const dayActive=Boolean(item.product.dayOfferStartsAt && item.product.dayOfferEndsAt &&
         now >= item.product.dayOfferStartsAt && now < item.product.dayOfferEndsAt);
       return {productId:item.productId,grossCents:Math.round(price.effective*100),
-        excluded:price.discounted||dayActive||blocked.has(item.productId)||(subscriber&&activeIds.has(item.productId)),
+        excluded:item.product.promotionExcluded||price.discounted||dayActive||blocked.has(item.productId)||(subscriber&&activeIds.has(item.productId)),
         newsletterPerfume:newsletterPerfume(item.product.categoryId,item.productId,boxIds.has(item.id))};
     }),discount,code,now.getTime());
     if(quote.discountCents===0) return NextResponse.json({valid:false,reason:"NO_ELIGIBLE_ITEMS"},{status:422});
