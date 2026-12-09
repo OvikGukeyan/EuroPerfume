@@ -1,8 +1,9 @@
 "use client";
 
-import React, { FC, useState } from "react";
+import React, { FC, useEffect, useRef, useState } from "react";
 import { cn } from "@/src/lib/utils";
 import Image from "next/image";
+import Script from "next/script";
 import { Separator } from "../ui";
 import { SocialMediaBar } from "./social-media-bar";
 import { links } from "@/src/shared/services/constants";
@@ -11,10 +12,16 @@ import { Link } from "@/src/i18n/navigation";
 import { CookieSettingsButton } from "./cookie-settings-button";
 
 const trustpilotProfile = "https://de.trustpilot.com/review/europerfume.eu";
-const trustpilotCollector = "https://widget.trustpilot.com/trustboxes/56278e9abfbbba0bdcd568bc/index.html?templateId=56278e9abfbbba0bdcd568bc&businessunitId=6a10b7aeced2c156ae7916bb#locale=de-DE&styleHeight=52px&styleWidth=100%25";
 
 function TrustpilotReviewCollector({ ru }: { ru: boolean }) {
   const [shown, setShown] = useState(false);
+  const target = useRef<HTMLDivElement>(null);
+  const refresh = React.useCallback(() => {
+    const node = target.current;
+    const loader = (window as Window & { Trustpilot?: { loadFromElement: (element: HTMLElement, force: boolean) => void } }).Trustpilot;
+    if (node && loader && !node.querySelector("iframe")) loader.loadFromElement(node, true);
+  }, []);
+  useEffect(() => { if (shown) refresh(); }, [shown, refresh]);
   return (
     <section aria-label={ru ? "Отзывы о магазине" : "Shop-Bewertungen"} className="mt-8 w-full max-w-xl rounded-lg border border-neutral-200 px-4 py-4">
       <h2 className="text-sm font-semibold">Trustpilot</h2>
@@ -29,13 +36,23 @@ function TrustpilotReviewCollector({ ru }: { ru: boolean }) {
           {shown ? (ru ? "Скрыть виджет" : "Widget ausblenden") : (ru ? "Загрузить виджет" : "Widget laden")}
         </button>
       </div>
-      {shown && <iframe
-        title="Trustpilot Review Collector"
-        src={trustpilotCollector}
-        referrerPolicy="no-referrer"
-        sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-        className="mt-3 block h-[60px] w-full border-0"
-      />}
+      {shown && <>
+        <Script src="https://widget.trustpilot.com/bootstrap/v5/tp.widget.bootstrap.min.js" strategy="afterInteractive" onReady={refresh} />
+        <div
+          ref={target}
+          className="trustpilot-widget mt-3"
+          data-locale="de-DE"
+          data-template-id="56278e9abfbbba0bdcd568bc"
+          data-businessunit-id="6a10b7aeced2c156ae7916bb"
+          data-style-height="52px"
+          data-style-width="100%"
+          data-font-family="Helvetica Neue"
+          data-text-color="#191919"
+          data-border-color="#21533F"
+        >
+          <a href={trustpilotProfile} target="_blank" rel="noopener noreferrer">Trustpilot</a>
+        </div>
+      </>}
     </section>
   );
 }
