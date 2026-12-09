@@ -21,7 +21,7 @@ import { HeaderCountBadge } from "./header-count-badge";
 import { Button, Separator } from "../ui";
 import { useInitFiltersFromUrl } from "@/src/shared/hooks";
 import { useLocale, useTranslations } from "next-intl";
-import { Link, useRouter } from "@/src/i18n/navigation";
+import { Link, usePathname, useRouter } from "@/src/i18n/navigation";
 import { useFiltersStore } from "../../store/filters";
 import { SHOP_SETTINGS } from "@/src/config/shop";
 import { ProductDTO } from "../../services/dto/product.dto";
@@ -43,6 +43,8 @@ export const Header: React.FC<Props> = ({
   const isGerman = useLocale() === "de";
   const [openAuthModal, setOpenAuthModal] = useState(false);
   const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const isProductPage = /^\/product\/[^/]+\/?$/.test(pathname);
   const router = useRouter();
   useInitFiltersFromUrl();
   const filters = useFiltersStore();
@@ -87,7 +89,7 @@ export const Header: React.FC<Props> = ({
         </div>
         <LanguageSwitcher transparent className="hidden md:inline-flex" />
       </div>
-      <header data-storefront-sticky-header className={cn("", className)}>
+      <header data-storefront-sticky-header className={cn(className, isProductPage && "max-md:relative")}>
         <Separator />
         <div className="storefront-header-row flex items-center justify-between py-3 min-[1200px]:py-4 px-3 min-[1200px]:px-5">
           <div className="min-[1200px]:hidden flex items-center">
