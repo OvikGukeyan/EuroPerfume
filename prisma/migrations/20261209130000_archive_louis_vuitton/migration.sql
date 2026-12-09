@@ -1,6 +1,6 @@
 -- Keep records linked to orders and invoices; prevent re-listing through import,
 -- stock adjustments, or the admin. Look up the brand instead of using a DB ID.
-CREATE FUNCTION public.keep_archived_louis_vuitton_off_sale()
+CREATE OR REPLACE FUNCTION public.keep_archived_louis_vuitton_off_sale()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY INVOKER
@@ -21,7 +21,7 @@ $$;
 
 REVOKE ALL ON FUNCTION public.keep_archived_louis_vuitton_off_sale() FROM PUBLIC, anon, authenticated;
 
-CREATE TRIGGER keep_archived_louis_vuitton_off_sale
+CREATE OR REPLACE TRIGGER keep_archived_louis_vuitton_off_sale
 BEFORE INSERT OR UPDATE OF available, "allowBackorder", "brandId"
 ON public."Product"
 FOR EACH ROW EXECUTE FUNCTION public.keep_archived_louis_vuitton_off_sale();
