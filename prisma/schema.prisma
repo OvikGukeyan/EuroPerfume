@@ -90,6 +90,7 @@ model Product {
 
   price         Decimal
   discountPrice Decimal?
+  promotionExcluded Boolean @default(false)
   dayOfferSlides Slide[] @relation("DayOfferSlides")
   dayOfferReferenceCheckedAt DateTime? @db.Timestamptz(3)
   dayOfferStartsAt DateTime? @db.Timestamptz(3)

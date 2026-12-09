@@ -64,3 +64,42 @@ export function removeConnectedLightBackground(pixels:Uint8Array,width:number,he
  }
  return output;
 }
+
+/**
+ * Also remove flat dark/black studio backgrounds. Avoid treating detailed
+ * lifestyle photos as cutouts: only near-neutral, consistent corners qualify.
+ * All output pixels are copied; source is never mutated.
+ */
+export function removeConnectedStudioBackground(pixels:Uint8Array,width:number,height:number):Uint8Array {
+ if(pixels.length!==width*height*4||width<1||height<1)throw new Error("INVALID_IMAGE");
+ const corners=[[0,0],[width-1,0],[0,height-1],[width-1,height-1]].map(([x,y])=>{
+  const i=(y*width+x)*4;return [pixels[i],pixels[i+1],pixels[i+2],pixels[i+3]];
+ }).filter(c=>c[3]>=220);
+ if(corners.length<3)return new Uint8Array(pixels);
+ const neutral=corners.filter(c=>Math.max(c[0],c[1],c[2])-Math.min(c[0],c[1],c[2])<65);
+ if(neutral.length<3)return new Uint8Array(pixels);
+ const avg=[0,1,2].map(ch=>neutral.reduce((s,c)=>s+c[ch],0)/neutral.length);
+ const brightness=avg.reduce((s,v)=>s+v,0)/3;
+ if(brightness>=165)return removeConnectedLightBackground(pixels,width,height);
+ if(brightness>105||brightness<0)return new Uint8Array(pixels);
+ if(neutral.some(c=>Math.max(...c.slice(0,3).map((v,ch)=>Math.abs(v-avg[ch])))>30))return new Uint8Array(pixels);
+ const count=width*height,out=new Uint8Array(pixels),visited=new Uint8Array(count),queue=new Int32Array(count);
+ let head=0,tail=0;
+ const diff=(i:number)=>Math.max(Math.abs(pixels[i*4]-avg[0]),Math.abs(pixels[i*4+1]-avg[1]),Math.abs(pixels[i*4+2]-avg[2]));
+ const qualifies=(i:number)=>pixels[i*4+3]<25 || (diff(i)<55 && Math.max(pixels[i*4],pixels[i*4+1],pixels[i*4+2])<175);
+ const push=(i:number)=>{if(!visited[i]&&qualifies(i)){visited[i]=1;queue[tail++]=i;}};
+ for(let x=0;x<width;x++){push(x);push((height-1)*width+x);}
+ for(let y=1;y<height-1;y++){push(y*width);push(y*width+width-1);}
+ while(head<tail){
+  const i=queue[head++],x=i%width,y=(i-x)/width;
+  if(x)push(i-1);if(x+1<width)push(i+1);
+  if(y)push(i-width);if(y+1<height)push(i+width);
+ }
+ if(tail<count*.07 || tail>count*.985)return new Uint8Array(pixels);
+ for(let i=0;i<count;i++)if(visited[i]){
+  // A soft edge avoids abrupt dark halos around glass and fine detail.
+  const delta=diff(i),alpha=delta<30?0:Math.min(140,Math.round((delta-30)*5));
+  out[i*4+3]=Math.min(out[i*4+3],alpha);
+ }
+ return out;
+}

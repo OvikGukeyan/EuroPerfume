@@ -10,6 +10,7 @@ import { calcCartItemTotalPrice } from "./calc-cart-item-total-price";
 
 export type CartStateItem = {
   allowBackorder?: boolean;
+  promotionExcluded?: boolean;
   dayOffer?: boolean;
   discounted?: boolean;
   offerBoundary?: string | null;
@@ -42,6 +43,7 @@ export const getCartDetails = (data: CartDTO): ReturnProps => {
   const now = Date.now();
   const items = data.items.map((item) => ({
     allowBackorder: item.product.allowBackorder === true,
+    promotionExcluded: item.product.promotionExcluded === true,
     dayOffer: dayOfferActive(item.product, now),
     discounted: offerPrices(item.product, item.quantity, Boolean(item.product.productGroup?.onTap), now, true, item.packMl).discounted,
     offerBoundary: item.product.dayOfferEndsAt ? String(item.product.dayOfferEndsAt) : null,
@@ -56,7 +58,8 @@ export const getCartDetails = (data: CartDTO): ReturnProps => {
     variationId: item.variationId,
     name: item.product.name,
     brand: item.product.brand,
-    imageUrl: item.product.imageUrl[0] || item.variation?.imageUrl,
+    imageUrl: (item.product.bottleParentId!==null || item.product.productGroup?.labelDe==="Originalflakons")
+      ? `/api/bottle-photo/${item.productId}` : item.product.imageUrl[0] || item.variation?.imageUrl,
     variationName: item.variation?.name || "",
     productGroup: item.product?.productGroup,
     price: calcCartItemTotalPrice(

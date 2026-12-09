@@ -87,3 +87,7 @@
 .fragrance-brand-link:hover{text-decoration:underline;color:#304a3d}
 .fragrance-brand-link:focus-visible{outline:2px solid #795451;outline-offset:4px;border-radius:2px}
 @media(prefers-reduced-motion:reduce){.fragrance-brand-link{transition:none}}
+
+/* Full bottle packshots are already composited onto the same studio grey.
+   Do not multiply the background again on gallery render. */
+.fragrance-gallery img[src^="/api/bottle-photo/"]{mix-blend-mode:normal}

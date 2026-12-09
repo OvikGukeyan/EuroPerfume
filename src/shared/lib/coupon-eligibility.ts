@@ -20,7 +20,7 @@ export function couponQuote(lines: readonly CouponLine[], percent: number, code?
   if (!Number.isInteger(percent) || percent < 0 || percent > 100) throw new Error("Invalid coupon percentage");
   if (lines.some(l => !Number.isSafeInteger(l.grossCents) || l.grossCents < 0)) throw new Error("Invalid coupon line");
   const newsletter = isSubscriberOfferCode(code);
-  const eligible = (line: CouponLine) => newsletter ? subscriberEligible(line) : !line.excluded;
+  const eligible = (line: CouponLine) => !line.excluded && (newsletter ? subscriberEligible(line) : true);
   const eligibleCents = lines.filter(eligible).reduce((s,l) => s + l.grossCents,0);
   const excludedCents = lines.filter(l => !eligible(l)).reduce((s,l) => s + l.grossCents,0);
   const blackFriday = isBlackFridayCode(code);
