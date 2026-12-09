@@ -7,7 +7,7 @@ const host="thgjecpmxhqwfoknvjiu.supabase.co";
 function trusted(value:string):URL|null{
  try{
   const u=new URL(value);
-  return u.protocol==="https:"&&u.hostname===host&&!u.port&&!u.username&&!u.password&&u.pathname.startsWith("/storage/v1/object/public/images/full-bottles/")?u:null;
+  return u.protocol==="https:"&&u.hostname===host&&!u.port&&!u.username&&!u.password&&u.pathname.startsWith("/storage/v1/object/public/images/")?u:null;
  }catch{return null;}
 }
 export async function GET(_request:Request,{params}:{params:Promise<{id:string}>}){
@@ -15,8 +15,8 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
  if(!/^\d{1,10}$/.test(raw))return NextResponse.json({error:"NOT_FOUND"},{status:404});
  const id=Number(raw);
  try{
-  const product=await prisma.product.findUnique({where:{id},select:{imageUrl:true,bottleParentId:true}});
-  if(!product?.bottleParentId||!product.imageUrl[0])return NextResponse.json({error:"NOT_FOUND"},{status:404});
+  const product=await prisma.product.findUnique({where:{id},select:{imageUrl:true,bottleParentId:true,productGroup:{select:{labelDe:true}}}});
+  if(!product||(!product.bottleParentId&&product.productGroup.labelDe!=="Originalflakons")||!product.imageUrl[0])return NextResponse.json({error:"NOT_FOUND"},{status:404});
   // Old bottle image URLs outside the dedicated directory may still be our
   // public image bucket. Don't follow arbitrary remote URLs.
   const source=trusted(product.imageUrl[0]);
