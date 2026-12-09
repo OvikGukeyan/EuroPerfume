@@ -56,6 +56,8 @@ export const DashboardProduct: React.FC<Props> = ({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<ProductDeleteError>();
   const shownPrice = adminProductPrice(price, discountPrice);
+  const regularPrice = adminProductPrice(price, null);
+  const salePrice = adminProductPrice(null, discountPrice);
 
   const handleDelete = async () => {
     if (deleting) return;
@@ -203,7 +205,7 @@ export const DashboardProduct: React.FC<Props> = ({
       )}
       {deleteError && <p role="alert" className="mt-2 text-sm text-red-700">{deleteErrorLabels[deleteError]}</p>}
 
-      <div className="flex justify-between items-center mt-4">
+      <div className="flex flex-wrap justify-between items-center gap-2 mt-4">
         <span className="text-[20px]">
           {ru ? "Цена" : "Preis"}{" "}
           <b>{shownPrice == null ? "—" : `${formatMoney(shownPrice)} €`}</b>
@@ -211,15 +213,19 @@ export const DashboardProduct: React.FC<Props> = ({
         <form action={changeProductPrice} className="flex gap-2">
           <input
             type="text"
-            placeholder="0.00"
+            inputMode="decimal"
+            aria-label={ru ? "Обычная цена" : "Regulärer Preis"}
+            placeholder={regularPrice == null ? "—" : formatMoney(regularPrice)}
             name="price"
-            className="w-10 px-2 border"
+            className="w-16 px-1 border"
           />
           <input
             type="text"
-            placeholder="0.00"
+            inputMode="decimal"
+            aria-label={ru ? "Цена со скидкой" : "Aktionspreis"}
+            placeholder={salePrice == null ? "—" : formatMoney(salePrice)}
             name="discountPrice"
-            className="w-10 px-2 border border-red-500"
+            className="w-16 px-1 border border-red-500"
           />
           <Input type="hidden" name="id" value={id} />
           <SubmitPriceButton />

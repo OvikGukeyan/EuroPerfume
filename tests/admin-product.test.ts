@@ -41,3 +41,10 @@ test("product deletion leaves media intact and filters stale list and search res
   assert.match(text("src/shared/store/product.ts"), /products.filter\(\(product\) => !deletedProductIds.current|products.filter\(\(product\) => !deletedProductIds.has/);
   assert.match(text("src/app/[locale]/(dashboard)/products/page.tsx"), /combined.filter\(\(product\) => !deletedIds.current.has/);
 });
+
+test("the price form shows real price hints without resubmitting unchanged values", () => {
+  const component = readFileSync(new URL("../src/shared/components/shared/dashboard-product.tsx", import.meta.url), "utf8");
+  assert.match(component, /placeholder=\{regularPrice == null \? "—" : formatMoney\(regularPrice\)\}/);
+  assert.match(component, /placeholder=\{salePrice == null \? "—" : formatMoney\(salePrice\)\}/);
+  assert.doesNotMatch(component, /placeholder="0.00"|defaultValue=/);
+});
