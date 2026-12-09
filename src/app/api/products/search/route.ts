@@ -1,3 +1,4 @@
+import { outsideCatalogArchive } from "@/src/shared/lib/catalog-archive";
 import { fragranceName } from "@/src/shared/lib/full-bottle";
 import { prisma } from "@/prisma/prisma-client";
 import { getUserSession } from "@/src/shared/server-lib/get-user-session";
@@ -13,6 +14,7 @@ export async function GET(req: NextRequest) {
     const query = req.nextUrl.searchParams.get("query") || "";
     const products = await prisma.product.findMany({
       where: {
+        ...outsideCatalogArchive,
         bottleParentId: includeVariants ? undefined : null,
         OR: [
           {

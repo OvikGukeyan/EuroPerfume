@@ -1,3 +1,4 @@
+import { outsideCatalogArchive } from "@/src/shared/lib/catalog-archive";
 import { compareBrandProducts, hasDefaultBrandOrder } from "../lib/brand-listing-order";
 import { cataloguePrice } from "../lib/catalogue-price";
 import { fullBottleInclude, withBottleOptions } from "../lib/full-bottle";
@@ -152,6 +153,7 @@ export const findProducts = async (
       { fullBottles: { some: { available: true, OR: [{allowBackorder:true},{stockPieces:{gt:0}}], AND: [discounted] } } },
     ] };
     const whereClause = {
+      ...outsideCatalogArchive,
       brandId: { in: brands },
       gender: genders.length > 0 ? { in: genders as Gender[] } : undefined,
       classification:

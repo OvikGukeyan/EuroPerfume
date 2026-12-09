@@ -1,4 +1,6 @@
+import { outsideCatalogArchive, isArchivedCatalogProduct } from "@/src/shared/lib/catalog-archive";
 import { prisma } from "@/prisma/prisma-client";
+import { notFound } from "next/navigation";
 import { Link } from "@/src/i18n/navigation";
 import {
   Container,
@@ -15,10 +17,12 @@ export default async function Reviews({
   params: Promise<{ id: string }>;
 }) {
   const productId = Number((await params).id);
+  if (isArchivedCatalogProduct(productId)) return notFound();
 
   const product = await prisma.product.findFirst({
     where: {
       id: productId,
+      ...outsideCatalogArchive,
     },
     include: {
       variations: {
@@ -36,7 +40,7 @@ export default async function Reviews({
 
   const t = await getTranslations("Reviews");
 
-  if (!product) return null;
+  if (!product) return notFound();
   return (
     <Container>
       <Link href={`/product/${productId}`}>

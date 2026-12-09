@@ -1,3 +1,4 @@
+import { outsideCatalogArchive } from "@/src/shared/lib/catalog-archive";
 import 'server-only';
 import {prisma} from '@/prisma/prisma-client';
 import {volumes} from '../constants/perfume';
@@ -25,7 +26,7 @@ function assistantBottleImage(images:string[]):string|undefined {
 
 export async function storeAssistantCatalog():Promise<Fragrance[]> {
   const rows=await prisma.product.findMany({
-    where:{categoryId:1,bottleParentId:null,id:{notIn:catalogDraftProductIds},
+    where:{...outsideCatalogArchive,categoryId:1,bottleParentId:null,id:{notIn:catalogDraftProductIds},
       productGroupId:{in:[1,2,3,31]},
       OR:[{available:true},{fullBottles:{some:{available:true,stockPieces:{gt:0},id:{notIn:catalogDraftProductIds}}}}]},
     orderBy:{id:'asc'},

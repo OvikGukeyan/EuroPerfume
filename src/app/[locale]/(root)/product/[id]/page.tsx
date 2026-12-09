@@ -1,3 +1,4 @@
+import { outsideCatalogArchive, isArchivedCatalogProduct } from "@/src/shared/lib/catalog-archive";
 import { prisma } from "@/prisma/prisma-client";
 import { publicBottle, fragranceName, catalogDraftProductIds, isCatalogDraftProduct } from "@/src/shared/lib/full-bottle";
 import { notFound, redirect } from "next/navigation";
@@ -18,11 +19,11 @@ export default async function Product({
   searchParams: Promise<{bottle?:string}>;
 }) {
   const productId = Number((await params).id);
-  if (isCatalogDraftProduct(productId)) return notFound();
+  if (isCatalogDraftProduct(productId) || isArchivedCatalogProduct(productId)) return notFound();
   const product = await prisma.product.findFirst({
-    where: { id: productId },
+    where: { id: productId, ...outsideCatalogArchive },
     include: {
-      fullBottles: {where:{id:{notIn:catalogDraftProductIds}},select:{id:true,volume:true,price:true,discountPrice:true,imageUrl:true,stockPieces:true,allowBackorder:true,available:true,dayOfferStartsAt:true,dayOfferEndsAt:true,translations:{select:{language:true,activeIngredients:true}}}},
+      fullBottles: {where:{id:{notIn:catalogDraftProductIds},...outsideCatalogArchive},select:{id:true,volume:true,price:true,discountPrice:true,imageUrl:true,stockPieces:true,allowBackorder:true,available:true,dayOfferStartsAt:true,dayOfferEndsAt:true,translations:{select:{language:true,activeIngredients:true}}}},
       productGroup: true,
       variations: {
         where: {
