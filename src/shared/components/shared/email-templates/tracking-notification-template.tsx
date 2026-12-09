@@ -69,7 +69,7 @@ export const TrackingNotificationTemplate: React.FC<Props> = ({
             <p style={{ fontSize: 12, letterSpacing: 0.6, fontWeight: 700, color: "#545954", marginBottom: 6 }}>DHL-SENDUNGSNUMMER</p>
             <p style={{ fontSize: 20, fontWeight: 700, overflowWrap: "anywhere", margin: "0 0 16px" }}>{trackingNumber}</p>
             <table role="presentation" width="100%" cellPadding="0" cellSpacing="0">
-              <tbody><tr><td align="center" bgColor="#FFE28A" style={{ borderRadius: 8 }}>
+              <tbody><tr><td align="center" style={{ backgroundColor: "#FFE28A", borderRadius: 8 }}>
                 <a href={trackingUrl} target="_blank" rel="noopener noreferrer" title="DHL-Sendungsverfolgung" style={{ color: "#282212", display: "block", padding: "15px 8px", fontSize: 16, fontWeight: 700, textDecoration: "none" }}>{message.action}</a>
               </td></tr></tbody>
             </table>
