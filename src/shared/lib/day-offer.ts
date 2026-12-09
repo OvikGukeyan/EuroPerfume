@@ -20,7 +20,7 @@ export type DayOfferWindow = {
   dayOfferEndsAt?: Date | string | null;
 };
 export type PriceSource = DayOfferWindow & {
-  price: unknown; discountPrice?: unknown;
+  price: unknown; discountPrice?: unknown; promotionExcluded?: boolean | null;
 };
 export const DAY_OFFER_PERCENT = 10;
 
@@ -42,12 +42,13 @@ export function offerPrices(product: PriceSource, quantity: number, onTap: boole
     return {...unit, regular: Math.round(unit.regular * 100) * count / 100, effective: Math.round(unit.effective * 100) * count / 100};
   }
   const regular = linePrice(Number(product.price), quantity, onTap);
-  const sale = Number(product.discountPrice);
+  const sale = product.promotionExcluded ? 0 : Number(product.discountPrice);
   const existing = sale > 0 && sale < Number(product.price) ? linePrice(sale, quantity, onTap) : regular;
   // Apply to the complete selling price, including the atomizer. Never stack.
-  const day = dayOfferActive(product, now) ? Math.round(Math.round(regular * 100) * 90 / 100) / 100 : regular;
+  const dayEligible = !product.promotionExcluded && dayOfferActive(product, now);
+  const day = dayEligible ? Math.round(Math.round(regular * 100) * 90 / 100) / 100 : regular;
   const effective = Math.min(existing, day);
-  return { regular: applyCatalogVat ? catalogGrossPrice(regular, now) : regular, effective: applyCatalogVat ? catalogGrossPrice(effective, now) : effective, discounted: effective < regular, dayOffer: dayOfferActive(product, now) && day <= existing };
+  return { regular: applyCatalogVat ? catalogGrossPrice(regular, now) : regular, effective: applyCatalogVat ? catalogGrossPrice(effective, now) : effective, discounted: effective < regular, dayOffer: dayEligible && day <= existing };
 }
 export function berlinOfferTime(value: string): Date {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) throw new Error("Укажите дату и время по Германии");
