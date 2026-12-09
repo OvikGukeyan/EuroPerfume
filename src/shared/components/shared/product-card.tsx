@@ -4,7 +4,7 @@ import { isSecretBox, type SecretBoxDirection } from "../../lib/secret-box";
 import { hasPreVatPriceHistory, offerPrices, type DayOfferWindow } from "../../lib/day-offer";
 import { useDayOfferClock } from "../../hooks/use-day-offer";
 import "./compact-product-card.css";
-import { BottleOption, unitPricePerLitre } from "../../lib/full-bottle";
+import { BottleOption, isNormalizedBottlePhoto, unitPricePerLitre } from "../../lib/full-bottle";
 import { FragranceFormatPicker } from "./fragrance-format-picker";
 
 import { formatMoney, formatUnitPrice } from "@/src/shared/lib/money";
@@ -136,7 +136,7 @@ export const ProductCard: React.FC<Props> = ({
     <article className={cn("home-product compact-product catalogue-product", className)}>
       <div className="home-product-photo">
         <Link href={`/product/${id}`} aria-label={`${brand.name} ${name}`}>
-          {image ? <Image style={{ scale: cataloguePackshotScale(image) }} src={image} alt={`${brand.name} ${name}`} fill sizes="(max-width: 767px) 46vw, (max-width: 1400px) 23vw, 300px" /> : <span className="flex h-full items-center justify-center text-sm text-neutral-500">{locale === "ru" ? "Фото уточняется" : "Foto wird ergänzt"}</span>}
+          {image ? <Image style={{ scale: cataloguePackshotScale(image), mixBlendMode: isNormalizedBottlePhoto(image) ? "normal" : undefined }} unoptimized={isNormalizedBottlePhoto(image)} src={image} alt={`${brand.name} ${name}`} fill sizes="(max-width: 767px) 46vw, (max-width: 1400px) 23vw, 300px" /> : <span className="flex h-full items-center justify-center text-sm text-neutral-500">{locale === "ru" ? "Фото уточняется" : "Foto wird ergänzt"}</span>}
         </Link>
         <button type="button" className="home-product-heart" onClick={onToggleFavorite} aria-pressed={isFavorite} aria-label={locale === "ru" ? (isFavorite ? `Удалить ${name} из избранного` : `Добавить ${name} в избранное`) : (isFavorite ? `${name} aus Favoriten entfernen` : `${name} zu Favoriten hinzufügen`)}>
           {isFavorite ? <HeartBlack /> : <Heart />}

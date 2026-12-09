@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { EmblaOptionsType } from "embla-carousel";
 import useEmblaCarousel from "embla-carousel-react";
+import { isNormalizedBottlePhoto } from "../../lib/full-bottle";
 import { cn } from "@/src/lib/utils";
 import type { MediaItem } from "./choose-product-form";
 import { PlayCircle } from "lucide-react";
@@ -53,7 +54,7 @@ export const ProductCarousel: React.FC<PropType> = ({
           {slide.type === "video" ? <video src={slide.url} preload="none" controls playsInline
             style={{ display: "block", width: "100%", height: "100%", objectFit: "contain", padding: 24, boxSizing: "border-box" }} /> :
             <img src={slide.url} alt={alt} decoding="async"
-              style={{ display: "block", width: "100%", height: "100%", maxHeight: "100%", objectFit: "contain", padding: 24, boxSizing: "border-box", mixBlendMode: "multiply" }} />}
+              style={{ display: "block", width: "100%", height: "100%", maxHeight: "100%", objectFit: "contain", padding: 24, boxSizing: "border-box", mixBlendMode: isNormalizedBottlePhoto(slide.url) ? "normal" : "multiply" }} />}
         </div>)}
       </div>
     </div>
@@ -62,7 +63,7 @@ export const ProductCarousel: React.FC<PropType> = ({
         aria-label={slide.type === "video" ? "Video" : alt + " · " + (index + 1)}
         aria-pressed={index === selectedIndex} onClick={() => api?.scrollTo(index)}
         style={{ flex: "0 0 44px", width: 44, height: 44, overflow: "hidden", border: index === selectedIndex ? "1px solid #333" : "1px solid #d4d4d4", borderRadius: 4, padding: 3 }}>
-        {slide.type === "video" ? <PlayCircle size={28} /> : <img src={slide.url} alt="" style={{ display: "block", width: "100%", height: "100%", objectFit: "contain", mixBlendMode: "multiply" }} />}
+        {slide.type === "video" ? <PlayCircle size={28} /> : <img src={slide.url} alt="" style={{ display: "block", width: "100%", height: "100%", objectFit: "contain", mixBlendMode: isNormalizedBottlePhoto(slide.url) ? "normal" : "multiply" }} />}
       </button>)}
     </div>}
   </div>;

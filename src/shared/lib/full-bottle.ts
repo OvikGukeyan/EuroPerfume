@@ -6,6 +6,25 @@ export const isCatalogDraftProduct = (id: number) => catalogDraftProductIds.incl
 
 export const bottleGroup = { labelRu: "Полные флаконы", labelDe: "Originalflakons" } as const;
 
+const bottleStorageHost = "thgjecpmxhqwfoknvjiu.supabase.co";
+export function ownBottlePhotoUrl(value: string): URL | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === bottleStorageHost &&
+      !url.port && !url.username && !url.password &&
+      url.pathname.startsWith("/storage/v1/object/public/images/") ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+export function bottlePhotoSrc(id: number, original?: string | null): string {
+  if (!original) return "";
+  return ownBottlePhotoUrl(original) ? `/api/bottle-photo/${id}?v=2` : original;
+}
+
+export const isNormalizedBottlePhoto = (url: string) => url.startsWith("/api/bottle-photo/");
+
 export type IngredientTranslation = { language: string; activeIngredients?: string | null };
 export type BottleOption = DayOfferWindow & {
   ingredients?: IngredientTranslation[];
@@ -24,7 +43,7 @@ export function bottleFields(ml: string, price: string, stock: string) {
 }
 
 export function publicBottle(p: { id:number; volume:string|null; price:{toString():string}; discountPrice?:{toString():string}|null; promotionExcluded?:boolean; stockPieces:number; available:boolean; allowBackorder?:boolean; imageUrl:string[]; translations?: IngredientTranslation[] } & DayOfferWindow): BottleOption {
-  return { ...(p.translations ? {ingredients:p.translations.map(t=>({language:t.language,activeIngredients:t.activeIngredients}))} : {}), stock:p.stockPieces, dayOfferStartsAt:p.dayOfferStartsAt, dayOfferEndsAt:p.dayOfferEndsAt, regularPrice:Number(p.price), discountPrice:p.promotionExcluded?undefined:p.discountPrice ? Number(p.discountPrice) : undefined, promotionExcluded:p.promotionExcluded===true, id:p.id, ml:Number(p.volume), price:Number(p.promotionExcluded?p.price:(p.discountPrice ?? p.price)), image:p.imageUrl[0] ? `/api/bottle-photo/${p.id}` : "", allowBackorder:p.allowBackorder === true, available:p.available && (p.allowBackorder === true || p.stockPieces > 0) };
+  return { ...(p.translations ? {ingredients:p.translations.map(t=>({language:t.language,activeIngredients:t.activeIngredients}))} : {}), stock:p.stockPieces, dayOfferStartsAt:p.dayOfferStartsAt, dayOfferEndsAt:p.dayOfferEndsAt, regularPrice:Number(p.price), discountPrice:p.promotionExcluded?undefined:p.discountPrice ? Number(p.discountPrice) : undefined, promotionExcluded:p.promotionExcluded===true, id:p.id, ml:Number(p.volume), price:Number(p.promotionExcluded?p.price:(p.discountPrice ?? p.price)), image:bottlePhotoSrc(p.id, p.imageUrl[0]), allowBackorder:p.allowBackorder === true, available:p.available && (p.allowBackorder === true || p.stockPieces > 0) };
 }
 
 // Use the selling price of the selected format; invalid volumes must never produce NaN.

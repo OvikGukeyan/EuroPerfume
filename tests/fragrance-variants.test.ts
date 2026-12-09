@@ -10,7 +10,7 @@ test('bottle-only canonical SKU remains selectable together with its child; IDs 
  const parent={...row(656,100,125.5),name:'Gran Ballo · Originalflakon 100 ml',productGroupId:31,fullBottles:[row(657,30,60)]};
  const p=withBottleOptions(parent);
  assert.equal(p.name,'Gran Ballo');
- assert.deepEqual(p.bottles.map(b=>[b.id,b.ml,b.image]),[[657,30,'/api/bottle-photo/657'],[656,100,'/api/bottle-photo/656']]);
+ assert.deepEqual(p.bottles.map(b=>[b.id,b.ml,b.image]),[[657,30,'https://example.com/657.png'],[656,100,'https://example.com/656.png']]);
  assert.equal(p.price,125.5);
  assert.equal(cataloguePrice({...p,productGroup:{onTap:false}}).effective,60);
 });

@@ -1,3 +1,4 @@
+import { bottlePhotoSrc } from "./full-bottle";
 import { secretBoxDirectionFor, type SecretBoxDirection } from "./secret-box";
 import { dayOfferActive, offerPrices } from "./day-offer";
 import { TAX_SETTINGS } from "../../config/tax";
@@ -58,8 +59,8 @@ export const getCartDetails = (data: CartDTO): ReturnProps => {
     variationId: item.variationId,
     name: item.product.name,
     brand: item.product.brand,
-    imageUrl: (item.product.bottleParentId!==null || item.product.productGroup?.labelDe==="Originalflakons")
-      ? `/api/bottle-photo/${item.productId}` : item.product.imageUrl[0] || item.variation?.imageUrl,
+    imageUrl: (item.product.bottleParentId != null || item.product.productGroup?.labelDe==="Originalflakons")
+      ? bottlePhotoSrc(item.productId, item.product.imageUrl[0] || item.variation?.imageUrl) : item.product.imageUrl[0] || item.variation?.imageUrl,
     variationName: item.variation?.name || "",
     productGroup: item.product?.productGroup,
     price: calcCartItemTotalPrice(
