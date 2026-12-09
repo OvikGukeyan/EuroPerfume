@@ -28,6 +28,7 @@ import {
   createCharacteristicsArray,
 } from "@/src/shared/lib";
 import { Rating } from "./rating";
+import { shopifyProductReviewHref } from "@/src/shared/lib/shopify-product-review-links";
 import { useLocale, useTranslations } from "next-intl";
 import { useCartStore } from "../../store";
 import toast from "react-hot-toast";
@@ -149,6 +150,8 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
   ].map(g=>({...g,notes:product.productNotes.filter(n=>n.noteType===g.type).map(n=>n.note)}));
   const concentrationName=concentrations.find(c=>c.value===product.concentration)?.name;
   const selectedMl=bottle?.ml ?? (product.productGroup.onTap ? volume : Number(product.volume));
+  const shopifyReviewId = bottle?.id ?? (!product.productGroup.onTap ? product.id : null);
+  const shopifyReviewHref = shopifyReviewId === null ? null : shopifyProductReviewHref(shopifyReviewId, locale);
   const unavailableBottle = bottle ? !bottle.available : !product.productGroup.onTap && product.categoryId === 1 && !product.available;
   const inquiryHref = unavailableBottle ? bottleInquiry({id:bottle?.id ?? product.id,name:`${product.brand.name} ${product.name}`,ml:selectedMl,locale}) : null;
   const unitPrice=unitPricePerLitre(finalDiscountPrice ?? finalPrice,selectedMl);
@@ -180,6 +183,7 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
           {bottle && <p className="fragrance-disclosure">{ru?"Полный оригинальный флакон · ":"Originalflakon · "}{bottle.ml} ml</p>}
           {bottle?.promotionExcluded && <p className="fragrance-disclosure" role="note">{ru?"На этот оригинальный флакон скидки, промокоды и списание бонусов не распространяются.":"Für diesen Originalflakon gelten keine Rabatte, Gutscheine oder Punkteeinlösung."}</p>}
           <p className="fragrance-disclosure">{ru?"Артикул: ":"Artikelnummer: "}EP-{bottle?.id ?? product.id}</p>
+          {shopifyReviewHref && <a href={shopifyReviewHref} target="_blank" rel="noopener noreferrer" className="text-sm underline underline-offset-4">{ru ? "Читать или оставить отзыв на europerfume.eu" : "Bewertung auf europerfume.eu lesen oder schreiben"}</a>}
           {bottle && <p className="fragrance-disclosure" role="status">{(bottle.stock ?? 0)>0 ? (ru?"В наличии":"Auf Lager") : (ru?"По запросу":"Auf Anfrage")}</p>}
           <div aria-live="polite">{showPriceComparison && priced.dayOffer && <p className="mb-2 text-sm font-medium">{ru ? "Товар дня −10%" : "Tagesangebot −10%"}</p>}<p className="fragrance-price">{formatMoney(finalDiscountPrice ?? finalPrice)} €</p>{showPriceComparison && finalDiscountPrice!=null && <del aria-label={ru ? "Низшая цена за 30 дней" : "Niedrigster Preis der letzten 30 Tage"} className="text-sm text-neutral-500">{formatMoney(finalPrice)} €</del>}{unitPrice!==null && <p className="fragrance-unit">({formatUnitPrice(unitPrice)} € / 1 l)</p>}{showPriceComparison && priced.dayOffer && <p className="mt-1 text-[10px] text-neutral-500">{ru ? "Низшая цена за 30 дней: " : "Niedrigster Preis der letzten 30 Tage: "}{formatMoney(finalPrice)} €</p>}<TaxPriceNotice gross={finalDiscountPrice ?? finalPrice}/><p className="fragrance-disclosure"><Link href="/delivery-and-payment">{ru?"Дополнительно доставка — условия и стоимость":"Zzgl. Versand — Kosten und Lieferbedingungen"}</Link></p></div>
           {inquiryHref ? <div className="space-y-3">
