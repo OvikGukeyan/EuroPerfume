@@ -30,6 +30,7 @@ function BottleFields({parentId,bottle}:{parentId:number;bottle?:BottleAdminOpti
       <label>Остаток в штуках<input className={field} name="stock" type="number" min="0" max="999999" step="1" required defaultValue={bottle?.stock} placeholder="0"/></label>
     </div>
     {perLitre!==null && preview.price && <p className="text-sm text-neutral-600">Цена за литр рассчитывается автоматически: {formatMoney(perLitre)} €/l</p>}
+    <label className="flex items-start gap-2 rounded-md border border-stone-200 p-3 text-sm"><input type="checkbox" name="promotionExcluded" defaultChecked={bottle?.promotionExcluded===true} className="mt-1 h-4 w-4"/> <span><strong>Без скидок и акций</strong><span className="block text-stone-500">На этот оригинальный флакон не распространяются промокоды, персональные скидки, списание бонусов и распродажи. Отливанты не затрагиваются.</span></span></label>
     <div className="flex flex-wrap items-center gap-3">{bottle?.image && <img src={bottle.image} alt="Фото флакона" width={58} height={58} className="rounded border object-contain"/>}
       <label className="text-sm">Фото флакона<input className="mt-1 block max-w-full" type="file" name="photo" required={!bottle} accept="image/jpeg,image/png,image/webp,image/heic,.heic"/></label>
     </div>
