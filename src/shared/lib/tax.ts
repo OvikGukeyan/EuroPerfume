@@ -32,7 +32,7 @@ const amountSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 export const pricingSchema = z.object({
   version: z.literal(1), country: z.string(), capturedAt: z.string().datetime(), policy: policySchema, subscriberOffer: z.literal(true).optional(),
   subtotalGrossCents: amountSchema, shippingGrossCents: amountSchema, discountGrossCents: amountSchema, loyaltyDiscountCents: amountSchema.optional(), totalGrossCents: amountSchema,
-  lines: z.array(z.object({ productId: z.number().int(), variationId: z.number().int().nullable(), title: z.string(), secretBoxDirection: z.enum(secretBoxDirections).optional(), quantity: z.number().int().positive(), packMl: z.number().int().positive().nullish(), onTap: z.boolean(), grossCents: amountSchema, regularGrossCents: amountSchema.optional(), dayOfferPercent: z.literal(10).optional(), couponExcluded: z.boolean().optional(), newsletterPerfume: z.boolean().optional() })),
+  lines: z.array(z.object({ productId: z.number().int(), variationId: z.number().int().nullable(), title: z.string(), secretBoxDirection: z.enum(secretBoxDirections).optional(), quantity: z.number().int().positive(), packMl: z.number().int().positive().nullish(), onTap: z.boolean(), grossCents: amountSchema, regularGrossCents: amountSchema.optional(), dayOfferPercent: z.literal(10).optional(), couponExcluded: z.boolean().optional(), promotionExcluded:z.boolean().optional(), newsletterPerfume: z.boolean().optional() })),
 });
 export type PricingSnapshot = z.infer<typeof pricingSchema>;
 const BOX_PREFIX = "Aroma Box · ";
@@ -72,6 +72,7 @@ export function capturePricing(
       ...(direction ? {secretBoxDirection: direction} : {}),
       quantity:item.quantity, ...(item.packMl ? {packMl:item.packMl} : {}), onTap, grossCents:cents(price.effective),
       couponExcluded,
+      ...(item.product.promotionExcluded ? {promotionExcluded:true} : {}),
       ...(isSubscriberOfferCode(couponCode)?{newsletterPerfume:newsletterPerfume(item.product.categoryId,item.productId,isAromaBoxItem(productName))}:{}),
       ...(price.dayOffer ? {regularGrossCents:cents(price.regular),dayOfferPercent:10 as const} : {})
     };
