@@ -177,7 +177,7 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
           {!bottle && product.productGroup.onTap && <div><p className="fragrance-volume-label">{ru?"Выберите объём":"Größe wählen"}</p><VolumeSelection className="fragrance-volumes" volume={volume} setVolume={setVolume} volumes={[...volumes]}/></div>}
           {!bottle && product.productGroup.onTap && product.available && <DecantQuantityPicker count={packCount} volume={volume} onChange={setPackCount} unitPrice={priced.effective}/>}
           {!bottle && product.productGroup.onTap && <p className="fragrance-disclosure">{ru?"Отливант из оригинального флакона. Не является официальным пробником производителя.":"Duftabfüllung aus einem Originalflakon. Keine offizielle Herstellerprobe."}</p>}
-          {bottle && <p className="fragrance-disclosure">{ru?"Полный оригинальный флакон · ":"Originalflakon · "}{bottle.ml} ml</p>
+          {bottle && <p className="fragrance-disclosure">{ru?"Полный оригинальный флакон · ":"Originalflakon · "}{bottle.ml} ml</p>}
           {bottle?.promotionExcluded && <p className="fragrance-disclosure" role="note">{ru?"На этот оригинальный флакон скидки, промокоды и списание бонусов не распространяются.":"Für diesen Originalflakon gelten keine Rabatte, Gutscheine oder Punkteeinlösung."}</p>}
           <p className="fragrance-disclosure">{ru?"Артикул: ":"Artikelnummer: "}EP-{bottle?.id ?? product.id}</p>
           {bottle && <p className="fragrance-disclosure" role="status">{(bottle.stock ?? 0)>0 ? (ru?"В наличии":"Auf Lager") : (ru?"По запросу":"Auf Anfrage")}</p>}
