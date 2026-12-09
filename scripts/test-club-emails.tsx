@@ -21,6 +21,24 @@ assert.doesNotMatch(renderToStaticMarkup(createElement(UserVerificationTemplate,
 checkGerman("password",renderToStaticMarkup(createElement(PasswordResetTemplate,{code:"TESTCODE"})),["Passwort zurücksetzen","Neues Passwort"]);
 checkGerman("payment",renderToStaticMarkup(createElement(PayOrderTemplate,{orderId:99,totalAmount:40,paymentUrl:"https://example.invalid/pay"})),["Zahlung zu Bestellung","40"]);
 checkGerman("tracking",renderToStaticMarkup(createElement(TrackingNotificationTemplate,{orderId:99,trackingNumber:"12345"})),["Versandinformationen","Sendungsverfolgung"]);
+const shipmentMarkup = (stage?: "prepared" | "in_transit" | "delivered") =>
+ renderToStaticMarkup(createElement(TrackingNotificationTemplate,{
+  orderId:99,trackingNumber:"12345&x=1",stage,items:[{name:"Sample fragrance",quantity:2}]
+ }));
+const preparedShipment=shipmentMarkup();
+assert.match(preparedShipment,/assets\/logo\.png/);
+assert.match(preparedShipment,/piececode=12345%26x%3D1/);
+assert.match(preparedShipment,/#FFF0BB/i);
+assert.match(preparedShipment,/möglicherweise noch nicht übernommen/);
+assert.match(preparedShipment,/Sample fragrance/);
+assert.doesNotMatch(preparedShipment,/#DCF3DE|DHL hat die Zustellung bestätigt|DHL hat Ihre Sendung übernommen/i);
+const transitShipment=shipmentMarkup("in_transit");
+assert.match(transitShipment,/DHL hat Ihre Sendung übernommen/);
+assert.doesNotMatch(transitShipment,/#DCF3DE/i);
+const deliveredShipment=shipmentMarkup("delivered");
+assert.match(deliveredShipment,/#DCF3DE/i);
+assert.match(deliveredShipment,/DHL hat die Zustellung bestätigt/);
+assert.doesNotMatch(deliveredShipment,/Zustelloptionen bei DHL prüfen/);
 const pricing={version:1 as const,country:"DEU",capturedAt:"2026-11-21T12:00:00.000Z",policy:{mode:"exempt" as const,rateBasisPoints:0},subtotalGrossCents:6000,shippingGrossCents:0,discountGrossCents:600,loyaltyDiscountCents:500,totalGrossCents:4900,lines:[{productId:1,variationId:null,title:"Test Parfum",quantity:1,onTap:false,grossCents:6000}]};
 checkGerman("order",renderToStaticMarkup(createElement(OrderSuccessTemplate,{orderId:99,orderDate:"21.11.2026",total:49,items:[],pricing})),["Bestelldetails","EURO PERFUME CLUB Punkte","49.00"]);
 const source=(path:string)=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
