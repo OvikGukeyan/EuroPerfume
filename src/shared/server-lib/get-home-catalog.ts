@@ -1,3 +1,4 @@
+import { outsideCatalogArchive } from "@/src/shared/lib/catalog-archive";
 import { fullBottleInclude, withBottleOptions } from "../lib/full-bottle";
 import "server-only";
 import type { Prisma } from "@prisma/client";
@@ -22,7 +23,7 @@ export async function getHomeCatalog(cursor?: number, options: { sale?: boolean 
     { fullBottles: { some: { available: true, OR: [{allowBackorder:true},{stockPieces:{gt:0}}], AND: [salePrice] } } },
   ] } : { OR: [{ available: true }, { fullBottles: { some: { available: true, OR: [{allowBackorder:true},{stockPieces:{gt:0}}] } } }] };
   const rows = await prisma.product.findMany({
-    where: { bottleParentId: null, AND: [eligible], ...(cursor ? { id: { lt: cursor } } : {}) },
+    where: { ...outsideCatalogArchive, bottleParentId: null, AND: [eligible], ...(cursor ? { id: { lt: cursor } } : {}) },
     orderBy: { id: "desc" },
     take: 25,
     include: {

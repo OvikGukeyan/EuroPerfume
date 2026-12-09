@@ -1,3 +1,4 @@
+import { outsideCatalogArchive, isArchivedCatalogProduct } from "@/src/shared/lib/catalog-archive";
 import { fullBottleInclude, withBottleOptions } from "@/src/shared/lib/full-bottle";
 import { prisma } from "@/prisma/prisma-client";
 import { findOrCreateFavorites } from "@/src/shared/server-lib/find-or-creatre-favorites";
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest) {
       },
       include: {
         items: {
+          where: { product: { is: outsideCatalogArchive } },
           orderBy: {
             createdAt: "desc",
           },
@@ -54,6 +56,10 @@ export async function POST(req: NextRequest) {
     const productId=typeof body==="number"?body:body?.productId;
     const selected=typeof body?.selected==="boolean"?body.selected:undefined;
     if(!Number.isSafeInteger(productId)||productId<=0) return NextResponse.json({message:"Invalid product"},{status:400});
+    if (selected !== false) {
+      const product = await prisma.product.findUnique({where:{id:productId},select:{brand:{select:{name:true}}}});
+      if (isArchivedCatalogProduct(productId, product?.brand.name)) return NextResponse.json({message:"Product not found"},{status:404});
+    }
     const favorites = await findOrCreateFavorites(token);
     await prisma.$transaction(async tx=>{
     await tx.$queryRaw`SELECT id FROM public."Favorites" WHERE id=${favorites.id} FOR UPDATE`;
@@ -87,6 +93,7 @@ export async function POST(req: NextRequest) {
       },
       include: {
         items: {
+          where: { product: { is: outsideCatalogArchive } },
           orderBy: {
             createdAt: "desc",
           },

@@ -1,4 +1,5 @@
 "use server";
+import { isArchivedBrand, isArchivedCatalogProduct } from "@/src/shared/lib/catalog-archive";
 import { productDeletionBlocker, type ProductDeleteResult } from "@/src/shared/lib/admin-product";
 import { isSubscriberOfferCode } from "@/src/shared/lib/subscriber-offer";
 import { cartPackMl } from "@/src/shared/lib/decant-pack";
@@ -839,6 +840,8 @@ export async function createProduct(
     }
 
     const parsedData = parseProductFormData(formData);
+    const selectedBrand = await prisma.brand.findUnique({where:{id:Number(parsedData.brand)},select:{name:true}});
+    if (isArchivedBrand(selectedBrand?.name)) throw new Error("Марка снята с продажи.");
 
     if ((await prisma.productGroup.findUnique({where:{id:parsedData.productGroupId}}))?.labelDe===bottleGroup.labelDe) throw new Error("Добавьте флакон через карточку аромата.");
     const imageUploads = await Promise.all(
@@ -1028,6 +1031,7 @@ export async function updateProduct(
       where: { id },
       include: {
         variations: true,
+        brand: { select: { name: true } },
       },
     });
     if (!product) {
@@ -1036,6 +1040,9 @@ export async function updateProduct(
 
     if(product.bottleParentId) throw new Error("Используйте раздел полных флаконов.");
     const parsedData = parseProductFormData(formData);
+    const selectedBrand = await prisma.brand.findUnique({where:{id:Number(parsedData.brand)},select:{name:true}});
+    if (isArchivedBrand(selectedBrand?.name)) throw new Error("Марка снята с продажи.");
+    if (isArchivedCatalogProduct(id, product.brand.name)) throw new Error("Карточка находится в архиве.");
     if ((await prisma.productGroup.findUnique({where:{id:parsedData.productGroupId}}))?.labelDe===bottleGroup.labelDe) throw new Error("Добавьте флакон через карточку аромата.");
 
     if (parsedData.video && product.videoUrl) {
@@ -1323,10 +1330,12 @@ export async function deleteProduct(id: number): Promise<ProductDeleteResult> {
       where: { id },
       select: {
         bottleParentId: true,
+        brand: { select: { name: true } },
         _count: { select: { fullBottles: true, OrderItem: true, StockMovement: true, supplyItems: true } },
       },
     });
     if (!product) return { ok: false, reason: "NOT_FOUND" };
+    if (isArchivedCatalogProduct(id, product.brand.name)) return { ok: false, reason: "HISTORY_LINKED" };
     const blocker = productDeletionBlocker(product);
     if (blocker) return { ok: false, reason: blocker };
 
@@ -1420,11 +1429,14 @@ export async function toggleProductAvailability(
 
     const product = await prisma.product.findUnique({
       where: { id },
+      include: { brand: { select: { name: true } } },
     });
 
     if (!product) {
       throw new Error("Product not found");
     }
+
+    if (available && isArchivedCatalogProduct(id, product.brand.name)) throw new Error("Марка снята с продажи.");
 
     await prisma.product.update({
       where: { id },

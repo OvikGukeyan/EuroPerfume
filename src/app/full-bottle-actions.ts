@@ -1,4 +1,5 @@
 "use server";
+import { isArchivedCatalogProduct } from "@/src/shared/lib/catalog-archive";
 import { prisma } from "@/prisma/prisma-client";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
@@ -11,7 +12,8 @@ export async function saveFullBottle(parentId: number, id: number|null, form: Fo
   const session = await getUserSession();
   const admin = session && await prisma.user.findUnique({where:{id:Number(session.id)},select:{role:true}});
   if (admin?.role !== "ADMIN") return {ok:false,message:"Доступ только для администратора."};
-  const parent = await prisma.product.findUnique({where:{id:parentId},include:{productGroup:true}});
+  const parent = await prisma.product.findUnique({where:{id:parentId},include:{productGroup:true,brand:{select:{name:true}}}});
+  if (parent && isArchivedCatalogProduct(parent.id, parent.brand.name)) return {ok:false,message:"Марка снята с продажи."};
   if (!parent?.productGroup.onTap || parent.bottleParentId !== null)
     return {ok:false,message:"Выберите карточку отливанта."};
   let values;
