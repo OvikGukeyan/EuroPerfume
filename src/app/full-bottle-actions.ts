@@ -4,6 +4,7 @@ import { prisma } from "@/prisma/prisma-client";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { supabase } from "@/src/lib/supabase";
+import {normalizeBottlePhoto} from "@/src/shared/server-lib/bottle-photo";
 import { bottleFields, bottleGroup } from "@/src/shared/lib/full-bottle";
 import { getUserSession } from "@/src/shared/server-lib/get-user-session";
 
@@ -33,16 +34,18 @@ export async function saveFullBottle(parentId: number, id: number|null, form: Fo
       if (photo.size > 3*1024*1024 || photo.type !== "image/webp" ||
           String.fromCharCode(...bytes.slice(0,4))!=="RIFF" || String.fromCharCode(...bytes.slice(8,12))!=="WEBP")
         throw new BottleError("Не удалось прочитать фото. Попробуйте JPG, PNG или WebP.");
+      const normalized=await normalizeBottlePhoto(Buffer.from(await photo.arrayBuffer()));
       const key = "full-bottles/"+crypto.randomUUID()+".webp";
       const bucket = supabase.storage.from("images");
-      const upload = await bucket.upload(key,photo,{contentType:"image/webp",upsert:false});
+      const upload = await bucket.upload(key,normalized,{contentType:"image/webp",upsert:false});
       if (upload.error) throw new BottleError("Фото не загрузилось. Данные не изменены.");
       path=key; url=bucket.getPublicUrl(key).data.publicUrl;
     }
     await prisma.$transaction(async tx=>{
       const group=await tx.productGroup.upsert({where:{labelDe:bottleGroup.labelDe},create:{...bottleGroup,categoryId:parent.categoryId,onTap:false},update:{}});
       if (group.onTap || group.categoryId!==parent.categoryId) throw new BottleError("Проверьте группу полных флаконов.");
-      const data={name:parent.name.trim()+" · Originalflakon "+ml+" ml",volume:String(ml),price,discountPrice:null,
+      const promotionExcluded=form.get("promotionExcluded")==="on";
+      const data={name:parent.name.trim()+" · Originalflakon "+ml+" ml",volume:String(ml),price,discountPrice:null,promotionExcluded,
         stockPieces:stock,available:old?.allowBackorder === true || stock>0,imageUrl:[url],brandId:parent.brandId,gender:parent.gender,concentration:parent.concentration,
         categoryId:parent.categoryId,productGroupId:group.id};
       if (!old) {
