@@ -84,6 +84,8 @@ export async function dhlCreateOrder(
     where: { id: orderId },
     select: {
       id: true,
+      email: true,
+      items: { orderBy: { id: "asc" }, select: { name: true, quantity: true } },
       shipments: {
         where: { carrier: "DHL", status: { not: "CANCELED" } },
         take: 1,
@@ -229,6 +231,8 @@ export async function dhlCreateOrder(
       TrackingNotificationTemplate({
         orderId: shipment.orderId,
         trackingNumber: shipmentNo,
+        stage: "prepared",
+        items: order.email.trim().toLowerCase() === body.email.trim().toLowerCase() ? order.items : [],
       }),
     );
 
