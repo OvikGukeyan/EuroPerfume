@@ -33,6 +33,12 @@ export const Footer: FC<Props> = ({ className }) => {
               <h3 className="text-sm text-neutral-600 hover:text-black">{link.label[locale]}</h3>
             </Link>
           ))}
+          <a
+            href="https://de.trustpilot.com/review/europerfume.eu"
+            className="text-sm text-neutral-600 hover:text-black hover:underline"
+          >
+            {locale === "ru" ? "Отзывы о магазине на Trustpilot" : "Shop-Bewertungen auf Trustpilot"}
+          </a>
         </div>
       </div>
       <div className="flex flex-col items-start justify-between gap-5 mt-10">
