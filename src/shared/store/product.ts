@@ -4,6 +4,7 @@ import { ProductDTO } from "../services/dto/product.dto";
 import { GetSearchParams } from "../server-lib/find-products";
 import { deleteProduct, toggleProductAvailability } from "@/src/app/actions";
 import { getAvailableFilters } from "../lib";
+import type { ProductDeleteResult } from "../lib/admin-product";
 
 export interface AvailableFilters {
   brands: { text: string; value: string }[] | null;
@@ -24,11 +25,12 @@ interface ProductState {
   error: boolean;
 
   fetchAllProducts: (params?: GetSearchParams, background?: boolean) => Promise<void>;
-  deleteProduct: (id: number) => Promise<void>;
+  deleteProduct: (id: number) => Promise<ProductDeleteResult>;
   switchAvailability: (id: number, available: boolean) => Promise<void>;
 }
 
 let productsRequestId = 0;
+const deletedProductIds = new Set<number>();
 
 export const useProductStore = create<ProductState>((set, get) => ({
   items: [],
@@ -44,7 +46,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
       const { products, totalPages, availableFilters } = await Api.products.getAll(params);
       if (requestId !== productsRequestId) return;
       set({
-        items: products,
+        items: products.filter((product) => !deletedProductIds.has(product.id)),
         pages: totalPages,
         availableFilters,
       });
@@ -57,14 +59,15 @@ export const useProductStore = create<ProductState>((set, get) => ({
 
   deleteProduct: async (id: number) => {
     try {
-      set({ loading: true, error: false });
-      const data = await deleteProduct(id);
-      set({ items: get().items.filter((item) => item.id !== id) });
+      const result = await deleteProduct(id);
+      if (result.ok) {
+        deletedProductIds.add(id);
+        set((state) => ({ items: state.items.filter((item) => item.id !== id) }));
+      }
+      return result;
     } catch (error) {
-      console.error(error);
-      set({ error: true });
-    } finally {
-      set({ loading: false });
+      console.error("Error [DELETE_PRODUCT]", error);
+      return { ok: false, reason: "FAILED" };
     }
   },
 

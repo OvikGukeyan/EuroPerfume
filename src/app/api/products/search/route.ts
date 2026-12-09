@@ -40,7 +40,11 @@ export async function GET(req: NextRequest) {
       take: Number(limit),
     });
 
-    return NextResponse.json(products.map(p=>({...p,name:includeVariants ? p.name : fragranceName(p.name)})));
+    return NextResponse.json(products.map(p => ({
+      ...p,
+      name: includeVariants ? p.name : fragranceName(p.name),
+      ...(includeVariants ? { price: p.price.toNumber(), discountPrice: p.discountPrice?.toNumber() ?? null } : {}),
+    })));
   } catch (error) {
     console.error("Error fetching products:", error);
     return new NextResponse("Internal Server Error", { status: 500 });
