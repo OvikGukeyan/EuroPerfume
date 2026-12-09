@@ -24,7 +24,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
  if(!/^\d{1,10}$/.test(rawId))return NextResponse.json({error:"NOT_FOUND"},{status:404});
  const id=Number(rawId);
  try{
-  const product=await prisma.product.findFirst({where:{id,...outsideCatalogArchive},select:{imageUrl:true}});
+  const product=await prisma.product.findUnique({where:{id,...outsideCatalogArchive},select:{imageUrl:true}});
   const source=product?.imageUrl[0]&&trustedImage(product.imageUrl[0]);
   if(!source)return NextResponse.json({error:"IMAGE_NOT_AVAILABLE"},{status:404});
   const response=await fetch(source.toString(),{signal:AbortSignal.timeout(8000),cache:"force-cache"});
