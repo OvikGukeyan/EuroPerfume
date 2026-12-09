@@ -1,5 +1,7 @@
 "use client";
 
+import { adminProductPrice, type ProductDeleteError, type ProductDeleteResult } from "@/src/shared/lib/admin-product";
+import { useLocale } from "next-intl";
 import { formatMoney } from "@/src/shared/lib/money";
 import Image from "next/image";
 import React, { useState } from "react";
@@ -28,8 +30,7 @@ interface Props {
   discountPrice?: number | null;
   imageUrl: string[];
   available?: boolean;
-  deleteProduct: (id: number) => void;
-  loading?: boolean;
+  deleteProduct: (id: number) => Promise<ProductDeleteResult>;
   switchAvailability: (id: number, available: boolean) => void;
   variations?: ProductVariation[];
   brand: Brand;
@@ -44,13 +45,40 @@ export const DashboardProduct: React.FC<Props> = ({
   discountPrice,
   id,
   available,
-  loading,
   variations,
   switchAvailability,
   deleteProduct,
   brand,
 }) => {
   const router = useRouter();
+  const ru = useLocale() === "ru";
+  const [deleting, setDeleting] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<ProductDeleteError>();
+  const shownPrice = adminProductPrice(price, discountPrice);
+
+  const handleDelete = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError(undefined);
+    try {
+      const result = await deleteProduct(id);
+      if (!result.ok) setDeleteError(result.reason);
+    } catch {
+      setDeleteError("FAILED");
+    } finally {
+      setDeleting(false);
+      setConfirmingDelete(false);
+    }
+  };
+
+  const deleteErrorLabels: Record<ProductDeleteError, string> = {
+    FORBIDDEN: ru ? "Нет доступа. Войдите в кабинет администратора." : "Kein Zugriff. Melden Sie sich als Administrator an.",
+    NOT_FOUND: ru ? "Товар не найден. Обновите список." : "Artikel nicht gefunden. Aktualisieren Sie die Liste.",
+    BOTTLE_LINKED: ru ? "Товар связан с полноразмерным флаконом. Его нельзя удалить здесь." : "Der Artikel ist mit einem Originalflakon verknüpft und kann hier nicht gelöscht werden.",
+    HISTORY_LINKED: ru ? "Товар связан с заказами или учётом. Удаление недоступно; при необходимости выключите его на витрине." : "Der Artikel ist mit Bestellungen oder Bestandsdaten verknüpft. Deaktivieren Sie ihn bei Bedarf im Shop.",
+    FAILED: ru ? "Не удалось удалить товар. Попробуйте ещё раз." : "Der Artikel konnte nicht gelöscht werden. Versuchen Sie es erneut.",
+  };
   const [localVariations, setLocalVariations] = useState(variations ?? []);
   const [isAvailable, setIsAvailable] = useState(available);
   const handleVariationDelete = async (id: number) => {
@@ -143,7 +171,11 @@ export const DashboardProduct: React.FC<Props> = ({
       </div>
 
       <div className="flex items-center gap-2 md:gap-5 mt-4">
-        <Button loading={loading} onClick={() => deleteProduct(id)}>
+        <Button
+          loading={deleting}
+          aria-label={ru ? "Удалить товар" : "Artikel löschen"}
+          onClick={() => { setDeleteError(undefined); setConfirmingDelete(true); }}
+        >
           <Trash2 size={20} />
         </Button>
         <Button onClick={() => router.push(`/update/${id}`)}>
@@ -156,9 +188,25 @@ export const DashboardProduct: React.FC<Props> = ({
         />
       </div>
 
+      {confirmingDelete && (
+        <div className="mt-2 text-sm">
+          <p>{ru ? `Удалить «${name}»?` : `„${name}“ löschen?`}</p>
+          <div className="mt-1 flex flex-wrap gap-2">
+            <Button type="button" size="sm" loading={deleting} onClick={handleDelete}>
+              {ru ? "Удалить" : "Löschen"}
+            </Button>
+            <Button type="button" size="sm" variant="outline" disabled={deleting} onClick={() => setConfirmingDelete(false)}>
+              {ru ? "Отмена" : "Abbrechen"}
+            </Button>
+          </div>
+        </div>
+      )}
+      {deleteError && <p role="alert" className="mt-2 text-sm text-red-700">{deleteErrorLabels[deleteError]}</p>}
+
       <div className="flex justify-between items-center mt-4">
         <span className="text-[20px]">
-          price <b>{formatMoney(discountPrice || price)} €</b>
+          {ru ? "Цена" : "Preis"}{" "}
+          <b>{shownPrice == null ? "—" : `${formatMoney(shownPrice)} €`}</b>
         </span>
         <form action={changeProductPrice} className="flex gap-2">
           <input

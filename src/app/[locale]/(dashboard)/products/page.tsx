@@ -13,12 +13,13 @@ import { useCategories, useProducts } from "@/src/shared/hooks";
 import { Api } from "@/src/shared/services/api-client";
 import { ProductDTO } from "@/src/shared/services/dto/product.dto";
 import { Search } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useDebounce } from "react-use";
 
 export default function Products() {
   const [searchQuery, setSearchQuery] = useState("");
   const [products, setProducts] = useState<ProductDTO[]>([]);
+  const deletedIds = useRef(new Set<number>());
 
   useDebounce(
     async () => {
@@ -43,7 +44,7 @@ export default function Products() {
           },
           []
         );
-        setProducts(combined);
+        setProducts(combined.filter((product) => !deletedIds.current.has(product.id)));
       } catch (error) {
         console.log(error);
       }
@@ -51,11 +52,19 @@ export default function Products() {
     250,
     [searchQuery]
   );
-  const { items, deleteProduct, loading, switchAvailability } = useProducts();
+  const { items, deleteProduct, switchAvailability } = useProducts();
+  const deleteFromCatalogue = async (id: number) => {
+    const result = await deleteProduct(id);
+    if (result.ok) {
+      deletedIds.current.add(id);
+      setProducts((current) => current.filter((product) => product.id !== id));
+    }
+    return result;
+  };
 
   const { categories } = useCategories();
 
-  const list = products.length > 0 ? products : items;
+  const list = searchQuery.trim() ? products : items;
   return (
     <div>
       <Categories className="hidden md:flex mx-10" items={categories} />
@@ -73,8 +82,7 @@ export default function Products() {
         {list.map((item) => (
           <DashboardProduct
             switchAvailability={switchAvailability}
-            loading={loading}
-            deleteProduct={deleteProduct}
+            deleteProduct={deleteFromCatalogue}
             key={item.id}
             {...item}
           />

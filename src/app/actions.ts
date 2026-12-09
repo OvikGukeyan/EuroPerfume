@@ -1,4 +1,5 @@
 "use server";
+import { productDeletionBlocker, type ProductDeleteResult } from "@/src/shared/lib/admin-product";
 import { isSubscriberOfferCode } from "@/src/shared/lib/subscriber-offer";
 import { cartPackMl } from "@/src/shared/lib/decant-pack";
 import { canOrderQuantity } from "@/src/shared/lib/orderability";
@@ -1312,81 +1313,35 @@ export async function updateProduct(
   }
 }
 
-export async function deleteProduct(id: number) {
+export async function deleteProduct(id: number): Promise<ProductDeleteResult> {
   try {
     const user = await getUserSession();
-    if (!user || user.role !== UserRole.ADMIN) {
-      throw new Error("Access denied");
-    }
+    if (!user || user.role !== UserRole.ADMIN) return { ok: false, reason: "FORBIDDEN" };
+    if (!Number.isSafeInteger(id) || id < 1) return { ok: false, reason: "NOT_FOUND" };
 
     const product = await prisma.product.findUnique({
       where: { id },
-      include: {
-        variations: true,
+      select: {
+        bottleParentId: true,
+        _count: { select: { fullBottles: true, OrderItem: true, StockMovement: true, supplyItems: true } },
       },
     });
+    if (!product) return { ok: false, reason: "NOT_FOUND" };
+    const blocker = productDeletionBlocker(product);
+    if (blocker) return { ok: false, reason: blocker };
 
-    if (!product) {
-      throw new Error("Product not found");
-    }
-
-    if(product.bottleParentId || await prisma.product.count({where:{bottleParentId:id}})) throw new Error("Для снятия флакона с продажи укажите остаток 0.");
-    if (product.imageUrl.length > 0) {
-      const getRelativePath = (url: string) =>
-        url.split("/storage/v1/object/public/images/")[1];
-
-      const relativePaths = product.imageUrl.map(getRelativePath);
-      const removalResults = await supabase.storage
-        .from("images")
-        .remove(relativePaths);
-
-      if (removalResults.error) {
-        throw new Error(removalResults.error.message);
-      }
-    }
-
-    if (product.videoUrl) {
-      const getRelativePath = (url: string) =>
-        url.split("/storage/v1/object/public/videos/")[1];
-
-      const relativePath = getRelativePath(product.videoUrl);
-      const removalResults = await supabase.storage
-        .from("videos")
-        .remove([relativePath]);
-
-      if (removalResults.error) {
-        throw new Error(removalResults.error.message);
-      }
-    }
-
-    if (product.variations.length > 0) {
-      const getRelativePath = (url: string) =>
-        url.split("/storage/v1/object/public/images/")[1];
-
-      const relativePaths = product.variations.map((variation) =>
-        getRelativePath(variation.imageUrl),
-      );
-      const removalResults = await supabase.storage
-        .from("images")
-        .remove(relativePaths);
-
-      if (removalResults.error) {
-        throw new Error(removalResults.error.message);
-      }
-
-      await prisma.productVariation.deleteMany({
-        where: {
-          productId: id,
-        },
-      });
-    }
-
-    await prisma.product.delete({
-      where: { id },
-    });
+    // Variations cascade in the same DB operation. Never remove storage assets
+    // here: a failed delete or a shared URL must not break another record.
+    await prisma.product.delete({ where: { id } });
+    return { ok: true };
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      // A reference may have been created after the preflight read.
+      if (error.code === "P2003") return { ok: false, reason: "HISTORY_LINKED" };
+      if (error.code === "P2025") return { ok: false, reason: "NOT_FOUND" };
+    }
     console.error("Error [DELETE_PRODUCT]", error);
-    throw error;
+    return { ok: false, reason: "FAILED" };
   }
 }
 
