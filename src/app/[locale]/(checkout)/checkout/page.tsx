@@ -108,7 +108,8 @@ export default function Checkout() {
   const totals=calcTotlalAmountWithDelivery(totalAmount,deliveryCountry,0);
   const totalAmountWithDelivery=(Math.round(totals.totalAmountWithDelivery*100)-coupon.discountCents-redeemPoints)/100;
   const deliveryPrice=totals.deliveryPrice;
-  const quotedPersianGold=persianGoldState==="eligible"&&!persianGoldUnavailable&&qualifiesForPersianGold(Math.round(totalAmount*100),coupon.discountCents,redeemPoints);
+  const giftEligibleSubtotalCents=items.filter(item=>!item.promotionExcluded).reduce((sum,item)=>sum+Math.round(item.price*100),0);
+  const quotedPersianGold=persianGoldState==="eligible"&&!persianGoldUnavailable&&qualifiesForPersianGold(giftEligibleSubtotalCents,coupon.discountCents,redeemPoints);
   useEffect(() => {
     // A removed product or expired offer can make an applied coupon worth zero.
     if (currentCode && coupon.discountCents===0) {
