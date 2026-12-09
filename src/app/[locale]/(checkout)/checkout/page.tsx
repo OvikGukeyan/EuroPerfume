@@ -98,7 +98,7 @@ export default function Checkout() {
   const activeIds=new Set(promotions.filter(p=>p.live).flatMap(p=>p.productIds));
   const coupon = couponQuote(items.map(item=>({
     productId:item.productId,grossCents:Math.round(item.price*100),
-    excluded:Boolean(item.discounted||item.dayOffer||blockedGiftIds.has(item.productId)||(subscriber&&activeIds.has(item.productId))),
+    excluded:Boolean(item.promotionExcluded||item.discounted||item.dayOffer||blockedGiftIds.has(item.productId)||(subscriber&&activeIds.has(item.productId))),
     newsletterPerfume:newsletterPerfume(item.categoryId,item.productId,item.aromaBox)
   })),currentCode ? configuredDiscount : 0,currentCode,promoNow);
   const eligibleAfterCouponCents=Math.max(0,coupon.eligibleCents-coupon.discountCents);
