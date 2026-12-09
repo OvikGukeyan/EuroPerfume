@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {bottlePhotoSrc, isNormalizedBottlePhoto} from "../src/shared/lib/full-bottle";
 import {couponQuote} from "../src/shared/lib/coupon-eligibility";
 import {offerPrices} from "../src/shared/lib/day-offer";
 import {removeConnectedStudioBackground} from "../src/shared/lib/bottle-background";
@@ -27,6 +28,28 @@ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
 const cutout=removeConnectedStudioBackground(pixels,width,height);
 assert.equal(cutout[3],0,"Flat black corner removed");
 assert.equal(cutout[(10*width+10)*4+3],255,"Foreground bottle preserved");
+for (const background of [[110,110,110],[20,70,145],[247,247,247]]) {
+ const photo=new Uint8Array(pixels);
+ for(let i=0;i<photo.length;i+=4) if(photo[i]===12) photo.set(background,i);
+ const result=removeConnectedStudioBackground(photo,width,height);
+ assert.equal(result[3],0,"Plain studio backgrounds of different colors are removed");
+ assert.equal(result[(10*width+10)*4+3],255,"Bottle remains visible");
+}
+const mixed=new Uint8Array(pixels);
+mixed.set([200,170,90],0);
+assert.deepEqual(removeConnectedStudioBackground(mixed,width,height),mixed,"Ambiguous backdrop is preserved");
+for(const original of [
+ "https://www.xerjoff.com/cdn/shop/files/photo.png",
+ "https://parfums-de-marly.com/cdn/shop/files/photo.png",
+ "/local-packshot.png",
+]) {
+ assert.equal(bottlePhotoSrc(691,original),original,"Existing image is not routed through an unsupported proxy");
+ assert.equal(isNormalizedBottlePhoto(original),false);
+}
+const normalized=bottlePhotoSrc(711,"https://thgjecpmxhqwfoknvjiu.supabase.co/storage/v1/object/public/images/full-bottles/gaba.webp");
+assert.equal(normalized,"/api/bottle-photo/711?v=2");
+assert.equal(isNormalizedBottlePhoto(normalized),true);
+assert.equal(bottlePhotoSrc(711),"");
 const read=src("src/app/full-bottle-actions.ts");
 assert.match(read,/promotionExcluded/);
 assert.match(read,/normalizeBottlePhoto/);

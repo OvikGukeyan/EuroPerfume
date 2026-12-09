@@ -66,40 +66,59 @@ export function removeConnectedLightBackground(pixels:Uint8Array,width:number,he
 }
 
 /**
- * Also remove flat dark/black studio backgrounds. Avoid treating detailed
- * lifestyle photos as cutouts: only near-neutral, consistent corners qualify.
- * All output pixels are copied; source is never mutated.
+ * Remove confidently flat, edge-connected studio backgrounds of any color.
+ * Keep mixed/lifestyle backgrounds and enclosed bottle details unchanged.
  */
-export function removeConnectedStudioBackground(pixels:Uint8Array,width:number,height:number):Uint8Array {
- if(pixels.length!==width*height*4||width<1||height<1)throw new Error("INVALID_IMAGE");
- const corners=[[0,0],[width-1,0],[0,height-1],[width-1,height-1]].map(([x,y])=>{
-  const i=(y*width+x)*4;return [pixels[i],pixels[i+1],pixels[i+2],pixels[i+3]];
- }).filter(c=>c[3]>=220);
- if(corners.length<3)return new Uint8Array(pixels);
- const neutral=corners.filter(c=>Math.max(c[0],c[1],c[2])-Math.min(c[0],c[1],c[2])<65);
- if(neutral.length<3)return new Uint8Array(pixels);
- const avg=[0,1,2].map(ch=>neutral.reduce((s,c)=>s+c[ch],0)/neutral.length);
- const brightness=avg.reduce((s,v)=>s+v,0)/3;
- if(brightness>=165)return removeConnectedLightBackground(pixels,width,height);
- if(brightness>105||brightness<0)return new Uint8Array(pixels);
- if(neutral.some(c=>Math.max(...c.slice(0,3).map((v,ch)=>Math.abs(v-avg[ch])))>30))return new Uint8Array(pixels);
- const count=width*height,out=new Uint8Array(pixels),visited=new Uint8Array(count),queue=new Int32Array(count);
- let head=0,tail=0;
- const diff=(i:number)=>Math.max(Math.abs(pixels[i*4]-avg[0]),Math.abs(pixels[i*4+1]-avg[1]),Math.abs(pixels[i*4+2]-avg[2]));
- const qualifies=(i:number)=>pixels[i*4+3]<25 || (diff(i)<55 && Math.max(pixels[i*4],pixels[i*4+1],pixels[i*4+2])<175);
- const push=(i:number)=>{if(!visited[i]&&qualifies(i)){visited[i]=1;queue[tail++]=i;}};
- for(let x=0;x<width;x++){push(x);push((height-1)*width+x);}
- for(let y=1;y<height-1;y++){push(y*width);push(y*width+width-1);}
- while(head<tail){
-  const i=queue[head++],x=i%width,y=(i-x)/width;
-  if(x)push(i-1);if(x+1<width)push(i+1);
-  if(y)push(i-width);if(y+1<height)push(i+width);
- }
- if(tail<count*.07 || tail>count*.985)return new Uint8Array(pixels);
- for(let i=0;i<count;i++)if(visited[i]){
-  // A soft edge avoids abrupt dark halos around glass and fine detail.
-  const delta=diff(i),alpha=delta<30?0:Math.min(140,Math.round((delta-30)*5));
-  out[i*4+3]=Math.min(out[i*4+3],alpha);
- }
- return out;
+export function removeConnectedStudioBackground(pixels: Uint8Array, width: number, height: number): Uint8Array {
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 || pixels.length !== width * height * 4) {
+    throw new Error("INVALID_IMAGE");
+  }
+  const out = new Uint8Array(pixels);
+  const radius = Math.max(1, Math.min(8, Math.round(Math.min(width, height) * .015)));
+  const samples: number[][] = [];
+  const corners = [[0, 0], [width - 1, 0], [0, height - 1], [width - 1, height - 1]];
+  for (const [cx, cy] of corners) {
+    const values: number[][] = [];
+    for (let dy = 0; dy < radius; dy++) for (let dx = 0; dx < radius; dx++) {
+      const i = ((cy === 0 ? dy : cy - dy) * width + (cx === 0 ? dx : cx - dx)) * 4;
+      if (pixels[i + 3] >= 230) values.push([pixels[i], pixels[i + 1], pixels[i + 2]]);
+    }
+    if (values.length < radius * radius * .8) return out;
+    const average = [0, 1, 2].map(c => values.reduce((sum, rgb) => sum + rgb[c], 0) / values.length);
+    if (values.some(rgb => rgb.some((v, c) => Math.abs(v - average[c]) > 14))) return out;
+    samples.push(average);
+  }
+  const color = [0, 1, 2].map(c => samples.reduce((sum, rgb) => sum + rgb[c], 0) / samples.length);
+  if (samples.some(rgb => rgb.some((v, c) => Math.abs(v - color[c]) > 24))) return out;
+  if (Math.min(...color) >= 190 && Math.max(...color) - Math.min(...color) < 45) {
+    return removeConnectedLightBackground(pixels, width, height);
+  }
+
+  const total = width * height, seen = new Uint8Array(total), queue = new Int32Array(total);
+  let head = 0, tail = 0;
+  const distance = (i: number) => Math.max(
+    Math.abs(pixels[i * 4] - color[0]),
+    Math.abs(pixels[i * 4 + 1] - color[1]),
+    Math.abs(pixels[i * 4 + 2] - color[2]),
+  );
+  const push = (i: number) => {
+    if (!seen[i] && (pixels[i * 4 + 3] < 20 || distance(i) <= 40)) {
+      seen[i] = 1;
+      queue[tail++] = i;
+    }
+  };
+  for (let x = 0; x < width; x++) { push(x); push((height - 1) * width + x); }
+  for (let y = 1; y < height - 1; y++) { push(y * width); push(y * width + width - 1); }
+  while (head < tail) {
+    const i = queue[head++], x = i % width, y = (i - x) / width;
+    if (x > 0) push(i - 1);
+    if (x + 1 < width) push(i + 1);
+    if (y > 0) push(i - width);
+    if (y + 1 < height) push(i + width);
+  }
+  if (tail < total * .07 || tail > total * .985) return out;
+  for (let i = 0; i < total; i++) if (seen[i]) {
+    out[i * 4 + 3] = Math.min(out[i * 4 + 3], Math.round(Math.max(0, distance(i) - 24) * 9));
+  }
+  return out;
 }
