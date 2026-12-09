@@ -500,7 +500,10 @@ export async function createOrder(data: CheckoutFormValues) {
       }
       const totalAmountWithDelivery = pricing.totalGrossCents / 100;
       if (data.quotedTotal !== undefined && Math.round(data.quotedTotal*100) !== pricing.totalGrossCents) throw new Error("PRICES_CHANGED");
-      const persianGoldGift = giftEnabled ? await reservePersianGoldGift(tx, pricing) : null;
+      // Do not let protected low-margin bottles unlock gift campaigns by themselves.
+      const promotionalSubtotal=pricing.lines.filter(line=>!line.promotionExcluded).reduce((sum,line)=>sum+line.grossCents,0);
+      const giftQuote={...pricing,subtotalGrossCents:promotionalSubtotal};
+      const persianGoldGift = giftEnabled ? await reservePersianGoldGift(tx, giftQuote) : null;
       if (data.persianGoldGiftExpected && !persianGoldGift) throw new Error("PERSIAN_GOLD_GIFT_CHANGED");
       if (persianGoldGift) snapshots.push({promotionId:persianGoldGift.promotionId,snapshot:{
         slug:PERSIAN_GOLD_GIFT.slug,titleRu:"Подарок к заказу",titleDe:"Geschenk zur Bestellung",
