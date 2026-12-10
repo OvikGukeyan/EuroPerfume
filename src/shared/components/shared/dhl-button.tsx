@@ -50,7 +50,9 @@ export const DhlButton: FC<Props> = ({
       ? (ru ? "Укажи вес больше нуля." : "Bitte ein Gewicht über null eingeben.")
       : result.error === "DHL_ALREADY_CREATED"
         ? (ru ? "Этикетка уже создана. Обнови страницу заказа." : "Die Sendung wurde bereits erstellt. Bitte die Bestellung neu laden.")
-        : (ru ? "Не удалось создать отправление. Проверь данные заказа." : "Die Sendung konnte nicht erstellt werden. Bitte die Bestelldaten prüfen.")
+        : result.error === "DHL_RESULT_UNCONFIRMED"
+          ? (ru ? "Создание не подтверждено. Перед повтором проверь отправление в кабинете DHL." : "Sendung nicht bestätigt. Bitte vor einem neuen Versuch im DHL-Portal prüfen.")
+          : (ru ? "DHL отклонил запрос или создание недоступно." : "DHL hat die Anfrage abgelehnt oder das Erstellen ist nicht verfügbar.")
     : null;
 
   return (
@@ -104,7 +106,7 @@ export const DhlButton: FC<Props> = ({
                 try {
                   setResult(await dhlCreateOrder(props, weight, small));
                 } catch {
-                  setResult({ ok: false, status: 500, error: "DHL_CREATE_FAILED" });
+                  setResult({ ok: false, status: 500, error: "DHL_RESULT_UNCONFIRMED" });
                 }
               })
             }
