@@ -1,7 +1,8 @@
 import { getDhlOrderControls } from "@/src/shared/lib/dhl-label-access";
 import { getUserSession } from "@/src/shared/server-lib/get-user-session";
 import { formatMoney } from "@/src/shared/lib/money";
-import { readPricing } from "@/src/shared/lib/tax";
+import { manualDiscountBaseCents, readPricing } from "@/src/shared/lib/tax";
+import { ManualOrderDiscount } from "@/src/shared/components/shared/manual-order-discount";
 import { OrderStatusSelect } from "@/src/shared/components/shared/order-status-select";
 import { prisma } from "@/prisma/prisma-client";
 import {
@@ -39,6 +40,7 @@ export default async function Order({
       //   },
       // },
       invoice: true,
+      fulfillment: { select:{paymentConfirmedAt:true,shippedConfirmedAt:true} },
       user: { select: { verified: true } },
       shipments: { where: { carrier: "DHL", status: { not: "CANCELED" } },
         orderBy: { id: "desc" }, take: 1, select: { id: true } },
@@ -62,7 +64,8 @@ export default async function Order({
   const gifts=promotions.map(p=>p.snapshot as {slug:string;titleRu:string;giftName:string;giftMl:number});
   const t = await getTranslations("Checkout");
   const snapshot = readPricing(order?.pricingSnapshot);
-  const ru = (await getLocale()) === "ru";
+  const locale = await getLocale();
+  const ru = locale === "ru";
   const clubOrder = order && accountOrderEligible(order.userId, order.user?.verified ?? null, order.createdAt)
     ? order
     : null;
@@ -91,6 +94,14 @@ export default async function Order({
     : fulfillmentBlock
     ? (ru ? "Подтверждения по этому заказу пока недоступны." : "Bestätigungen für diese Bestellung sind derzeit nicht verfügbar.")
     : null;
+  const eligibleManualCents = snapshot ? manualDiscountBaseCents(snapshot) : 0;
+  const showManualDiscount = session?.role === "ADMIN" && order && snapshot &&
+    snapshot.totalGrossCents === Math.round(Number(order.totalAmount) * 100) &&
+    !order.invoice && !order.peymentId && !order.fulfillment?.paymentConfirmedAt &&
+    !order.fulfillment?.shippedConfirmedAt && order.status !== "CENCELLED" && order.status !== "SUCCEEDED" &&
+    !order.promocode && !snapshot.loyaltyDiscountCents && !snapshot.subscriberOffer &&
+    (Boolean(snapshot.manualDiscountPercent) || (!snapshot.discountGrossCents && !order.discount)) &&
+    (eligibleManualCents > 0 || Boolean(snapshot.manualDiscountPercent));
   const breakdown = snapshot && snapshot.totalGrossCents === Math.round(Number(order?.totalAmount) * 100)
     ? [
         ["Товары", snapshot.subtotalGrossCents],
@@ -102,6 +113,11 @@ export default async function Order({
   return (
     <div className="my-4 md:px-7">
       <OrderItemsList />
+      {showManualDiscount && <ManualOrderDiscount key={order.updatedAt.toISOString()}
+        orderId={order.id} updatedAt={order.updatedAt.toISOString()} locale={locale}
+        initialPercent={snapshot.manualDiscountPercent ?? 0}
+        eligibleCents={eligibleManualCents}
+        grossBeforeDiscountCents={snapshot.subtotalGrossCents + snapshot.shippingGrossCents} />}
       {gifts.map(p=><section key={p.slug} className="m-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm"><strong>🎁 Акция: {p.titleRu}</strong><p>Подарок: {p.giftName} · {p.giftMl} мл · 0,00 €</p><p className="text-xs">Код: {p.slug}. Вложить при комплектации.</p></section>)}
       <ul className="md:columns-2">
         <li className="break-inside-avoid flex justify-between px-2 py-1 even:bg-gray-100 odd:bg-white">
