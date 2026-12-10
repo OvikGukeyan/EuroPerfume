@@ -120,7 +120,7 @@ Leistungsdatum: ${tax.supplyDate}`,
   amount("Warenwert:", pricing.subtotalGrossCents);
   amount("Porto und Verpackung:", pricing.shippingGrossCents);
   if (pricing.discountGrossCents > 0) {
-    doc.text("Gutschein:", 320, y, { width: 150 });
+    doc.text(pricing.manualDiscountPercent ? `Manueller Rabatt (${pricing.manualDiscountPercent} %):` : "Gutschein:", 308, y, { width: 155 });
     doc.text("−" + (pricing.discountGrossCents / 100).toFixed(2) + " €", 470, y, { width: 75, align: "right" });
     y += 18;
   }

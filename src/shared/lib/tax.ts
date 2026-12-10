@@ -1,6 +1,7 @@
 import { nameWithSecretBoxDirection, secretBoxDirectionFor, secretBoxDirections } from "./secret-box";
 import { isSubscriberOfferCode,newsletterPerfume } from "./subscriber-offer";
 import { couponQuote } from "./coupon-eligibility";
+import { couponDiscountCents } from "./black-friday";
 import { pointRedemptionQuote } from "./loyalty-arithmetic";
 import { offerPrices, type DayOfferWindow } from "./day-offer";
 import { z } from "zod";
@@ -31,6 +32,7 @@ const policySchema = z.object({ mode: z.enum(["exempt", "vat", "review"]), rateB
 const amountSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 export const pricingSchema = z.object({
   version: z.literal(1), country: z.string(), capturedAt: z.string().datetime(), policy: policySchema, subscriberOffer: z.literal(true).optional(),
+  manualDiscountPercent: z.number().int().min(1).max(100).optional(),
   subtotalGrossCents: amountSchema, shippingGrossCents: amountSchema, discountGrossCents: amountSchema, loyaltyDiscountCents: amountSchema.optional(), totalGrossCents: amountSchema,
   lines: z.array(z.object({ productId: z.number().int(), variationId: z.number().int().nullable(), title: z.string(), secretBoxDirection: z.enum(secretBoxDirections).optional(), quantity: z.number().int().positive(), packMl: z.number().int().positive().nullish(), onTap: z.boolean(), grossCents: amountSchema, regularGrossCents: amountSchema.optional(), dayOfferPercent: z.literal(10).optional(), couponExcluded: z.boolean().optional(), promotionExcluded:z.boolean().optional(), newsletterPerfume: z.boolean().optional() })),
 });
@@ -93,6 +95,29 @@ export function readPricing(value: unknown): PricingSnapshot | null {
   return p;
 }
 
+// These two explicitly protected original bottles stay excluded even on older snapshots.
+const protectedManualDiscountProducts = new Set([586, 711]);
+/** Unknown old line eligibility fails closed; only the saved merchandise is discounted. */
+export function manualDiscountBaseCents(pricing: PricingSnapshot): number {
+  return pricing.lines.reduce((sum, line) => sum + (
+    line.couponExcluded === false && !line.promotionExcluded && !line.dayOfferPercent &&
+    !protectedManualDiscountProducts.has(line.productId)
+      ? line.grossCents : 0
+  ), 0);
+}
+
+export function priceManualOrderDiscount(pricing: PricingSnapshot, percent: number): PricingSnapshot {
+  if (!Number.isInteger(percent) || percent < 0 || percent > 100) throw Error("INVALID_MANUAL_PERCENT");
+  const { manualDiscountPercent: _old, ...base } = pricing;
+  const discountGrossCents = couponDiscountCents(manualDiscountBaseCents(pricing), percent);
+  return {
+    ...base,
+    ...(discountGrossCents > 0 ? { manualDiscountPercent: percent } : {}),
+    discountGrossCents,
+    totalGrossCents: pricing.subtotalGrossCents + pricing.shippingGrossCents - discountGrossCents,
+  };
+}
+
 export function berlinDate(at: Date): string { return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(at); }
 export function validateSupplyDate(value: string, orderCreatedAt: Date, now = new Date()): Date {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("Укажите дату фактической поставки / Leistungsdatum");
@@ -143,6 +168,7 @@ export function reviseOrderPricing(items: PriceableItem[], country: string, disc
   revised.subtotalGrossCents = revised.lines.reduce((sum,l)=>sum+l.grossCents,0);
   const shipping=calcTotlalAmountWithDelivery(revised.subtotalGrossCents/100,country,0);
   revised.shippingGrossCents=cents(shipping.deliveryPrice);
+  if (previous.manualDiscountPercent) return priceManualOrderDiscount(revised, previous.manualDiscountPercent);
   const excluded=previous.lines.some(l=>l.couponExcluded!==undefined);
   // Keep the historical offer marker, but never reapply a released promotion.
   const subscriberOfferReleased = previous.subscriberOffer && (discount <= 0 || previous.discountGrossCents <= 0);
