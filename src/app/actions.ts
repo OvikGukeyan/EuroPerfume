@@ -96,6 +96,9 @@ export async function dhlCreateOrder(
   if (!order) return { ok: false, status: 404, error: "INVALID_ORDER" };
   if (order.shipments.length) return { ok: false, status: 409, error: "DHL_ALREADY_CREATED" };
 
+  const email = order.email?.trim() || "";
+  const recipientEmail = email ? { email } : {};
+
   let productCode = small ? "V62KP" : "V01PAK";
 
   let billingNumber = small
@@ -145,7 +148,7 @@ export async function dhlCreateOrder(
       postalCode: body.postalCode,
       city: body.city,
       country: body.country,
-      email: body.email,
+      ...recipientEmail,
     };
   } else if (body.shippingMethod === ShippingMethods.POST_OFFICE) {
     consignee = {
@@ -155,7 +158,7 @@ export async function dhlCreateOrder(
       postalCode: body.postalCode,
       city: body.city,
       country: body.country,
-      email: body.email,
+      ...recipientEmail,
     };
   } else if (body.shippingMethod === ShippingMethods.PACKSTATION) {
     consignee = {
@@ -165,7 +168,7 @@ export async function dhlCreateOrder(
       postalCode: body.postalCode,
       city: body.city,
       country: body.country,
-      email: body.email,
+      ...recipientEmail,
     };
   }
   const payload = {
@@ -192,13 +195,19 @@ export async function dhlCreateOrder(
         ...(customs ? { customs } : {}),
       },
     ],
-    label: { format: "PDF", size: "A6", customerReference: body.email },
+    label: { format: "PDF", size: "A6", ...(email ? { customerReference: email } : {}) },
   };
 
+  let dhlResponded = false;
   try {
     const res = await dhlClient.post("/parcel/de/shipping/v2/orders", payload);
 
+    dhlResponded = true;
     const item = res.data.items?.[0];
+    if (!item?.shipmentNo) {
+      console.warn("[dhl-label] DHL response without shipment number", { status: res.status });
+      return { ok: false, status: 502, error: "DHL_RESULT_UNCONFIRMED" };
+    }
     const shipmentNo: string = item?.shipmentNo || "";
     const routingCode: string = item?.routingCode || "";
     const labelB64: string | undefined = item?.label?.b64;
@@ -225,16 +234,23 @@ export async function dhlCreateOrder(
       return shipment;
     });
 
-    await sendEmail(
-      body.email,
-      "EURO PERFUME — Informationen zu deiner Sendung",
-      TrackingNotificationTemplate({
-        orderId: shipment.orderId,
-        trackingNumber: shipmentNo,
-        stage: "prepared",
-        items: order.email.trim().toLowerCase() === body.email.trim().toLowerCase() ? order.items : [],
-      }),
-    );
+    if (email) {
+      try {
+        await sendEmail(
+          email,
+          "EURO PERFUME — Informationen zu deiner Sendung",
+          TrackingNotificationTemplate({
+            orderId: shipment.orderId,
+            trackingNumber: shipmentNo,
+            stage: "prepared",
+            items: order.items,
+          }),
+        );
+      } catch {
+        // The label already exists; a notification failure must not invite a second booking.
+        console.warn("[dhl-label] Notification not sent");
+      }
+    }
 
     return {
       ok: true,
@@ -245,11 +261,17 @@ export async function dhlCreateOrder(
         ? dhlLabelHref(shipment.id)
         : null,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const status = (error as { response?: { status?: number } } | null)?.response?.status;
+    const providerRejected = !dhlResponded && typeof status === "number" && status >= 400 && status < 500;
+    console.warn("[dhl-label] Creation did not complete", {
+      phase: dhlResponded ? "save" : "request",
+      status: typeof status === "number" ? status : null,
+    });
     return {
       ok: false,
-      status: error.response?.status || 500,
-      error: "DHL_CREATE_FAILED",
+      status: status || 500,
+      error: providerRejected ? "DHL_CREATE_FAILED" : "DHL_RESULT_UNCONFIRMED",
     };
   }
 }
