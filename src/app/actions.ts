@@ -42,6 +42,7 @@ import {
   sendTelegramMessage,
 } from "../shared/lib";
 import { sendEmail } from "../shared/lib/send-email";
+import { automaticDeliveryEnabled } from "@/src/shared/server-lib/dhl-delivery-worker";
 import { sendOrderTelegramAlert } from "../shared/lib/order-telegram-alert";
 import {
   OrderSuccessTemplate,
@@ -234,7 +235,7 @@ export async function dhlCreateOrder(
       return shipment;
     });
 
-    if (email) {
+    if (email && !(await automaticDeliveryEnabled(shipment.createdAt).catch(() => false))) {
       try {
         await sendEmail(
           email,

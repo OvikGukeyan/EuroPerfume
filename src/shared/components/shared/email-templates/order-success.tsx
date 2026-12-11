@@ -4,6 +4,7 @@ import { CartItemDTO } from "@/src/shared/services/dto/cart.dto";
 import { PricingSnapshot, splitGross } from "@/src/shared/lib/tax";
 
 import * as React from "react";
+import { ShippingStageBar, shippingLogoUrl } from "./tracking-notification-template";
 
 interface Props {
   orderId: number;
@@ -25,6 +26,8 @@ export const OrderSuccessTemplate: React.FC<Props> = ({
   campaignGifts = [],
 }) => (
   <div>
+    <img src={shippingLogoUrl} alt="EURO PERFUME" width="224" style={{ maxWidth: "100%", height: "auto", display: "block", marginBottom: 16 }} />
+    <ShippingStageBar stage="prepared" />
     <h1>Vielen Dank für Ihren Einkauf!</h1>
     <p>
       Ihre Bestellung bei Euro Perfume wurde erfolgreich aufgegeben – wir danken
@@ -63,7 +66,7 @@ export const OrderSuccessTemplate: React.FC<Props> = ({
       <br />
       • Wir verpacken Ihre Bestellung sorgfältig
       <br />
-      • Sie erhalten eine E-Mail/SMS mit der Sendungsverfolgungsnummer
+      • Sie erhalten eine E-Mail mit der Sendungsverfolgungsnummer
       <br />• Die Lieferung dauert je nach Region 2–7 Werktage
     </p>
 

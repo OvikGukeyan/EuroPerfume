@@ -22,8 +22,8 @@ const copy = {
     action: "Sendung bei DHL verfolgen",
   },
   delivered: {
-    title: "Ihre Bestellung ist angekommen.",
-    body: "DHL hat die Zustellung bestätigt. Sie haben das Paket nicht erhalten? Antworten Sie einfach auf diese E-Mail.",
+    title: "DHL meldet: Ihre Sendung wurde zugestellt.",
+    body: "DHL hat die Zustellung bestätigt. Sie haben das Paket nicht erhalten? Kontaktieren Sie uns bitte über die E-Mail-Adresse unten.",
     action: "Sendungsverlauf bei DHL ansehen",
   },
 } as const;
@@ -34,23 +34,11 @@ const stages = [
   { title: "Zugestellt", background: "#DCF3DE", foreground: "#1C6935" },
 ] as const;
 
-const logoUrl = "https://euro-perfume-inky.vercel.app/assets/logo.png";
+export const shippingLogoUrl = "https://euro-perfume-inky.vercel.app/assets/logo.png";
 
-export const TrackingNotificationTemplate: React.FC<Props> = ({
-  orderId, trackingNumber, stage = "prepared", items = [],
-}) => {
+export function ShippingStageBar({stage}: {stage: Stage}) {
   const active = stage === "delivered" ? 2 : stage === "in_transit" ? 1 : 0;
-  const message = copy[stage];
-  const trackingUrl = `https://www.dhl.de/de/privatkunden/dhl-sendungsverfolgung.html?piececode=${encodeURIComponent(trackingNumber)}`;
   return (
-    <div style={{ backgroundColor: "#f5f5f4", padding: "20px 8px", fontFamily: "Arial, Helvetica, sans-serif", color: "#171919" }}>
-      <table role="presentation" width="100%" cellPadding="0" cellSpacing="0" style={{ maxWidth: 620, backgroundColor: "#ffffff", margin: "0 auto", border: "1px solid #e5e5e1", borderRadius: 16 }}>
-        <tbody>
-          <tr><td style={{ padding: "28px 20px" }}>
-            <img src={logoUrl} alt="EURO PERFUME" width="224" style={{ display: "block", maxWidth: "100%", height: "auto" }} />
-            <p style={{ fontSize: 13, fontWeight: 700, color: "#545954", margin: "16px 0 20px" }}>
-              Bestellung #EP-{String(orderId).padStart(6, "0")}
-            </p>
             <table role="presentation" width="100%" cellPadding="0" cellSpacing="0" style={{ tableLayout: "fixed", backgroundColor: "#fff9e8", borderRadius: 10 }}>
               <tbody><tr>{stages.map(({ title, background, foreground }, index) => {
                 const complete = index <= active;
@@ -64,6 +52,24 @@ export const TrackingNotificationTemplate: React.FC<Props> = ({
                 );
               })}</tr></tbody>
             </table>
+  );
+}
+
+export const TrackingNotificationTemplate = ({
+  orderId, trackingNumber, stage = "prepared", items = [],
+}: Props) => {
+  const message = copy[stage];
+  const trackingUrl = `https://www.dhl.de/de/privatkunden/dhl-sendungsverfolgung.html?piececode=${encodeURIComponent(trackingNumber)}`;
+  return (
+    <div style={{ backgroundColor: "#f5f5f4", padding: "20px 8px", fontFamily: "Arial, Helvetica, sans-serif", color: "#171919" }}>
+      <table role="presentation" width="100%" cellPadding="0" cellSpacing="0" style={{ maxWidth: 620, backgroundColor: "#ffffff", margin: "0 auto", border: "1px solid #e5e5e1", borderRadius: 16 }}>
+        <tbody>
+          <tr><td style={{ padding: "28px 20px" }}>
+            <img src={shippingLogoUrl} alt="EURO PERFUME" width="224" style={{ display: "block", maxWidth: "100%", height: "auto" }} />
+            <p style={{ fontSize: 13, fontWeight: 700, color: "#545954", margin: "16px 0 20px" }}>
+              Bestellung #EP-{String(orderId).padStart(6, "0")}
+            </p>
+            <ShippingStageBar stage={stage} />
             <h1 style={{ fontSize: 27, lineHeight: 1.2, margin: "24px 0 12px" }}>{message.title}</h1>
             <p style={{ fontSize: 16, lineHeight: 1.55, color: "#454c45", margin: "0 0 24px" }}>{message.body}</p>
             <p style={{ fontSize: 12, letterSpacing: 0.6, fontWeight: 700, color: "#545954", marginBottom: 6 }}>DHL-SENDUNGSNUMMER</p>

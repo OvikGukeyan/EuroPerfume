@@ -1,7 +1,9 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/prisma/prisma-client";
 import { getUserSession } from "@/src/shared/server-lib/get-user-session";
-import { isDhlTrackingNumber, readDhlDeliveryStatus } from "@/src/shared/lib/dhl-delivery-status";
+import { isDhlTrackingNumber } from "@/src/shared/lib/dhl-delivery-status";
+import { fetchDhlCarrierStatus } from "@/src/shared/server-lib/dhl-carrier-status";
+import { storedDhlCarrierStatus } from "@/src/shared/server-lib/dhl-delivery-worker";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
@@ -10,24 +12,8 @@ const response = (value: object, status = 200) =>
   Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
 
 const getStatus = unstable_cache(async (tracking: string) => {
-  const apiKey = process.env.DHL_TRACKING_API_KEY;
-  if (!apiKey) return null;
-  try {
-    const url = new URL("https://api-eu.dhl.com/track/shipments");
-    url.searchParams.set("trackingNumber", tracking);
-    url.searchParams.set("language", "de");
-    const upstream = await fetch(url, {
-      headers: { "DHL-API-Key": apiKey, Accept: "application/json" },
-      redirect: "error",
-      cache: "no-store",
-      signal: AbortSignal.timeout(6500),
-    });
-    if (!upstream.ok) return null;
-    const status = readDhlDeliveryStatus(await upstream.json(), tracking);
-    return status ? { status, checkedAt: new Date().toISOString() } : null;
-  } catch {
-    return null;
-  }
+  const { status } = await fetchDhlCarrierStatus(tracking);
+  return status ? { status, checkedAt: new Date().toISOString() } : null;
 }, ["account-dhl-status-v1"], { revalidate: 7200 });
 
 // No public tracking proxy: resolve a recent tracking number from the verified owner's order.
@@ -47,7 +33,7 @@ export async function GET(request: Request) {
       where: { status: { notIn: ["CANCELED", "CANCELLED"] } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 1,
-      select: { carrier: true, shipmentNo: true, status: true, createdAt: true },
+      select: { id: true, carrier: true, shipmentNo: true, status: true, createdAt: true },
     } },
   });
   if (!order) return response({ result: "not_found" }, 404);
@@ -55,6 +41,7 @@ export async function GET(request: Request) {
   if (!shipment || !["DHL", "GHL"].includes(shipment.carrier) || !isDhlTrackingNumber(shipment.shipmentNo)) return response({ result: "no_status" });
   if (shipment.status === "DELIVERED") return response({ result: "stored" });
   if (!process.env.DHL_TRACKING_API_KEY || Date.now() - shipment.createdAt.getTime() > 30 * 86400000) return response({ result: "no_status" });
-  const result = await getStatus(shipment.shipmentNo);
+  const scheduled = await storedDhlCarrierStatus(shipment.id, shipment.createdAt).catch(() => null);
+  const result = scheduled?.managed ? scheduled.value : await getStatus(shipment.shipmentNo);
   return result ? response({ result: "carrier", ...result }) : response({ result: "no_status" });
 }
