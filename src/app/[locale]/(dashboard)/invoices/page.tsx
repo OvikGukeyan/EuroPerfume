@@ -1,7 +1,6 @@
-import prisma from "@/prisma/prisma-client";
+import { archivePeriods, archiveRows } from "@/src/shared/server-lib/invoice-archive-list";
 import { Link } from "@/src/i18n/navigation";
 import { berlinOfferTime } from "@/src/shared/lib/day-offer";
-import { MANUAL_ORDER_PREFIX } from "@/src/shared/lib/manual-invoice";
 import { requireInvoiceAdmin } from "@/src/shared/server-lib/invoice-corrections";
 
 export const dynamic = "force-dynamic";
@@ -22,12 +21,7 @@ export default async function InvoiceArchive({ params, searchParams }: {
   const query = typeof number === "string" ? number.trim().slice(0, 40) : "";
   const showInvoices = Boolean(month || query);
   const paginate = !month;
-  const months = await prisma.$queryRaw<{ period: string; count: number }[]>`
-    SELECT to_char(("issuedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Berlin', 'YYYY-MM') AS period,
-           count(*)::int AS count
-    FROM "Invoice"
-    GROUP BY 1 ORDER BY 1 DESC
-  `;
+  const months = await archivePeriods();
   const years = new Map<string, number>();
   for (const record of months) {
     const key = record.period.slice(0, 4);
@@ -39,15 +33,10 @@ export default async function InvoiceArchive({ params, searchParams }: {
   } : undefined;
   const parsedPage = Number(rawPage);
   const page = Number.isInteger(parsedPage) && parsedPage >= 1 && parsedPage <= 10000 ? parsedPage : 1;
-  const invoices = showInvoices ? await prisma.invoice.findMany({
-    where: { ...(dateRange ? { issuedAt: dateRange } : {}), ...(query ? { invoiceNumber: { contains: query, mode: "insensitive" as const } } : {}) },
-    orderBy: [{ issuedAt: "desc" }, { id: "desc" }],
-    ...(paginate ? { skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE + 1 } : {}),
-    select: {
-      id: true, invoiceNumber: true, issuedAt: true, orderId: true,
-      order: { select: { fullName: true, token: true } },
-      document: { select: { invoiceId: true } },
-    },
+  const invoices = showInvoices ? await archiveRows({
+    range: dateRange,
+    search: query,
+    ...(paginate ? { offset: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE + 1 } : {}),
   }) : [];
   const dates = new Intl.DateTimeFormat(ru ? "ru-RU" : "de-DE", { timeZone: "Europe/Berlin", dateStyle: "short" });
   const paginationLink = (n: number) => ({ pathname: "/invoices" as const, query: { ...(query ? { number: query } : {}), ...(period ? { period } : {}), page: n } });
@@ -62,7 +51,7 @@ export default async function InvoiceArchive({ params, searchParams }: {
         <Link href="/invoices/small" className="rounded-md border border-neutral-300 px-4 py-2.5 text-sm font-medium">＋ Kleinbetragsrechnung</Link>
       </div>
     </header>
-    <p className="text-sm text-neutral-600">{tr("Счета из соцсетей и с сайта в одной серии. Скачивается сохранённый PDF, а не новый документ.", "Rechnungen vom Shop und aus externen Verkäufen in einer Nummernserie. Heruntergeladen wird das archivierte PDF.")}</p>
+    <p className="text-sm text-neutral-600">{tr("Все счета по годам и месяцам. Для Kleinbetragsrechnung используется отдельная серия KB. Скачивается оригинал PDF.", "Alle Rechnungen nach Jahr und Monat. Kleinbetragsrechnungen haben eigene KB-Belegreferenzen. Heruntergeladen wird das archivierte Original.")}</p>
     {period && <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label={tr("Папки по датам", "Datumsordner")}>
       <Link className="underline" href={folder("")}>{tr("Все годы", "Alle Jahre")}</Link>
       <span aria-hidden> / </span>
@@ -70,7 +59,7 @@ export default async function InvoiceArchive({ params, searchParams }: {
     </nav>}
     <form method="get" className="flex flex-wrap gap-2">
       {period && <input type="hidden" name="period" value={period} />}
-      <input className="rounded-md border p-2 text-sm" name="number" maxLength={40} defaultValue={query} aria-label={tr("Номер счёта", "Rechnungsnummer")} placeholder="EP-…" />
+      <input className="rounded-md border p-2 text-sm" name="number" maxLength={40} defaultValue={query} aria-label={tr("Номер счёта", "Rechnungsnummer")} placeholder="EP-… / KB-…" />
       <button className="rounded-md border px-4 text-sm">{tr("Найти", "Suchen")}</button>
       {query && <Link className="self-center text-sm underline" href={folder(period)}>{tr("Сбросить", "Zurücksetzen")}</Link>}
     </form>
@@ -89,14 +78,14 @@ export default async function InvoiceArchive({ params, searchParams }: {
     </section> : <>
     {!invoices.length && <p>{tr("Счета не найдены.", "Keine Rechnungen gefunden.")}</p>}
     {!!invoices.length && <ul className="divide-y rounded-lg border bg-white">
-      {(paginate ? invoices.slice(0, PAGE_SIZE) : invoices).map(invoice => <li className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm" key={invoice.id}>
+      {(paginate ? invoices.slice(0, PAGE_SIZE) : invoices).map(invoice => <li className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm" key={invoice.key}>
         <div>
-          <p className="font-semibold">{invoice.invoiceNumber} <span className="font-normal text-neutral-600">· {dates.format(invoice.issuedAt)}</span></p>
-          <p className="break-words text-neutral-600">{invoice.order.fullName} · {invoice.order.token.startsWith(MANUAL_ORDER_PREFIX) ? tr("Вручную", "Manuell") : tr("Сайт", "Shop")}</p>
+          <p className="font-semibold">{invoice.number} <span className="font-normal text-neutral-600">· {dates.format(invoice.issuedAt)}</span></p>
+          <p className="break-words text-neutral-600">{invoice.standaloneId ? "Kleinbetragsrechnung · Selbstabholung" : <>{invoice.customer} · {invoice.manual ? tr("Вручную", "Manuell") : tr("Сайт", "Shop")}</>}</p>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <Link className="underline" href={`/order/${invoice.orderId}`}>{tr("Заказ", "Bestellung")} #{invoice.orderId}</Link>
-          {invoice.document ? <a className="font-semibold underline" href={`/api/invoices/${invoice.orderId}`}>{tr("Оригинал PDF", "Original-PDF")}</a> :
+          {invoice.orderId !== null && <Link className="underline" href={`/order/${invoice.orderId}`}>{tr("Заказ", "Bestellung")} #{invoice.orderId}</Link>}
+          {invoice.hasPdf ? <a className="font-semibold underline" href={invoice.standaloneId ? `/api/small-invoice/${invoice.standaloneId}` : `/api/invoices/${invoice.orderId}`}>{tr("Оригинал PDF", "Original-PDF")}</a> :
             <span className="text-neutral-600">{tr("Оригинал не найден в архиве", "Kein Original-PDF im Archiv")}</span>}
         </div>
       </li>)}

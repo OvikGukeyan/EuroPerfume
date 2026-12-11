@@ -44,3 +44,10 @@ export function prepareSmallInvoice(raw: unknown, now = new Date()) {
 }
 
 export type SmallInvoice = Extract<ReturnType<typeof prepareSmallInvoice>, { ok: true }>["invoice"];
+
+export const smallInvoiceId = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+
+export function smallInvoiceReference(id: string, issueDate: string) {
+  if (!smallInvoiceId.test(id)) throw new Error("INVALID");
+  return `KB-${issueDate.slice(0, 4)}-${id.replaceAll("-", "").toUpperCase()}`;
+}

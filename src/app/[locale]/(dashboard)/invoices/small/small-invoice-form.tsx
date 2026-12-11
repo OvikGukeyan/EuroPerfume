@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import CatalogDescription from "./catalog-description";
 
 type Row = { id: number; description: string; quantity: string; total: string };
@@ -13,41 +13,48 @@ export default function SmallInvoiceForm({ ru, today }: { ru: boolean; today: st
   const [lines, setLines] = useState([empty(1)]);
   const [nextId, setNextId] = useState(2);
   const [busy, setBusy] = useState(false);
+  const request = useRef<{ id: string; body: string } | null>(null);
+  const pending = useRef(false);
   const [downloaded, setDownloaded] = useState(false);
   const [error, setError] = useState("");
   const change = (id: number, patch: Partial<Row>) => setLines(old => old.map(row => row.id === id ? { ...row, ...patch } : row));
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (pending.current) return;
+    pending.current = true;
     const data = new FormData(event.currentTarget);
     setBusy(true); setDownloaded(false); setError("");
     try {
+      const body = JSON.stringify({
+        paymentDate: data.get("paymentDate"), supplyDate: data.get("supplyDate"), received: data.get("received"),
+        lines: lines.map(({ description, quantity, total }) => ({ description, quantity, total })),
+      });
+      if (request.current?.body !== body) request.current = { body, id: crypto.randomUUID() };
       const result = await fetch("/api/small-invoice", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Invoice-Request-Id": request.current.id },
         cache: "no-store",
-        body: JSON.stringify({
-          paymentDate: data.get("paymentDate"), supplyDate: data.get("supplyDate"), received: data.get("received"),
-          lines: lines.map(({ description, quantity, total }) => ({ description, quantity, total })),
-        }),
+        body,
       });
       if (!result.ok) {
         const { code } = await result.json().catch(() => ({ code: "PDF_ERROR" }));
         setError(code === "LIMIT" ? t("Сумма больше 250 €. Нужен обычный счёт.", "Der Betrag übersteigt 250 €. Bitte eine reguläre Rechnung verwenden.")
           : code === "TAX_TRANSITION" ? t("Предоплата и выдача попали в разные налоговые режимы. Проверь этот случай с бухгалтером.", "Vorauszahlung und Abholung fallen in unterschiedliche Steuerregime. Bitte mit der Buchhaltung klären.")
           : code === "INVALID" ? t("Проверь даты, позиции и суммы. Итог по позициям должен совпадать с переводом.", "Daten, Positionen und Beträge prüfen. Die Summe muss der Überweisung entsprechen.")
+          : code === "REQUEST_ALREADY_EXISTS" ? t("Этот запрос уже сохранён. Проверь архив.", "Dieser Vorgang ist bereits gespeichert. Bitte das Archiv prüfen.")
           : code === "FORBIDDEN" ? t("Открой админку и войди снова.", "Bitte erneut als Administrator anmelden.")
           : t("Не удалось создать PDF. Попробуй ещё раз.", "Die PDF-Datei konnte nicht erstellt werden. Bitte erneut versuchen."));
         return;
       }
       const url = URL.createObjectURL(await result.blob());
       const a = document.createElement("a");
-      a.href = url; a.download = "Kleinbetragsrechnung.pdf";
+      a.href = url;
+      a.download = result.headers.get("content-disposition")?.match(/filename="(KB-\d{4}-[A-F0-9]{32}\.pdf)"/)?.[1] ?? "Kleinbetragsrechnung.pdf";
       document.body.append(a); a.click(); a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
       setDownloaded(true);
     } catch { setError(t("Не удалось скачать PDF. Попробуй ещё раз.", "Download fehlgeschlagen. Bitte erneut versuchen.")); }
-    finally { setBusy(false); }
+    finally { pending.current = false; setBusy(false); }
   }
   return <form onSubmit={submit} className="space-y-5">
     <fieldset disabled={busy} className="space-y-5">
@@ -68,12 +75,12 @@ export default function SmallInvoiceForm({ ru, today }: { ru: boolean; today: st
         {lines.length < 8 && <button className="rounded-md border px-3 py-2 text-sm" type="button" onClick={() => { setLines(old => [...old, empty(nextId)]); setNextId(nextId + 1); }}>{t("＋ Добавить позицию", "＋ Position hinzufügen")}</button>}
       </div>
       <p className="text-sm text-neutral-600">{t(
-        "PDF не сохраняется в архиве Vercel. Прикрепи его в учёте к уже полученному переводу, не создавая второй приход.",
-        "Die PDF wird nicht in Vercel archiviert. Hänge sie in der Buchhaltung an die bereits erhaltene Überweisung an, ohne einen zweiten Zahlungseingang zu buchen.",
+        "Оригинал PDF сохраняется в архиве счетов. В учёте прикрепи его к уже полученному переводу, не создавая второй приход.",
+        "Das Original wird im Rechnungsarchiv gespeichert. Hänge es in der Buchhaltung an die bereits erhaltene Überweisung an, ohne einen zweiten Zahlungseingang zu buchen.",
       )}</p>
-      <button type="submit" className="rounded-md bg-neutral-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? t("Готовлю PDF…", "PDF wird erstellt…") : t("Скачать PDF", "PDF herunterladen")}</button>
+      <button type="submit" className="rounded-md bg-neutral-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? t("Готовлю PDF…", "PDF wird erstellt…") : t("Сохранить и скачать PDF", "PDF speichern und herunterladen")}</button>
     </fieldset>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    {downloaded && <p role="status" className="text-sm text-neutral-700">{t("PDF готов к сохранению.", "Die PDF-Datei steht zum Speichern bereit.")}</p>}
+    {downloaded && <p role="status" className="text-sm text-neutral-700">{t("PDF сохранён в архиве.", "Die PDF-Datei wurde im Archiv gespeichert.")}</p>}
   </form>;
 }
