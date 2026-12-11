@@ -3,18 +3,25 @@
 import Image from "next/image";
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import type { ManualInvoiceCatalogItem } from "@/src/shared/lib/manual-invoice";
+import { volumes } from "@/src/shared/constants/perfume";
+import { isDecantPack } from "@/src/shared/lib/decant-pack";
+import type { SmallInvoiceQuote } from "@/src/shared/lib/small-invoice-price";
 import { searchInvoiceCatalog } from "../actions";
 
 const field = "min-w-0 w-full rounded-md border border-neutral-300 px-3 py-2 text-base";
 type SearchResult = { term: string; items: ManualInvoiceCatalogItem[]; failed?: boolean };
 
-function descriptionFor(item: ManualInvoiceCatalogItem, variation?: string) {
-  const suffix = variation ? " · " + variation : "";
-  return item.title.slice(0, Math.max(0, 100 - suffix.length)).trimEnd() + suffix.slice(0, 100);
+function selection(item: ManualInvoiceCatalogItem, variationId: string, packMl: number | null) {
+  const variation = item.variations.find(v => String(v.id) === variationId)?.name;
+  const details = [variation, packMl ? packMl + " ml" : ""].filter(Boolean).join(" · ");
+  const suffix = details ? " · " + details : "";
+  const description = item.title.slice(0, Math.max(0, 100 - suffix.length)).trimEnd() + suffix.slice(0, 100);
+  const quote = item.variations.length && !variation ? null : { price: item.price, onTap: item.onTap, packMl };
+  return { description, quote };
 }
 
 export default function CatalogDescription({ index, ru, value, onChange }: {
-  index: number; ru: boolean; value: string; onChange: (value: string) => void;
+  index: number; ru: boolean; value: string; onChange: (value: string, quote: SmallInvoiceQuote | null) => void;
 }) {
   const listId = useId();
   const t = (a: string, b: string) => ru ? a : b;
@@ -23,6 +30,7 @@ export default function CatalogDescription({ index, ru, value, onChange }: {
   const [search, setSearch] = useState<SearchResult | null>(null);
   const [picked, setPicked] = useState<ManualInvoiceCatalogItem | null>(null);
   const [variant, setVariant] = useState("");
+  const [packMl, setPackMl] = useState<number | null>(null);
   const term = value.trim();
   const enabled = open && !picked && (term.length >= 2 || /^\d$/.test(term));
   const result = enabled && search?.term === term ? search : null;
@@ -49,7 +57,9 @@ export default function CatalogDescription({ index, ru, value, onChange }: {
     setOpen(false);
     setActive(-1);
     setSearch(null);
-    onChange(descriptionFor(item, single?.name));
+    setPackMl(null);
+    const next = selection(item, single ? String(single.id) : "", null);
+    onChange(next.description, next.quote);
   }
 
   function keys(event: KeyboardEvent<HTMLInputElement>) {
@@ -77,8 +87,8 @@ export default function CatalogDescription({ index, ru, value, onChange }: {
         autoComplete="off" maxLength={100} required placeholder={t("Начни вводить название или бренд", "Name oder Marke eingeben")}
         onKeyDown={keys}
         onChange={event => {
-          onChange(event.currentTarget.value);
-          setPicked(null); setVariant(""); setOpen(true); setActive(-1); setSearch(null);
+          onChange(event.currentTarget.value, null);
+          setPicked(null); setVariant(""); setPackMl(null); setOpen(true); setActive(-1); setSearch(null);
         }} />
     </label>
     {enabled && !expanded && <p role="status" className="text-xs text-neutral-600">
@@ -101,10 +111,24 @@ export default function CatalogDescription({ index, ru, value, onChange }: {
       <select className={field} value={variant} required onChange={event => {
         const id = event.currentTarget.value;
         setVariant(id);
-        onChange(descriptionFor(picked, picked.variations.find(v => String(v.id) === id)?.name));
+        const next = selection(picked, id, packMl);
+        onChange(next.description, next.quote);
       }}>
         <option value="">{t("Выбрать", "Bitte wählen")}</option>
         {picked.variations.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+      </select>
+    </label>}
+    {picked?.onTap && <label className="block space-y-1 text-xs text-neutral-600">
+      <span>{t("Объём одного отливанта", "Füllmenge je Abfüllung")}</span>
+      <select className={field} value={packMl ?? ""} required onChange={event => {
+        const size = Number(event.currentTarget.value);
+        const ml = isDecantPack(size) ? size : null;
+        setPackMl(ml);
+        const next = selection(picked, variant, ml);
+        onChange(next.description, next.quote);
+      }}>
+        <option value="">{t("Выбрать объём", "Füllmenge wählen")}</option>
+        {volumes.map(ml => <option key={ml} value={ml}>{ml} ml</option>)}
       </select>
     </label>}
   </div>;

@@ -32,7 +32,12 @@ export async function POST(request: Request) {
   const prepared = prepareSmallInvoice(json, now);
   if (!prepared.ok) return error(prepared.error, 422);
   try {
-    return smallInvoiceResponse(await archiveSmallInvoice(requestId.toLowerCase(), actor, prepared.invoice, now));
+    const id = requestId.toLowerCase();
+    const archived = await archiveSmallInvoice(id, actor, prepared.invoice, now);
+    if (request.headers.get("accept") === "application/json") {
+      return Response.json({ id, reference: archived.reference }, { headers });
+    }
+    return smallInvoiceResponse(archived);
   } catch (e) {
     if (e instanceof Error && e.message === "REQUEST_ALREADY_EXISTS") return error("REQUEST_ALREADY_EXISTS", 409);
     return error("PDF_ERROR", 500);
