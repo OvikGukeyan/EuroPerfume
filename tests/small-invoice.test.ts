@@ -41,3 +41,13 @@ test("generates one printable PDF for the supported maximum number of rows", asy
   assert.equal(pdf.subarray(0,5).toString(), "%PDF-");
   assert.match(pdf.toString("latin1"), /\/Count 1\b/);
 });
+
+test("suggests the whole bottle and per-atomizer total, without treating a transfer as a price", async () => {
+  const {suggestedSmallInvoiceTotal: quote} = await import("../src/shared/lib/small-invoice-price");
+  assert.equal(quote({price:190,onTap:false,packMl:null},"1","2026-12-11"),"190.00");
+  assert.equal(quote({price:41.90,onTap:false,packMl:null},"2","2026-12-11"),"83.80");
+  assert.equal(quote({price:0.80,onTap:true,packMl:5},"2","2026-12-11"),"10.00");
+  assert.equal(quote({price:0.80,onTap:true,packMl:null},"1","2026-12-11"),"");
+  assert.equal(quote({price:0.80,onTap:true,packMl:99},"1","2026-12-11"),"");
+  assert.equal(quote({price:190,onTap:false,packMl:null},"1","2027-01-01"),"226.10");
+});
