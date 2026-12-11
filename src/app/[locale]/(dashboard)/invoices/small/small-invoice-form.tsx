@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import CatalogDescription from "./catalog-description";
 
 type Row = { id: number; description: string; quantity: string; total: string };
 const empty = (id: number): Row => ({ id, description: "", quantity: "1", total: "" });
@@ -58,7 +59,7 @@ export default function SmallInvoiceForm({ ru, today }: { ru: boolean; today: st
       <div className="space-y-3">
         {lines.map((row, i) => <div key={row.id} className="space-y-2 rounded-md border p-3">
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_6rem_8rem]">
-            <label className={label}><span>{t("Парфюм и объём", "Parfum und Füllmenge")} {i + 1}</span><input className={field} value={row.description} onChange={e => change(row.id, { description: e.target.value })} maxLength={100} required /></label>
+            <CatalogDescription index={i} ru={ru} value={row.description} onChange={description => change(row.id, { description })} />
             <label className={label}><span>{t("Количество", "Menge")}</span><input className={field} type="number" min={1} max={999} value={row.quantity} onChange={e => change(row.id, { quantity: e.target.value })} required /></label>
             <label className={label}><span>{t("За позицию, €", "Positionssumme, €")}</span><input className={field} inputMode="decimal" pattern="[0-9]{1,3}([.,][0-9]{1,2})?" value={row.total} onChange={e => change(row.id, { total: e.target.value })} required /></label>
           </div>
