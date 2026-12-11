@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { prepareSmallInvoice } from "../src/shared/lib/small-invoice";
+import { prepareSmallInvoice, smallInvoiceReference } from "../src/shared/lib/small-invoice";
 import { smallInvoicePdf } from "../src/shared/server-lib/small-invoice-pdf";
 
 const pay = { paymentDate: "2026-12-10", supplyDate: "2026-12-11", received: "250,00", lines: [{description:"Testparfum – 50 ml", quantity:1, total:"250.00"}] };
@@ -34,7 +34,10 @@ test("generates one printable PDF for the supported maximum number of rows", asy
   }))}, december);
   assert.equal(a.ok, true);
   if (!a.ok) return;
-  const pdf = await smallInvoicePdf(a.invoice);
+  const ref = smallInvoiceReference("c4648a1b-05dd-48d0-bd99-f51425ab72f0", a.invoice.issueDate);
+  assert.equal(ref, "KB-2026-C4648A1B05DD48D0BD99F51425AB72F0");
+  assert.throws(() => smallInvoiceReference("not-a-request-id", a.invoice.issueDate));
+  const pdf = await smallInvoicePdf(a.invoice, ref);
   assert.equal(pdf.subarray(0,5).toString(), "%PDF-");
   assert.match(pdf.toString("latin1"), /\/Count 1\b/);
 });

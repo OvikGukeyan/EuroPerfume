@@ -8,7 +8,7 @@ const money = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR
 const amount = (cents: number) => money.format(cents / 100);
 const date = (iso: string) => iso.split("-").reverse().join(".");
 
-export function smallInvoicePdf(invoice: SmallInvoice): Promise<Buffer> {
+export function smallInvoicePdf(invoice: SmallInvoice, reference?: string): Promise<Buffer> {
   const doc = new PDFDocument({ size: "A4", margin: 48, info: { Title: "Kleinbetragsrechnung", Author: "EURO PERFUME" } });
   const chunks: Buffer[] = [];
   doc.on("data", chunk => chunks.push(chunk));
@@ -24,10 +24,10 @@ export function smallInvoicePdf(invoice: SmallInvoice): Promise<Buffer> {
   doc.font("regular").fontSize(9).fillColor("#333333").text(businessAddress, 48, 101);
   doc.font("bold").fontSize(19).fillColor("#171717").text("Kleinbetragsrechnung", 48, 177);
   doc.font("regular").fontSize(10).text(
-    `Rechnungsdatum: ${date(invoice.issueDate)}\nSelbstabholung am: ${date(invoice.supplyDate)}\nPer Überweisung bezahlt am: ${date(invoice.paymentDate)}`,
+    `Rechnungsdatum: ${date(invoice.issueDate)}\nSelbstabholung am: ${date(invoice.supplyDate)}\nPer Überweisung bezahlt am: ${date(invoice.paymentDate)}${reference ? "\nBelegreferenz: " + reference : ""}`,
     48, 210, { lineGap: 4 },
   );
-  let y = 273;
+  let y = reference ? 288 : 273;
   doc.font("bold");
   doc.text("Artikel", 48, y);
   doc.text("Menge", 390, y, { width: 52, align: "right" });
