@@ -2,6 +2,8 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import CatalogDescription from "./catalog-description";
+import { Link } from "@/src/i18n/navigation";
+import { smallInvoiceId } from "@/src/shared/lib/small-invoice";
 import { suggestedSmallInvoiceTotal, type SmallInvoiceQuote } from "@/src/shared/lib/small-invoice-price";
 import { euroInputToCents } from "@/src/shared/lib/manual-invoice";
 
@@ -18,7 +20,7 @@ export default function SmallInvoiceForm({ ru, today }: { ru: boolean; today: st
   const [busy, setBusy] = useState(false);
   const request = useRef<{ id: string; body: string } | null>(null);
   const pending = useRef(false);
-  const [downloaded, setDownloaded] = useState(false);
+  const [receipt, setReceipt] = useState<{ id: string; reference: string } | null>(null);
   const [error, setError] = useState("");
   const totalFor = (row: Row) => row.manualTotal ?? suggestedSmallInvoiceTotal(row.quote, row.quantity, today);
   const linesTotal = lines.reduce((sum, row) => sum + euroInputToCents(totalFor(row)), 0);
@@ -27,10 +29,10 @@ export default function SmallInvoiceForm({ ru, today }: { ru: boolean; today: st
   const change = (id: number, patch: Partial<Row>) => setLines(old => old.map(row => row.id === id ? { ...row, ...patch } : row));
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current) return;
+    if (pending.current || receipt) return;
     pending.current = true;
     const data = new FormData(event.currentTarget);
-    setBusy(true); setDownloaded(false); setError("");
+    setBusy(true); setError("");
     try {
       const body = JSON.stringify({
         paymentDate: data.get("paymentDate"), supplyDate: data.get("supplyDate"), received: data.get("received"),
@@ -39,7 +41,7 @@ export default function SmallInvoiceForm({ ru, today }: { ru: boolean; today: st
       if (request.current?.body !== body) request.current = { body, id: crypto.randomUUID() };
       const result = await fetch("/api/small-invoice", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Invoice-Request-Id": request.current.id },
+        headers: { "Content-Type": "application/json", "X-Invoice-Request-Id": request.current.id, Accept: "application/json" },
         cache: "no-store",
         body,
       });
@@ -53,16 +55,24 @@ export default function SmallInvoiceForm({ ru, today }: { ru: boolean; today: st
           : t("Не удалось создать PDF. Попробуй ещё раз.", "Die PDF-Datei konnte nicht erstellt werden. Bitte erneut versuchen."));
         return;
       }
-      const url = URL.createObjectURL(await result.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = result.headers.get("content-disposition")?.match(/filename="(KB-\d{4}-[A-F0-9]{32}\.pdf)"/)?.[1] ?? "Kleinbetragsrechnung.pdf";
-      document.body.append(a); a.click(); a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      setDownloaded(true);
-    } catch { setError(t("Не удалось скачать PDF. Попробуй ещё раз.", "Download fehlgeschlagen. Bitte erneut versuchen.")); }
+      const saved = await result.json();
+      if (typeof saved?.id !== "string" || !smallInvoiceId.test(saved.id) || saved.id !== request.current.id ||
+          typeof saved.reference !== "string" || !/^KB-20\d{2}-[A-F0-9]{32}$/.test(saved.reference)) {
+        throw new Error("Missing archive confirmation");
+      }
+      setReceipt({ id: saved.id, reference: saved.reference });
+    } catch { setError(t("Сохранение не подтверждено. Проверь архив или повтори без изменения данных.", "Speicherung nicht bestätigt. Bitte das Archiv prüfen oder unverändert erneut versuchen.")); }
     finally { pending.current = false; setBusy(false); }
   }
+  if (receipt) return <section className="space-y-4 rounded-md border p-4" aria-live="polite">
+    <h2 className="text-lg font-semibold">{t("Счёт создан", "Rechnung erstellt")}</h2>
+    <p className="break-all text-sm text-neutral-700">{receipt.reference}</p>
+    <div className="flex flex-wrap items-center gap-3">
+      <a className="rounded-md bg-neutral-900 px-4 py-2.5 text-sm font-semibold text-white" href={`/api/small-invoice/${receipt.id}`}>{t("Скачать оригинал PDF", "Original-PDF herunterladen")}</a>
+      <Link className="text-sm underline" href={{ pathname: "/invoices", query: { number: receipt.reference } }}>{t("Открыть в архиве", "Im Archiv öffnen")}</Link>
+      <button type="button" className="text-sm underline" onClick={() => window.location.reload()}>{t("Создать другой счёт", "Weitere Rechnung erstellen")}</button>
+    </div>
+  </section>;
   return <form onSubmit={submit} className="space-y-5">
     <fieldset disabled={busy} className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -89,9 +99,8 @@ export default function SmallInvoiceForm({ ru, today }: { ru: boolean; today: st
         "Оригинал PDF сохраняется в архиве счетов. В учёте прикрепи его к уже полученному переводу, не создавая второй приход.",
         "Das Original wird im Rechnungsarchiv gespeichert. Hänge es in der Buchhaltung an die bereits erhaltene Überweisung an, ohne einen zweiten Zahlungseingang zu buchen.",
       )}</p>
-      <button type="submit" className="rounded-md bg-neutral-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? t("Готовлю PDF…", "PDF wird erstellt…") : t("Сохранить и скачать PDF", "PDF speichern und herunterladen")}</button>
+      <button type="submit" className="rounded-md bg-neutral-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? t("Готовлю PDF…", "PDF wird erstellt…") : t("Создать счёт", "Rechnung erstellen")}</button>
     </fieldset>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    {downloaded && <p role="status" className="text-sm text-neutral-700">{t("PDF сохранён в архиве.", "Die PDF-Datei wurde im Archiv gespeichert.")}</p>}
   </form>;
 }
