@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { HomePriceProvider } from "@/src/shared/components/shared/home-price-note";
 import { persianGoldGiftState } from "@/src/shared/server-lib/persian-gold-gift";
 import "./home.css";
+import { FragranceQuiz } from "@/src/shared/components/shared/fragrance-quiz";
 import { HomeCatalog } from "@/src/shared/components/shared/home-catalog";
 import { getHomeCatalog } from "@/src/shared/server-lib/get-home-catalog";
 import {
@@ -42,6 +43,7 @@ export default async function Home() {
           className="col-span-2 lg:col-span-4 my-10"
         />
       </Suspense>
+      <FragranceQuiz />
       <Suspense fallback={null}>
         <ProductsSelection
           getFunction={getPopularProducts}
