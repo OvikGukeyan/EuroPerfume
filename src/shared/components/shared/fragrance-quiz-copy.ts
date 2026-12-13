@@ -3,7 +3,7 @@ export const quizCopy = {
     title:"Как это работает", kicker:"EURO PERFUME · ПОДБОР АРОМАТА",
     story:[
       ["Ответьте на 4 вопроса","Свежий или тёплый? Мягкий или заметный? Расскажите, что вам нравится."],
-      ["Получите свою подборку","До трёх ароматов из нашего каталога. У каждого объясним, почему он вам подходит."],
+      ["Получите свою подборку","По вашим ответам подберём до трёх ароматов из нашего каталога."],
       ["Попробуйте","Начните с отливанта вместо покупки полного флакона."],
     ],
     mock:["Какой аромат вам ближе?","Тёплый","Свежий","Ваша подборка","Попробуйте"],
@@ -24,7 +24,7 @@ export const quizCopy = {
     title:"So funktioniert’s", kicker:"EURO PERFUME · DUFTBERATUNG",
     story:[
       ["Vier Fragen beantworten","Frisch oder warm? Dezent oder auffällig? Verraten Sie uns, was Sie mögen."],
-      ["Ihre Duftauswahl entdecken","Bis zu drei Düfte aus unserem Sortiment. Dazu erfahren Sie, warum sie passen."],
+      ["Ihre Duftauswahl entdecken","Anhand Ihrer Antworten wählen wir bis zu drei Düfte aus unserem Sortiment aus."],
       ["Ausprobieren","Beginnen Sie mit einer Abfüllung, statt gleich einen ganzen Flakon zu kaufen."],
     ],
     mock:["Welcher Duft passt zu Ihnen?","Warm","Frisch","Ihre Duftauswahl","Ausprobieren"],
