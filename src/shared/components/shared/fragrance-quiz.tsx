@@ -112,7 +112,7 @@ export function FragranceQuiz() {
               {order.map(index=>{const [brand,name,image]=examples[index];return <div className={css.matchItem} key={name}><img src={image} alt="" loading="lazy" width="56" height="56"/><span><strong>{brand}</strong>{name}</span></div>;})}
             </div>)}</div>
           </div> : <div className={`${css.art} ${css.sample}`} aria-hidden="true">
-            <b>{t.mock[4]}</b><div className={css.sampleStage}><img src="/fragrance-quiz/leather-atomizer.svg" alt="" width="600" height="360" loading="lazy"/></div>
+            <b>{t.mock[4]}</b><div className={css.sampleStage}><img src="/fragrance-quiz/euro-perfume-atomizer.webp" alt="" width="600" height="360" loading="lazy"/></div>
           </div>}
         </li>)}
       </ol>

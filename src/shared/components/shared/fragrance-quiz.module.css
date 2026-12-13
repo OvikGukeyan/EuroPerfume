@@ -22,7 +22,7 @@
 .matchItem img{width:clamp(27px,6.1vw,56px);height:clamp(30px,6vw,56px);object-fit:contain;flex:none}
 .matches span{font-size:clamp(8px,1.3vw,13px);line-height:1.16;min-width:0;overflow-wrap:anywhere}
 .matches strong{display:block;text-transform:uppercase;font-size:.88em;margin:0 0 2px}
-.sampleStage{height:clamp(108px,17vw,187px);border-radius:11px;background:#eee3d7;overflow:hidden}
+.sampleStage{aspect-ratio:5/3;border-radius:11px;background:#eee3d7;overflow:hidden}
 .sampleStage img{display:block;width:100%;height:100%;object-fit:cover}
 .woody{background:repeating-linear-gradient(159deg,#4f322580 0 2px,#36291f00 2px 6px),linear-gradient(155deg,#36271c,#916445 54%,#463325)}
 .floral{background:linear-gradient(10deg,#5c2a4299,transparent 71%),url('/fragrance-quiz/fresh-petals.svg') 73% 26%/cover,#96556f}
