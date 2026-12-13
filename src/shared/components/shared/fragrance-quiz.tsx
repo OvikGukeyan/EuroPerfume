@@ -1,5 +1,5 @@
 "use client";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { Link } from "@/src/i18n/navigation";
 import { useCartStore } from "@/src/shared/store/cart";
@@ -12,6 +12,12 @@ const examples = [
   ["Atkinsons","Shine Despite Everything","/newsletter/dec-2026/atkinsons-shine-despite-everything.webp"],
   ["Dries Van Noten","Fleur du Mal","/newsletter/dec-2026/dries-van-noten-fleur-du-mal-alpha.webp"],
   ["Clive Christian","Hedonistic","/newsletter/dec-2026/hedonistic.webp"],
+  ["Orto Parisi","Seminalis","/assistant-bottle-photos/orto-parisi-seminalis.webp"],
+] as const;
+const mockFrames = [
+  {tones:["warm","fresh"], selected:0, order:[0,1,2]},
+  {tones:["fresh","woody"], selected:1, order:[1,3,2]},
+  {tones:["woody","floral"], selected:1, order:[3,0,1]},
 ] as const;
 const fields = ["character","occasion","trail"] as const;
 type Note = NonNullable<Answers["likes"]>[number];
@@ -23,6 +29,18 @@ export function FragranceQuiz() {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const preferenceDemo = useRef<HTMLDivElement>(null);
+  const selectionDemo = useRef<HTMLDivElement>(null);
+  // Start each short, decorative sequence only when the corresponding card comes into view.
+  useEffect(() => {
+    if (!("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) entry.target.toggleAttribute("data-in-view",entry.intersectionRatio >= .45);
+    }, { threshold: [.45] });
+    for (const node of [preferenceDemo.current,selectionDemo.current]) if (node) observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const mood = {warm:t.mock[1],fresh:t.mock[2],woody:language==="ru"?"Древесный":"Holzig",floral:language==="ru"?"Цветочный":"Blumig"};
   const [step,setStep] = useState(0);
   const [values,setValues] = useState<Partial<Answers>>({});
   const [reply,setReply] = useState<Reply|null>(null);
@@ -83,12 +101,18 @@ export function FragranceQuiz() {
       <ol className={css.story}>
         {t.story.map(([headline,description],i)=><li className={css.row} key={headline}>
           <div className={css.copy}><h3><span>{i+1}.</span> {headline}</h3><p>{description}</p></div>
-          {i===0 ? <div className={`${css.art} ${css.preferences}`} aria-hidden="true">
-            <b>{t.mock[0]}</b><div className={css.warm}><span>{t.mock[1]}</span><i>✓</i></div><div className={css.fresh}><span>{t.mock[2]}</span></div>
-          </div> : i===1 ? <div className={`${css.art} ${css.matches}`} aria-hidden="true">
-            <b>{t.mock[3]}</b>{examples.map(([brand,name,image])=><div key={name}><img src={image} alt="" loading="lazy" width="56" height="56"/><span><strong>{brand}</strong>{name}</span></div>)}
+          {i===0 ? <div ref={preferenceDemo} className={`${css.art} ${css.preferences} ${css.demo}`} aria-hidden="true">
+            <b>{t.mock[0]}</b>
+            <div className={css.frames}>{mockFrames.map(({tones,selected},frame)=><div className={css.frame} key={frame}>
+              {tones.map((tone,index)=><div className={`${css.tone} ${css[tone]}`} key={tone}><span>{mood[tone]}</span>{index===selected&&<i>✓</i>}</div>)}
+            </div>)}</div>
+          </div> : i===1 ? <div ref={selectionDemo} className={`${css.art} ${css.matches} ${css.demo}`} aria-hidden="true">
+            <b>{t.mock[3]}</b>
+            <div className={css.frames}>{mockFrames.map(({order},frame)=><div className={css.frame} key={frame}>
+              {order.map(index=>{const [brand,name,image]=examples[index];return <div className={css.matchItem} key={name}><img src={image} alt="" loading="lazy" width="56" height="56"/><span><strong>{brand}</strong>{name}</span></div>;})}
+            </div>)}</div>
           </div> : <div className={`${css.art} ${css.sample}`} aria-hidden="true">
-            <b>{t.mock[4]}</b><div className={css.sampleStage}><div className={css.seal}>2 ml<small>EURO PERFUME</small></div><div className={css.vial}><span>EURO PERFUME</span></div></div>
+            <b>{t.mock[4]}</b><div className={css.sampleStage}><img src="/fragrance-quiz/leather-atomizer.svg" alt="" width="600" height="360" loading="lazy"/></div>
           </div>}
         </li>)}
       </ol>
