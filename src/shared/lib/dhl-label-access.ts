@@ -33,7 +33,7 @@ export function dhlLabelHref(shipmentId: number) {
 
 type DhlLabelPayload = { items?: { shipmentNo?: string; label?: { b64?: string } }[] };
 
-export function decodeDhlLabel(payload: unknown, shipmentNo: string): Uint8Array | null {
+export function decodeDhlLabel(payload: unknown, shipmentNo: string): Uint8Array<ArrayBuffer> | null {
   if (!shipmentNo) return null;
   try {
     const data: DhlLabelPayload | null = typeof payload === "string" ? JSON.parse(payload) : payload;

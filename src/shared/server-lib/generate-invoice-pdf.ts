@@ -1,20 +1,23 @@
 import { formatPackQuantity } from "@/src/shared/lib/decant-pack";
-import { Brand, Order, OrderItem, Product, ProductGroup } from "@prisma/client";
-import { PricingSnapshot, invoiceTax, berlinDate } from "../lib/tax";
+import type { Order } from "@prisma/client";
+import type { PricingSnapshot, invoiceTax } from "../lib/tax";
 import { business } from "../constants/business";
 import PDFDocument from "pdfkit";
 import path from "path";
 import fs from "fs";
 
-function fmtDate(d: Date) {
-  return new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin" }).format(new Date(d));
+const dateFormat = new Intl.DateTimeFormat("de-DE", {
+  timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric",
+});
+const currency = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
+function euros(cents: number) {
+  return currency.format(cents / 100);
+}
+function displayDate(isoDate: string) {
+  return isoDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3.$2.$1");
 }
 export async function generateInvoicePdf(
-  order: Order & {
-    items: (OrderItem & {
-      product: Product & { brand: Brand; productGroup: ProductGroup };
-    })[];
-  },
+  order: Pick<Order, "id" | "createdAt" | "fullName" | "address" | "houseNumber" | "zip" | "city" | "country">,
   invoiceNumber: string,
   pricing: PricingSnapshot,
   tax: ReturnType<typeof invoiceTax>,
@@ -43,9 +46,7 @@ export async function generateInvoicePdf(
   if (fs.existsSync(logoPath)) {
     doc.image(logoPath, 50, 40, { width: 120, align: "center" });
   }
-  doc.moveDown(2);
 
-  // Левая колонка — продавец (подставь свои данные)
   doc.fontSize(10).text(
     `Euro Perfume
 Vitalii Saiian
@@ -56,7 +57,6 @@ Deutschland`,
     120
   );
 
-  // Правая — адрес доставки (подставь поля из order)
   doc.fontSize(10).text(
     `Rechnungsadresse:
 ${order.fullName}
@@ -72,73 +72,142 @@ ${order.country}`,
   doc.fontSize(10).text(
     `Rechnungsnummer: ${invoiceNumber}
 Bestellnummer: ${order.id}
-Bestelldatum: ${fmtDate(order.createdAt)}
-Rechnungsdatum: ${berlinDate(issuedAt)}
-Leistungsdatum: ${tax.supplyDate}`,
+Bestelldatum: ${dateFormat.format(order.createdAt)}
+Rechnungsdatum: ${dateFormat.format(issuedAt)}
+Leistungsdatum: ${displayDate(tax.supplyDate)}`,
     50,
     245
   );
 
-  // Prices come from the saved order, not today's catalog.
-  let y = 325;
+  // Render saved amounts only. Storefront language and current prices do not affect the invoice.
+  const tableLeft = 50;
+  const tableRight = doc.page.width - 50;
+  const articleX = 84;
+  const quantityX = 385;
+  const priceX = 463;
+  const articleWidth = quantityX - articleX - 18;
+  const quantityWidth = priceX - quantityX - 15;
+  const priceWidth = tableRight - priceX;
+  const footerY = 704;
+  const contentBottom = footerY - 17;
+  const titleOptions = { width: articleWidth, lineGap: 1 };
+  let y = 313;
+
+  function rule(x: number, at: number, color: string) {
+    doc.lineWidth(0.5).strokeColor(color).moveTo(x, at).lineTo(tableRight, at).stroke();
+  }
+
   function tableHeader() {
-    doc.fontSize(10).text("Pos", 50, y);
-    doc.text("Artikel", 90, y);
-    doc.text("Stk./Ml.", 370, y, { width: 70, align: "right" });
-    doc.text(tax.mode === "vat" ? "Bruttopreis" : "Gesamtpreis", 465, y, { width: 80, align: "right" });
-    y += 16;
-    doc.moveTo(50, y).lineTo(550, y).stroke();
-    y += 10;
+    doc.font("EuroBold").fontSize(9).fillColor("#343434");
+    doc.text("Pos.", tableLeft, y, { width: 30 });
+    doc.text("Artikel", articleX, y, titleOptions);
+    doc.text("Stk. / ml", quantityX, y, { width: quantityWidth, align: "right" });
+    doc.text(tax.mode === "vat" ? "Bruttopreis" : "Gesamtpreis", priceX, y, { width: priceWidth, align: "right" });
+    rule(tableLeft, y + 15, "#9b9b9b");
+    y += 22;
   }
-  tableHeader();
-  for (const [index, line] of pricing.lines.entries()) {
-    const height = Math.max(22, doc.heightOfString(line.title + (line.dayOfferPercent ? "\nТовар дня / Tagesangebot −10%: " + ((line.regularGrossCents ?? line.grossCents)/100).toFixed(2) + " € → " + (line.grossCents/100).toFixed(2) + " €" : ""), { width: 260 }) + 8);
-    if (y + height > 590) { doc.addPage(); y = 80; tableHeader(); }
-    doc.text(String(index + 1), 50, y);
-    doc.text(line.title + (line.dayOfferPercent ? "\nТовар дня / Tagesangebot −10%: " + ((line.regularGrossCents ?? line.grossCents)/100).toFixed(2) + " € → " + (line.grossCents/100).toFixed(2) + " €" : ""), 90, y, { width: 260 });
-    doc.text(formatPackQuantity(line.quantity, line.onTap, line.packMl), 370, y, { width: 70, align: "right" });
-    doc.text((line.grossCents / 100).toFixed(2) + " €", 465, y, { width: 80, align: "right" });
-    y += height;
+
+  function nextPage(withTable: boolean) {
+    doc.addPage();
+    y = 53;
+    doc.font("EuroRegular").fontSize(9).fillColor("#494949")
+      .text(`Rechnung ${invoiceNumber} · Fortsetzung`, tableLeft, y, { width: tableRight - tableLeft });
+    y += 23;
+    if (withTable) tableHeader();
   }
-  for(const [index,gift] of giftLines.entries()) {
-    if(y+30>590) {doc.addPage();y=80;tableHeader();}
-    doc.text(String(pricing.lines.length+index+1),50,y);
-    doc.text(gift.title+" · Gratisgeschenk / Подарок",90,y,{width:260});
-    doc.text(String(gift.ml)+" ml",370,y,{width:70,align:"right"});
-    doc.text("0,00 €",465,y,{width:80,align:"right"});
-    y+=28;
-  }
-  if (y > 540) { doc.addPage(); y = 80; }
-  y += 10;
-  doc.moveTo(320, y).lineTo(550, y).stroke();
-  y += 10;
-  function amount(label: string, value: number) {
-    doc.fontSize(10).text(label, 320, y, { width: 150 });
-    doc.text((value / 100).toFixed(2) + " €", 470, y, { width: 75, align: "right" });
-    y += 18;
-  }
-  amount("Warenwert:", pricing.subtotalGrossCents);
-  amount("Porto und Verpackung:", pricing.shippingGrossCents);
+
+  const rows = [
+    ...pricing.lines.map(line => ({
+      title: line.title,
+      detail: line.dayOfferPercent
+        ? `Tagesangebot (−${line.dayOfferPercent} %): ${line.regularGrossCents == null ? "" : `${euros(line.regularGrossCents)} → `}${euros(line.grossCents)}`
+        : "",
+      quantity: formatPackQuantity(line.quantity, line.onTap, line.packMl),
+      price: euros(line.grossCents),
+    })),
+    ...giftLines.map(gift => ({
+      title: gift.title,
+      detail: "Gratisgeschenk",
+      quantity: `${gift.ml} ml`,
+      price: euros(0),
+    })),
+  ];
+
+  const summary: { label: string; value?: string; bold?: boolean }[] = [
+    { label: "Warenwert:", value: euros(pricing.subtotalGrossCents) },
+    { label: "Porto und Verpackung:", value: euros(pricing.shippingGrossCents) },
+  ];
   if (pricing.discountGrossCents > 0) {
-    doc.text(pricing.manualDiscountPercent ? `Manueller Rabatt (${pricing.manualDiscountPercent} %):` : "Gutschein:", 308, y, { width: 155 });
-    doc.text("−" + (pricing.discountGrossCents / 100).toFixed(2) + " €", 470, y, { width: 75, align: "right" });
-    y += 18;
+    summary.push({
+      label: pricing.manualDiscountPercent ? `Manueller Rabatt (${pricing.manualDiscountPercent} %):` : "Gutschein:",
+      value: "−" + euros(pricing.discountGrossCents),
+    });
   }
-  if ((pricing.loyaltyDiscountCents??0)>0) {
-    doc.text("EURO PERFUME CLUB Punkte:",320,y,{width:150});
-    doc.text("−"+((pricing.loyaltyDiscountCents??0)/100).toFixed(2)+" €",470,y,{width:75,align:"right"});
-    y+=18;
+  if ((pricing.loyaltyDiscountCents ?? 0) > 0) {
+    summary.push({ label: "EURO PERFUME CLUB Punkte:", value: "−" + euros(pricing.loyaltyDiscountCents ?? 0) });
   }
   if (tax.mode === "vat") {
-    amount("Nettobetrag:", tax.netCents);
-    amount("Umsatzsteuer " + String((tax.rateBasisPoints ?? 0) / 100) + "%:", tax.vatCents);
+    summary.push(
+      { label: "Nettobetrag:", value: euros(tax.netCents) },
+      { label: `Umsatzsteuer ${(tax.rateBasisPoints ?? 0) / 100} %:`, value: euros(tax.vatCents) },
+    );
   } else {
-    doc.fontSize(9).text("Steuerbefreit gemäß §19 Abs. 1 UStG. Umsatzsteuer wird nicht ausgewiesen.", 320, y, { width: 225 });
-    y += 32;
+    summary.push({ label: "Steuerbefreit gemäß §19 Abs. 1 UStG. Umsatzsteuer wird nicht ausgewiesen." });
   }
-  doc.font("EuroBold");
-  amount(tax.mode === "vat" ? "Gesamtbetrag (brutto):" : "Gesamtbetrag:", tax.grossCents);
-  doc.font("EuroRegular");
+  summary.push({
+    label: tax.mode === "vat" ? "Gesamtbetrag (brutto):" : "Gesamtbetrag:",
+    value: euros(tax.grossCents),
+    bold: true,
+  });
+
+  const summaryX = 306;
+  const summaryLabelWidth = priceX - summaryX - 10;
+  const summaryHeight = summary.map(row => {
+    doc.font(row.bold ? "EuroBold" : "EuroRegular").fontSize(row.value === undefined ? 8.5 : 9.5);
+    const labelHeight = doc.heightOfString(row.label, {
+      width: row.value === undefined ? tableRight - summaryX : summaryLabelWidth,
+    });
+    const valueHeight = row.value === undefined ? 0 : doc.heightOfString(row.value, { width: priceWidth });
+    return Math.max(labelHeight, valueHeight) + 4;
+  });
+  const summarySpace = 19 + summaryHeight.reduce((sum, height) => sum + height, 0);
+
+  tableHeader();
+  for (const [index, row] of rows.entries()) {
+    doc.font("EuroRegular").fontSize(9.5);
+    const titleHeight = doc.heightOfString(row.title, titleOptions);
+    const numbersHeight = Math.max(
+      doc.heightOfString(row.quantity, { width: quantityWidth }),
+      doc.heightOfString(row.price, { width: priceWidth }),
+    );
+    doc.fontSize(8.5);
+    const detailHeight = row.detail ? 2 + doc.heightOfString(row.detail, titleOptions) : 0;
+    const rowHeight = Math.max(19, Math.max(titleHeight + detailHeight, numbersHeight) + 6);
+    // Keep the entire item together and, when possible, the last item with the totals.
+    const lastRowSpace = index === rows.length - 1 ? summarySpace : 0;
+    if (y + rowHeight + lastRowSpace > contentBottom) nextPage(true);
+    doc.font("EuroRegular").fontSize(9.5).fillColor("#202020");
+    doc.text(String(index + 1), tableLeft, y, { width: 30 });
+    doc.text(row.title, articleX, y, titleOptions);
+    doc.text(row.quantity, quantityX, y, { width: quantityWidth, align: "right" });
+    doc.text(row.price, priceX, y, { width: priceWidth, align: "right" });
+    if (row.detail) {
+      doc.fontSize(8.5).fillColor("#535353").text(row.detail, articleX, y + titleHeight + 2, titleOptions);
+    }
+    y += rowHeight;
+    rule(tableLeft, y - 3, "#e0e0e0");
+  }
+
+  if (y + summarySpace > contentBottom) nextPage(false);
+  rule(summaryX, y + 5, "#a0a0a0");
+  y += 13;
+  for (const [index, row] of summary.entries()) {
+    doc.font(row.bold ? "EuroBold" : "EuroRegular").fontSize(row.value === undefined ? 8.5 : 9.5).fillColor("#202020");
+    doc.text(row.label, summaryX, y, { width: row.value === undefined ? tableRight - summaryX : summaryLabelWidth });
+    if (row.value !== undefined) doc.text(row.value, priceX, y, { width: priceWidth, align: "right" });
+    y += summaryHeight[index];
+  }
+  doc.font("EuroRegular").fillColor("#303030");
 
   // ====== FOOTER ======
   doc.fontSize(8).text(
@@ -152,7 +221,7 @@ Bank: Qonto (Qonto Europe S.A.)
 IBAN: DE96 1001 0123 2124 7366 74
 BIC: QNTODEB2XXX`,
     50,
-    700,
+    footerY,
     { width: 495, align: "left" }
   );
 
