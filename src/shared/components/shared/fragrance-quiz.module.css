@@ -17,7 +17,7 @@
 .warm,.fresh{height:clamp(66px,12vw,120px);position:relative;overflow:hidden;border-radius:12px;padding:8px;display:flex;align-items:flex-end;color:#fff;text-transform:uppercase;font-size:clamp(11px,2.4vw,25px);font-weight:850;text-shadow:0 1px 4px #21110f}
 .warm{background:radial-gradient(ellipse at 80% 38%,#ffb84e 0,#e3811f 20%,#b56023 29%,transparent 32%),radial-gradient(ellipse at 65% 50%,#8d501c 7%,transparent 45%),linear-gradient(145deg,#2c1b19 4%,#7d4d2e 28%,#45241e 54%,#b37940 100%);margin-bottom:6px}
 .warm i{font-style:normal;position:absolute;right:9px;top:8px;display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#d1a878;color:#fff;text-shadow:none}
-.fresh{background:linear-gradient(25deg,#46233b9c,transparent 69%),url('/assets/images/Rose.jpg') center 53%/cover,#a36d8a}
+.fresh{background:linear-gradient(25deg,#46233b9c,transparent 69%),url('/fragrance-quiz/fresh-petals.svg') center 53%/cover,#a36d8a}
 .matches>div{display:flex;align-items:center;gap:8px;padding:4px 6px;min-height:43px;background:#fff;margin:6px 0;border-radius:8px;box-shadow:0 2px 10px #43270d15}
 .matches>div img{width:clamp(27px,6.1vw,56px);height:clamp(30px,6vw,56px);object-fit:contain;flex:none}
 .matches span{font-size:clamp(8px,1.3vw,13px);line-height:1.16;min-width:0;overflow-wrap:anywhere}
