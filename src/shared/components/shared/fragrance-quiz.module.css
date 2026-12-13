@@ -14,18 +14,21 @@
 .art{max-width:345px;width:100%;margin:auto;background:white;border-radius:20px;box-shadow:0 12px 32px #43270d18,0 1px 5px #43270d15;padding:15px;transform:rotate(7deg);color:#171513}
 .art>b{display:block;font-size:clamp(11px,1.8vw,16px);letter-spacing:-.02em;margin:1px 2px 10px}
 .row:nth-child(even) .art{transform:rotate(-6deg)}
-.tone{height:clamp(66px,12vw,120px);position:relative;overflow:hidden;border-radius:12px;padding:8px;display:flex;align-items:flex-end;color:#fff;text-transform:uppercase;font-size:clamp(11px,2.4vw,25px);font-weight:850;text-shadow:0 1px 4px #21110f}
-.warm{background:radial-gradient(ellipse at 80% 38%,#ffb84e 0,#e3811f 20%,#b56023 29%,transparent 32%),radial-gradient(ellipse at 65% 50%,#8d501c 7%,transparent 45%),linear-gradient(145deg,#2c1b19 4%,#7d4d2e 28%,#45241e 54%,#b37940 100%);}
-.tone i{font-style:normal;position:absolute;right:9px;top:8px;display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#d1a878;color:#fff;text-shadow:none}
-.fresh{background:linear-gradient(25deg,#46233b9c,transparent 69%),url('/fragrance-quiz/fresh-petals.svg') center 53%/cover,#a36d8a}
+.tone{height:clamp(66px,12vw,120px);position:relative;overflow:hidden;border-radius:12px;padding:8px;display:flex;align-items:flex-end;color:#251b16;text-transform:uppercase;font-size:clamp(11px,2.4vw,25px);font-weight:850;isolation:isolate}
+/* Catalog note atlas, 6×6: vanilla (8/0), bergamot (7/33), sandalwood (8/9), rose (6/20). Keep the sprite square so no neighboring cells show. */
+.tone::before{content:"";position:absolute;inset:0 0 0 auto;height:100%;aspect-ratio:1;mix-blend-mode:multiply;background-repeat:no-repeat;background-size:600% 600%;z-index:-1}
+.tone span{position:relative}
+.warm{background:linear-gradient(112deg,#ead8bf,#f6eadb)}.warm::before{background-image:url("/assets/notes/atlas-08.webp");background-position:0 0}
+.fresh{background:linear-gradient(112deg,#e1e9d8,#f1f3e7)}.fresh::before{background-image:url("/assets/notes/atlas-07.webp");background-position:60% 100%}
+.woody{background:linear-gradient(112deg,#d9bc9e,#f2e4d7)}.woody::before{background-image:url("/assets/notes/atlas-08.webp");background-position:60% 20%}
+.floral{background:linear-gradient(112deg,#efd9da,#f8ebed)}.floral::before{background-image:url("/assets/notes/atlas-06.webp");background-position:40% 60%}
+.tone i{font-style:normal;position:absolute;right:9px;top:8px;display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#684531;z-index:1;color:#fff;text-shadow:none}
 .matchItem{display:flex;align-items:center;gap:8px;padding:4px 6px;min-height:43px;background:#fff;margin:6px 0;border-radius:8px;box-shadow:0 2px 10px #43270d15}
 .matchItem img{width:clamp(27px,6.1vw,56px);height:clamp(30px,6vw,56px);object-fit:contain;flex:none}
 .matches span{font-size:clamp(8px,1.3vw,13px);line-height:1.16;min-width:0;overflow-wrap:anywhere}
 .matches strong{display:block;text-transform:uppercase;font-size:.88em;margin:0 0 2px}
 .sampleStage{aspect-ratio:5/3;border-radius:11px;background:#eee3d7;overflow:hidden}
 .sampleStage img{display:block;width:100%;height:100%;object-fit:cover}
-.woody{background:repeating-linear-gradient(159deg,#4f322580 0 2px,#36291f00 2px 6px),linear-gradient(155deg,#36271c,#916445 54%,#463325)}
-.floral{background:linear-gradient(10deg,#5c2a4299,transparent 71%),url('/fragrance-quiz/fresh-petals.svg') 73% 26%/cover,#96556f}
 .frames{display:grid;isolation:isolate}
 .frame{grid-area:1/1;min-width:0;opacity:0}
 .frame:first-child{opacity:1}
