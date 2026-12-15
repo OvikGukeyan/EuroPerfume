@@ -5,6 +5,8 @@
    Source assets with baked-in excess space still need normalization before import. */
 .compact-product .home-product-photo>a{position:absolute;inset:0;padding:0}
 .compact-product .home-product-photo img{object-fit:contain;object-position:center;padding:11%;mix-blend-mode:multiply}
+/* Fig Infusion #712: match adjacent bottle height and center this exact packshot. */
+.compact-product .home-product-photo>a[href$="/product/712"] img[src*="0ae3a149-ffc3-427d-b4e1-a7ae0f0835da"]{scale:1.24;transform-origin:50% 20%}
 .compact-product .home-product-photo>a:hover img{transform:none}
 .compact-product .home-product-heart{position:absolute;top:2px;right:2px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:transparent;color:#171717;z-index:1;touch-action:manipulation}
 .compact-product .home-product-heart svg{width:21px;height:21px}
