@@ -374,15 +374,15 @@
 
 /* Mobile composition for the Ganymede / Tilia / Galloway set only. */
 @media(max-width:767px){
- .storefront-slide-frame > section.promo-editorial{
+ .storefront-carousel .storefront-slide-frame > section.promo-editorial{
    --promo-warm:#ecd5ae;
    display:flex;flex-direction:column;justify-content:stretch;
    padding:clamp(62px,9svh,78px) clamp(15px,4.7vw,22px) 86px;
    background:radial-gradient(ellipse at 50% 49%,#66523e 0%,#3b3129 37%,#24211f 65%,#1c1b19 100%);
  }
- .storefront-slide-frame > section.promo-editorial > .md\:hidden{
+ .storefront-carousel .storefront-slide-frame > section.promo-editorial > .md\:hidden{
    flex:1;min-height:0;
-   display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(8px,2svh,19px);
+   gap:clamp(8px,2svh,19px);
  }
  .promo-editorial .promo-editorial-title{align-items:center}
  .promo-editorial .promo-editorial-title > span{
@@ -440,7 +440,7 @@
  }
 }
 @media(max-width:767px) and (max-height:660px){
- .storefront-slide-frame > section.promo-editorial{padding-top:56px;padding-bottom:74px}
- .storefront-slide-frame > section.promo-editorial > .md\:hidden{gap:8px}
+ .storefront-carousel .storefront-slide-frame > section.promo-editorial{padding-top:56px;padding-bottom:74px}
+ .storefront-carousel .storefront-slide-frame > section.promo-editorial > .md\:hidden{gap:8px}
  .promo-editorial .promo-editorial-products{--stage-height:clamp(100px,24svh,148px)}
 }
