@@ -35,7 +35,7 @@ export default async function Home() {
   })[];
   return (
     <HomePriceProvider><div className="storefront-home bg-white">
-      <Carusel persianGoldGift={persianGoldState === "eligible"} blackFriday slides={topSlides} promotions={heroPromotions} dayFragrances={dayFragrances} />
+      <Carusel lead persianGoldGift={persianGoldState === "eligible"} blackFriday slides={topSlides} promotions={heroPromotions} dayFragrances={dayFragrances} />
       <TopBar />
       <Suspense fallback={null}>
         <ProductsSelection

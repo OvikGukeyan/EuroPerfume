@@ -23,3 +23,79 @@
  .storefront-header-actions>button{padding-left:8px;padding-right:8px}
  .storefront-header-actions>button>b,.storefront-header-actions>button>span{display:none}
 }
+
+/* The announcement sits in normal flow; only the homepage header overlaps its hero. */
+.storefront-announcement{
+  --storefront-march-duration:32s;
+  display:flex;align-items:center;gap:2px;min-height:34px;
+  background:#111;color:#fff;font-size:13px;line-height:1.45;
+}
+.storefront-announcement-window{min-width:0;flex:1;overflow:hidden}
+.storefront-announcement-track{display:flex;width:max-content;animation:storefront-march var(--storefront-march-duration) linear infinite}
+.storefront-announcement-group{
+  display:flex;flex:none;min-width:100vw;justify-content:space-around;align-items:center;
+  gap:clamp(28px,6vw,96px);padding:4px clamp(14px,3vw,48px);white-space:nowrap;
+}
+@keyframes storefront-march{to{transform:translateX(-50%)}}
+.storefront-announcement-track[data-paused="true"],.storefront-announcement-window:hover .storefront-announcement-track{animation-play-state:paused}
+.storefront-announcement-toggle{
+  flex:none;display:grid;place-items:center;min-width:34px;min-height:34px;
+  color:#fff;background:#111;border-left:1px solid #333;
+}
+.storefront-announcement-toggle:focus-visible,.storefront-announcement [role="group"] button:focus-visible{outline:2px solid white;outline-offset:-3px}
+.storefront-announcement [role="group"]{flex:none;padding:0 6px 0 1px}
+.storefront-announcement [role="group"] button{color:#fff;padding:4px 7px;min-width:34px;min-height:30px}
+.storefront-announcement [role="group"] button[aria-pressed="true"]{background:#fff;color:#151515}
+.storefront-announcement [role="group"] button[aria-pressed="false"]:hover{background:#303030}
+@media(prefers-reduced-motion:reduce){
+  .storefront-announcement-track{animation:none;width:100%}
+  .storefront-announcement-group{min-width:0;width:100%;flex-wrap:wrap;gap:0 24px;white-space:normal;text-align:center}
+  .storefront-announcement-group:not(:first-child),.storefront-announcement-repeat,.storefront-announcement-toggle{display:none}
+}
+
+.storefront-header-wordmark{display:none}
+.storefront-header--home:has(~ div .storefront-carousel--lead){
+  --storefront-header-overlay:80px;
+  min-height:var(--storefront-header-overlay);margin-bottom:calc(-1 * var(--storefront-header-overlay));
+}
+.storefront-header--home:has(~ div .storefront-carousel--lead) > [data-orientation]{display:none}
+/* Change both wordmarks and foreground as a single state, with no crossfade. */
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])){
+  --storefront-overlaid-header:1;
+  background:linear-gradient(180deg,rgba(0,0,0,.76),rgba(0,0,0,.30) 75%,transparent);
+  color:#fff;
+}
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-logo-image{visibility:hidden}
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-wordmark{
+  position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;
+  color:#fff;font-size:clamp(12px,2.4vw,19px);font-weight:650;letter-spacing:.08em;white-space:nowrap;
+}
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-navigation>nav>a:not(:last-child),
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-navigation>nav>[data-state]{
+  color:#fff;
+}
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-actions>button,
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-row>div:not(.storefront-header-search) > div > button,
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-row>div:first-child>button{
+  color:#fff;
+}
+@media(hover:hover) and (pointer:fine){
+  .storefront-header--home:has(~ div .storefront-carousel--lead):hover{
+    background:#fff;color:#191919;
+  }
+  .storefront-header--home:has(~ div .storefront-carousel--lead):hover .storefront-header-logo-image{visibility:visible}
+  .storefront-header--home:has(~ div .storefront-carousel--lead):hover .storefront-header-wordmark{display:none}
+  .storefront-header--home:has(~ div .storefront-carousel--lead):hover .storefront-header-navigation>nav>a:not(:last-child),
+  .storefront-header--home:has(~ div .storefront-carousel--lead):hover .storefront-header-navigation>nav>[data-state],
+  .storefront-header--home:has(~ div .storefront-carousel--lead):hover .storefront-header-actions>button,
+  .storefront-header--home:has(~ div .storefront-carousel--lead):hover .storefront-header-row>div:not(.storefront-header-search) > div > button,
+  .storefront-header--home:has(~ div .storefront-carousel--lead):hover .storefront-header-row>div:first-child>button{
+    color:#191919;
+  }
+}
+@media(max-width:1199px){
+  .storefront-header--home:has(~ div .storefront-carousel--lead){--storefront-header-overlay:68px}
+}
+@media(min-width:1200px) and (max-width:1499px){
+  .storefront-header--home:has(~ div .storefront-carousel--lead) .storefront-header-wordmark{font-size:12px;letter-spacing:.05em}
+}

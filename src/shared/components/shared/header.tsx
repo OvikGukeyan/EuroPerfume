@@ -15,15 +15,15 @@ import {
 } from "@/src/shared/components/shared";
 import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
-import { Heart, Truck } from "lucide-react";
+import { Heart } from "lucide-react";
+import { StorefrontAnnouncement } from "./storefront-announcement";
 import { useFavoritesStore } from "../../store/favorites";
 import { HeaderCountBadge } from "./header-count-badge";
 import { Button, Separator } from "../ui";
 import { useInitFiltersFromUrl } from "@/src/shared/hooks";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale } from "next-intl";
 import { Link, usePathname, useRouter } from "@/src/i18n/navigation";
 import { useFiltersStore } from "../../store/filters";
-import { SHOP_SETTINGS } from "@/src/config/shop";
 import { ProductDTO } from "../../services/dto/product.dto";
 import type { Category as AccessoryCategory } from "@/src/shared/lib/jewelry-preview";
 interface Props {
@@ -39,11 +39,23 @@ export const Header: React.FC<Props> = ({
   hasCart = true,
   accessoryCategories,
 }) => {
-  const t = useTranslations("Header");
   const isGerman = useLocale() === "de";
   const [openAuthModal, setOpenAuthModal] = useState(false);
   const searchParams = useSearchParams();
   const pathname = usePathname();
+  const isHome = pathname === "/";
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    if (!isHome) return;
+    const update = () => setScrolled(window.scrollY > 4);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("pageshow", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("pageshow", update);
+    };
+  }, [isHome]);
   const isProductPage = /^\/product\/[^/]+\/?$/.test(pathname);
   const router = useRouter();
   useInitFiltersFromUrl();
@@ -77,19 +89,11 @@ export const Header: React.FC<Props> = ({
 
   return (
     <>
-      <div className="flex justify-between items-center px-3 bg-tertiary ">
-        <div className="flex min-w-0 items-center gap-2 h-10 md:px-5">
-          <Truck className="shrink-0" />
-          <h3 className={cn("text-sm md:text-base", isGerman && "whitespace-nowrap text-[clamp(11px,3.3vw,14px)]")}>
-            {isGerman ? <>
-              <span className="md:hidden">{t("freeDeliveryInfo", { amount: SHOP_SETTINGS.FREE_DELIVERY_AMOUNT })}</span>
-              <span className="hidden md:inline">{t("freeDeliveryInfoDesktop", { amount: SHOP_SETTINGS.FREE_DELIVERY_AMOUNT })}</span>
-            </> : t("freeDeliveryInfo", { amount: SHOP_SETTINGS.FREE_DELIVERY_AMOUNT })}
-          </h3>
-        </div>
+      <StorefrontAnnouncement isGerman={isGerman}>
         <LanguageSwitcher transparent className="hidden md:inline-flex" />
-      </div>
-      <header data-storefront-sticky-header className={cn(className, isProductPage && "max-md:relative")}>
+      </StorefrontAnnouncement>
+      <header data-storefront-sticky-header data-hero-scrolled={isHome && scrolled ? "true" : undefined}
+        className={cn(className, isHome && "storefront-header--home", isProductPage && "max-md:relative")}>
         <Separator />
         <div className="storefront-header-row flex items-center justify-between py-3 min-[1200px]:py-4 px-3 min-[1200px]:px-5">
           <div className="min-[1200px]:hidden flex items-center">
@@ -102,16 +106,16 @@ export const Header: React.FC<Props> = ({
               hasSearch && "mx-auto"
             )}
           >
-            <Link href="/">
+            <Link href="/" aria-label="EURO PERFUME" onClick={filters.resetFilters}>
               <Image
-                onClick={filters.resetFilters}
                 src="/assets/logo.png"
                 layout="fill"
                 objectFit="contain"
                 objectPosition="center"
                 alt="logo"
-                className="w-full h-full"
+                className="storefront-header-logo-image w-full h-full"
               />
+              <span aria-hidden="true" className="storefront-header-wordmark">EURO PERFUME</span>
             </Link>
           </div>
 

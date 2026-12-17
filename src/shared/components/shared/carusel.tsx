@@ -17,8 +17,7 @@ import {
   CarouselItem,
   type CarouselApi,
 } from "../ui/carousel";
-import Image from "next/image";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import Autoplay from "embla-carousel-autoplay";
 import { Languages, Slide, SlideImage } from "@prisma/client";
 import { useLocale } from "next-intl";
@@ -31,13 +30,14 @@ function StorefrontSlide({children}: {children: React.ReactNode}) {
 
 interface Props {
   persianGoldGift?: boolean;
+  lead?: boolean;
   slides: (Slide & { images: SlideImage[] })[];
   className?: string;
   promotions?: HeroPromotion[];
   dayFragrances?: FeaturedDayFragrance[];
   blackFriday?: boolean;
 }
-export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = [], blackFriday = false, persianGoldGift = false }) => {
+export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = [], blackFriday = false, persianGoldGift = false, lead = false }) => {
   const [giftExhausted, setGiftExhausted] = useState(false);
   useEffect(() => {
     if (!persianGoldGift || giftExhausted) return;
@@ -65,14 +65,30 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
     };
   }, [persianGoldGift, giftExhausted]);
   const showGift = persianGoldGift && !giftExhausted;
-  const autoplayPlugin = useMemo(() => Autoplay({ delay: 6000, stopOnInteraction: false }), []);
+  const autoplayPlugin = useMemo(() => Autoplay({
+    delay: 6000, playOnInit: false, stopOnInteraction: true, stopOnFocusIn: true, stopOnMouseEnter: true,
+  }), []);
+  const [motionAllowed, setMotionAllowed] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [requestedPlayback, setRequestedPlayback] = useState<boolean | null>(null);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setMotionAllowed(!media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [api,setApi] = useState<CarouselApi>();
   const [selected,setSelected] = useState(0);
   const locale = useLocale();
   const language = locale === "de" ? Languages.DE : Languages.RU;
   
   const now = useDayOfferClock([{dayOfferStartsAt:BLACK_FRIDAY.bannerStartsAt,dayOfferEndsAt:BLACK_FRIDAY.endsAt},...slides.map(s=>({dayOfferStartsAt:s.visibleFrom,dayOfferEndsAt:s.visibleUntil})),...dayFragrances.map(f=>({dayOfferStartsAt:f.startsAt,dayOfferEndsAt:f.endsAt}))]);
-  const visibleSlides = slides.filter(s=>(!s.visibleFrom || new Date(s.visibleFrom).getTime() <= now) && (!s.visibleUntil || new Date(s.visibleUntil).getTime() > now));
+  const visibleSlides = slides.filter(slide =>
+    (!slide.visibleFrom || new Date(slide.visibleFrom).getTime() <= now) &&
+    (!slide.visibleUntil || new Date(slide.visibleUntil).getTime() > now) &&
+    slide.images.some(image => image.language === language && (image.mobileImg || image.desctopImg)),
+  );
   const featured=dayFragrances.find(f=>dayOfferActive({dayOfferStartsAt:f.startsAt,dayOfferEndsAt:f.endsAt},now));
   const showDay=Boolean(featured);
   const showBlackFriday = blackFriday && blackFridayBannerVisible(now);
@@ -82,15 +98,37 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
     if(!api) return;
     const update = () => setSelected(api.selectedScrollSnap());
     update();
+    const updatePlayback = () => setPlaying(autoplayPlugin.isPlaying());
+    updatePlayback();
+    api.on("autoplay:play", updatePlayback);
+    api.on("autoplay:stop", updatePlayback);
     api.on("select", update);
     api.on("reInit", update);
-    return () => { api.off("select", update); api.off("reInit", update); };
-  },[api]);
+    return () => {
+      api.off("select", update);
+      api.off("reInit", update);
+      api.off("autoplay:play", updatePlayback);
+      api.off("autoplay:stop", updatePlayback);
+    };
+  }, [api, autoplayPlugin]);
+  useEffect(() => {
+    if (!api) return;
+    if (slideCount > 1 && (requestedPlayback ?? motionAllowed)) autoplayPlugin.play();
+    else autoplayPlugin.stop();
+  }, [api, autoplayPlugin, motionAllowed, requestedPlayback, slideCount]);
+  const goTo = (index: number) => {
+    setRequestedPlayback(false);
+    autoplayPlugin.stop();
+    api?.scrollTo(index, !motionAllowed);
+  };
   if (!visibleSlides.length && !featuredCount) {
     return null;
   }
   return (
-    <Carousel className="storefront-carousel mx-auto w-full max-w-[1440px] px-4 md:px-8" opts={{loop:featuredCount+visibleSlides.length>1}} setApi={setApi} plugins={[autoplayPlugin]}>
+    <Carousel className={lead ? "storefront-carousel storefront-carousel--lead" : "storefront-carousel"}
+      aria-label={locale === "ru" ? "Предложения EURO PERFUME" : "Angebote von EURO PERFUME"}
+      opts={{ loop: slideCount > 1, breakpoints: { "(prefers-reduced-motion: reduce)": { duration: 0 } } }}
+      setApi={setApi} plugins={[autoplayPlugin]}>
       <div className="relative">
       <CarouselContent className="storefront-slide-track items-stretch">
         {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero active={selected === 0}/></StorefrontSlide>}
@@ -101,47 +139,61 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
             <PromotionHero promotion={promotion}/>
           </StorefrontSlide>
         ))}
-        {visibleSlides.map((slide) => (
-          <StorefrontSlide key={slide.id}>
-            <Link href={slide.href} className="storefront-legacy-link">
-              <div className="legacy-slide-frame relative w-full">
-                <picture className="w-full h-full">
-                  <source media="(max-width: 767px)" srcSet={slide.images.find((img) => img.language === language)?.mobileImg} />
-                  <source
-                    media="(min-width: 767px)"
-                    srcSet={slide.images.find((img) => img.language === language)?.desctopImg}
-                  />
-                  <Image
-                    src={slide.images.find((img) => img.language === language)?.mobileImg || ''}
-                    alt="slide"
-                    layout="fill"
-                    objectFit="cover"
-                    quality={80}
-                  />
-                </picture>
-              </div>
-            </Link>
-          </StorefrontSlide>
-        ))}
+        {visibleSlides.map((slide, index) => {
+          const image = slide.images.find((item) => item.language === language);
+          const mobile = image?.mobileImg || image?.desctopImg;
+          const desktop = image?.desctopImg || mobile;
+          if (!mobile) return null;
+          const first = lead && featuredCount === 0 && index === 0;
+          const picture = (background: boolean) => (
+            <picture className={background ? "legacy-slide-backdrop" : "legacy-slide-art"} aria-hidden={background || undefined}>
+              {desktop && <source media="(min-width: 768px)" srcSet={desktop} />}
+              <img src={mobile} alt="" loading={first ? "eager" : "lazy"}
+                fetchPriority={first && !background ? "high" : undefined} draggable={false} />
+            </picture>
+          );
+          return (
+            <StorefrontSlide key={slide.id}>
+              <Link href={slide.href} className="storefront-legacy-link"
+                aria-label={`${locale === "ru" ? "Открыть предложение" : "Angebot öffnen"} ${featuredCount + index + 1}`}>
+                <div className="legacy-slide-frame">
+                  {picture(true)}
+                  {picture(false)}
+                </div>
+              </Link>
+            </StorefrontSlide>
+          );
+        })}
       </CarouselContent>
       {slideCount > 1 && <>
-        <button type="button" className="storefront-slide-arrow storefront-slide-arrow-prev" onClick={() => api?.scrollPrev()} aria-label={locale === "ru" ? "Предыдущий слайд" : "Vorherige Folie"}>
+        <button type="button" className="storefront-slide-arrow storefront-slide-arrow-prev" onClick={() => goTo((selected - 1 + slideCount) % slideCount)} aria-label={locale === "ru" ? "Предыдущий слайд" : "Vorherige Folie"}>
           <ChevronLeft aria-hidden="true" />
         </button>
-        <button type="button" className="storefront-slide-arrow storefront-slide-arrow-next" onClick={() => api?.scrollNext()} aria-label={locale === "ru" ? "Следующий слайд" : "Nächste Folie"}>
+        <button type="button" className="storefront-slide-arrow storefront-slide-arrow-next" onClick={() => goTo((selected + 1) % slideCount)} aria-label={locale === "ru" ? "Следующий слайд" : "Nächste Folie"}>
           <ChevronRight aria-hidden="true" />
         </button>
       </>}
-      </div>
       {slideCount > 1 && (
-        <nav aria-label={locale === "ru" ? "Выбор слайда" : "Folienauswahl"} className="mt-3 flex items-center justify-center gap-1">
+        <nav aria-label={locale === "ru" ? "Выбор слайда" : "Folienauswahl"} className="storefront-slide-controls">
           {Array.from({ length: slideCount }, (_, index) => (
-            <button key={index} type="button" onClick={() => api?.scrollTo(index)} aria-label={`${locale === "ru" ? "Слайд" : "Folie"} ${index + 1} ${locale === "ru" ? "из" : "von"} ${slideCount}`} aria-current={selected === index ? "true" : undefined} className="flex h-11 min-w-8 items-center justify-center rounded-full px-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-700">
-              <span aria-hidden="true" className={`block h-3 rounded-full transition-all duration-300 motion-reduce:transition-none ${selected === index ? "w-8 bg-neutral-900" : "w-3 bg-neutral-300 hover:bg-neutral-500"}`} />
+            <button key={index} type="button" onClick={() => goTo(index)} aria-label={`${locale === "ru" ? "Слайд" : "Folie"} ${index + 1} ${locale === "ru" ? "из" : "von"} ${slideCount}`} aria-current={selected === index ? "true" : undefined} className="storefront-slide-dot">
+              <span aria-hidden="true" />
             </button>
           ))}
+          <button type="button" className="storefront-slide-autoplay"
+            onClick={() => {
+              setRequestedPlayback(!playing);
+              if (playing) autoplayPlugin.stop();
+              else autoplayPlugin.play();
+            }}
+            aria-label={playing
+              ? (locale === "ru" ? "Приостановить слайды" : "Diashow pausieren")
+              : (locale === "ru" ? "Запустить слайды" : "Diashow starten")}>
+            {playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
+          </button>
         </nav>
       )}
+      </div>
     </Carousel>
   );
 };
