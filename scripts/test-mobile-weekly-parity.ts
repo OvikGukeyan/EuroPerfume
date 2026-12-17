@@ -11,10 +11,14 @@ assert.match(css, /\.storefront-slide-frame::before\{[^}]*aspect-ratio:3\.6 \/ 4
 assert.match(css, /\.storefront-slide-frame\{height:var\(--storefront-hero-height\)/);
 assert.match(css, /\.storefront-slide-frame \.weekly-luxury-artwork:not\(\.weekly-luxury-preview\)\{[^}]*height:auto/);
 assert.equal((carusel.match(/<CarouselItem\b/g) ?? []).length, 1, "Only the shared frame can create a slide");
-assert.equal((carusel.match(/<StorefrontSlide\b/g) ?? []).length, 5, "All current slide types use the shared frame");
+assert.equal((carusel.match(/<StorefrontSlide\b/g) ?? []).length, 6, "All current slide types use the shared frame");
 assert.doesNotMatch(carusel, /ResizeObserver|viewport\.style\.height|storefront-mobile-promo-height/);
 assert.doesNotMatch(gift, /aspect-ratio|height:var\(--storefront-hero-height\)/);
-assert.match(carusel, /<PersianGoldHero active=\{selected === 0\}/);
+assert.match(carusel, /<PersianGoldHero active=\{selected === Number\(hasMobileReel\)\}/);
+assert.match(carusel, /hasMobileReel && <StorefrontSlide key="storefront-brand-reel"/);
+assert.match(carusel, /key="fragrance-week"><FragranceDayHero offer=\{featured\}/);
+assert.ok(carusel.indexOf('key="storefront-brand-reel"') < carusel.indexOf('key="fragrance-week"'));
+assert.doesNotMatch(css,/has\(\.storefront-mobile-reel\).+weekly-luxury/);
 assert.match(gift, /@media\(prefers-reduced-motion:no-preference\)/);
 assert.match(gift, /\[data-playing="true"\].*animation:persian-gold-enter/);
 assert.match(persian, /active && imageReady && onScreen && pageVisible/);

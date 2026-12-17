@@ -84,6 +84,17 @@ export function StorefrontMobileReel({
     }
   }, [active, onScreen, pageVisible, play, reduced, mobile]);
 
+  useEffect(() => {
+    const media = video.current;
+    return () => {
+      if (media?.getAttribute("src")) {
+        media.pause();
+        media.removeAttribute("src");
+        media.load();
+      }
+    };
+  }, [mobile]);
+
   const toggle = () => {
     const media = video.current;
     if (!media) return;

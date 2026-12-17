@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import { SecretBoxHomeBanner } from "@/src/shared/components/shared/secret-box-home-banner";
 import { HomePriceProvider } from "@/src/shared/components/shared/home-price-note";
 import { persianGoldGiftState } from "@/src/shared/server-lib/persian-gold-gift";
@@ -27,6 +28,9 @@ export default async function Home() {
   const [slides, stories, catalog, heroPromotions, dayFragrances, persianGoldState] = await Promise.all([getSlides(), getStories(), getHomeCatalog(), getHeroPromotions(), getWeekFragrances(), persianGoldGiftState().catch(() => "off")]);
 
   const t = await getTranslations("Home");
+  // Put the standalone poster first even before hydration on a phone.
+  // The live viewport remains authoritative for playback and rotation.
+  const initialMobile = /\b(?:iPhone|iPod|Mobile)\b/i.test((await headers()).get("user-agent") ?? "");
   const topSlides = slides.filter((s) => s.location === 1) as (Slide & {
     images: SlideImage[];
   })[];
@@ -35,7 +39,7 @@ export default async function Home() {
   })[];
   return (
     <HomePriceProvider><div className="storefront-home bg-white">
-      <Carusel lead persianGoldGift={persianGoldState === "eligible"} blackFriday slides={topSlides} promotions={heroPromotions} dayFragrances={dayFragrances} />
+      <Carusel lead initialMobile={initialMobile} persianGoldGift={persianGoldState === "eligible"} blackFriday slides={topSlides} promotions={heroPromotions} dayFragrances={dayFragrances} />
       <TopBar />
       <Suspense fallback={null}>
         <ProductsSelection
