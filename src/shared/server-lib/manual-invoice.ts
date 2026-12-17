@@ -90,6 +90,7 @@ export async function issueManualInvoice(raw: unknown) {
         email: c.email, phone: "",
         items: { create: pricing.lines.map(line => ({
           productId: line.productId, variationId: line.variationId, name: line.title, quantity: line.quantity,
+          externalInvoiceOnly: true,
         })) },
       },
       select: { id: true },
