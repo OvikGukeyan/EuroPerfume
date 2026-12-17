@@ -371,3 +371,84 @@
   .storefront-reel-toggle:focus-visible{outline:2px solid #fff;outline-offset:3px}
   .storefront-carousel--lead:has(.storefront-reel-toggle) .storefront-slide-autoplay{display:none}
 }
+
+/* Mobile composition for the Ganymede / Tilia / Galloway set only. */
+@media(max-width:767px){
+ .storefront-carousel .storefront-slide-frame > section.promo-editorial{
+   --promo-warm:#ecd5ae;
+   display:flex;flex-direction:column;justify-content:stretch;
+   padding:clamp(62px,9svh,78px) clamp(15px,4.7vw,22px) 86px;
+   background:radial-gradient(ellipse at 50% 49%,#66523e 0%,#3b3129 37%,#24211f 65%,#1c1b19 100%);
+ }
+ .storefront-carousel .storefront-slide-frame > section.promo-editorial > .md\:hidden{
+   flex:1;min-height:0;
+   gap:clamp(8px,2svh,19px);
+ }
+ .promo-editorial .promo-editorial-title{align-items:center}
+ .promo-editorial .promo-editorial-title > span{
+   order:2;margin-left:auto;border:1px solid #ebc88c80;background:#ead0a526;
+   color:var(--promo-warm);letter-spacing:.09em;padding:6px 10px;
+ }
+ .promo-editorial .promo-editorial-title h2{font-size:clamp(23px,6.6vw,32px);font-weight:550;letter-spacing:-.04em}
+ .promo-editorial .promo-editorial-title p{font-size:clamp(10px,2.9vw,13px);color:#e2d9ce}
+ .promo-editorial .promo-editorial-products{
+   --stage-height:clamp(115px,26svh,225px);
+   position:relative;isolation:isolate;margin-top:0;
+   gap:8px;align-items:end;min-height:0;grid-auto-rows:minmax(0,1fr);
+ }
+ .promo-editorial .promo-editorial-products::before{
+   content:"";position:absolute;inset:0 0 auto;height:var(--stage-height);border-radius:14px;
+   background:radial-gradient(ellipse at 50% 36%,#fffdfa,#f7f3ed 74%,#eee8df);
+   box-shadow:inset 0 -12px 26px #76675512,0 13px 27px #1a110c60;
+   pointer-events:none;z-index:-1;
+ }
+ .promo-editorial .promo-editorial-products > a{
+   align-self:end;display:grid;grid-template-rows:var(--stage-height) auto 2em 17px;
+   padding:0 0 2px;background:transparent;border:0;border-radius:4px;
+ }
+ .promo-editorial .promo-editorial-products > a > span{
+   top:8px;right:4px;background:#eee3c9;color:#35291d;
+   font-size:9px;padding:4px 8px;letter-spacing:.025em;
+ }
+ .promo-editorial .promo-editorial-products > a > div:first-of-type{
+   display:flex;align-items:end;justify-content:center;aspect-ratio:auto;
+   height:var(--stage-height);width:100%;padding:0 0 2px;border-radius:0;
+   background:transparent;overflow:hidden;
+ }
+ .promo-editorial .promo-editorial-products > a:first-child > div:first-of-type{border-radius:14px 0 0 14px}
+ .promo-editorial .promo-editorial-products > a:last-child > div:first-of-type{border-radius:0 14px 14px 0}
+ .promo-editorial .promo-editorial-products > a > div:first-of-type img{
+   width:140%;height:92%;max-width:none;flex:none;align-self:center;
+   object-fit:contain;object-position:center;mix-blend-mode:multiply;
+ }
+ .promo-editorial .promo-editorial-products h3{
+   margin-top:8px;min-height:0;font-size:clamp(11px,3.35vw,15px);line-height:1.2;color:#fff4e8;
+ }
+ .promo-editorial .promo-editorial-products a > p{
+   margin-top:2px;font-size:clamp(8px,2.3vw,10px);color:#e2d9ce;white-space:normal;
+   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+ }
+ .promo-editorial .promo-editorial-products a > div:last-child{margin-top:3px;color:#f0e2d0}
+ .promo-editorial .promo-editorial-footer{margin-top:0;padding-top:8px}
+ .promo-editorial .promo-editorial-footer > div:nth-child(2){
+   background:#ecd5ae13;color:var(--promo-warm);padding:5px 10px;
+   margin-top:8px;border:1px solid #ecd5ae30;
+ }
+ .promo-editorial .promo-editorial-footer > div:nth-child(2) strong{font-size:14px}
+ .promo-editorial .promo-editorial-footer button{
+   background:#f9f1e4;color:#221d18;margin-top:8px;min-height:44px;padding-block:6px;
+ }
+}
+@media(max-width:767px) and (max-height:660px){
+ .storefront-carousel .storefront-slide-frame > section.promo-editorial{padding-top:56px;padding-bottom:74px}
+ .storefront-carousel .storefront-slide-frame > section.promo-editorial > .md\:hidden{gap:8px}
+ .promo-editorial .promo-editorial-products{--stage-height:clamp(100px,24svh,148px)}
+}
+@media(max-width:767px) and (max-height:600px){
+ .storefront-carousel .storefront-slide-frame > section.promo-editorial > .md\:hidden{
+   justify-content:flex-start;gap:6px;
+ }
+ .promo-editorial .promo-editorial-products{--stage-height:clamp(90px,18svh,102px)}
+ .promo-editorial .promo-editorial-footer > div:nth-child(2){margin-top:5px}
+ .promo-editorial .promo-editorial-footer button{margin-top:5px}
+}
