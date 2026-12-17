@@ -8,7 +8,7 @@ import type {FeaturedDayFragrance} from "@/src/shared/server-lib/get-active-day-
 import {WeeklyLuxuryArtwork} from "./weekly-luxury-artwork";
 
 /** Keep the same responsive editorial slide regardless of which fragrance is selected. */
-export function FragranceDayHero({offer}:{offer:FeaturedDayFragrance}){
+export function FragranceDayHero({offer,desktopImagesOnly=false}:{offer:FeaturedDayFragrance;desktopImagesOnly?:boolean}){
  const ru=useLocale()==="ru";
  const now=useDayOfferClock({dayOfferStartsAt:offer.startsAt,dayOfferEndsAt:offer.endsAt});
  if(!dayOfferActive({dayOfferStartsAt:offer.startsAt,dayOfferEndsAt:offer.endsAt},now))return null;
@@ -20,6 +20,7 @@ export function FragranceDayHero({offer}:{offer:FeaturedDayFragrance}){
     name={offer.name} brand={offer.brand} image={offer.image} productId={offer.id}
     salePrice={catalogGrossPrice(offer.salePriceBasis,now)} regularPrice={catalogGrossPrice(offer.regularPriceBasis,now)} volume={offer.volume}
     showPriceComparison={showPriceComparison}
+    desktopImagesOnly={desktopImagesOnly}
     ru={ru} until={until}/>
   </Link>
  </section>;

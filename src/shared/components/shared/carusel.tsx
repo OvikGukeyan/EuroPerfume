@@ -129,6 +129,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   };
   const reel = lead ? <StorefrontMobileReel
     active={selected === 0} ru={locale === "ru"} onManualControl={stopSlideRotation} /> : undefined;
+  const weeklyReel = !showGift && !showBlackFriday ? reel : undefined;
   if (!visibleSlides.length && !featuredCount) {
     return null;
   }
@@ -141,7 +142,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
       <CarouselContent className="storefront-slide-track items-stretch">
         {showGift && <StorefrontSlide key="persian-gold-gift" reel={reel}><PersianGoldHero active={selected === 0}/></StorefrontSlide>}
         {showBlackFriday && <StorefrontSlide key="black-friday-2026" reel={!showGift ? reel : undefined}><BlackFridayHero/></StorefrontSlide>}
-        {showDay && featured && <StorefrontSlide key="fragrance-week" reel={!showGift && !showBlackFriday ? reel : undefined}><FragranceDayHero offer={featured}/></StorefrontSlide>}
+        {showDay && featured && <StorefrontSlide key="fragrance-week" reel={weeklyReel}><FragranceDayHero offer={featured} desktopImagesOnly={Boolean(weeklyReel)}/></StorefrontSlide>}
         {promotions.map((promotion, index)=>(
           <StorefrontSlide key={promotion.slug} reel={!showGift && !showBlackFriday && !showDay && index === 0 ? reel : undefined}>
             <PromotionHero promotion={promotion}/>
