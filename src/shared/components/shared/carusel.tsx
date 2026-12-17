@@ -1,5 +1,6 @@
 "use client";
 import "./storefront-hero.css";
+import { MOBILE_STOREFRONT_REEL, StorefrontMobileReel } from "./storefront-mobile-reel";
 import { PersianGoldHero } from "./persian-gold-hero";
 import { BlackFridayHero } from "./black-friday-hero";
 import { BLACK_FRIDAY, blackFridayBannerVisible } from "@/src/shared/lib/black-friday";
@@ -24,8 +25,8 @@ import { useLocale } from "next-intl";
 import { Link } from "@/src/i18n/navigation";
 
 // Every homepage slide, including future campaigns, gets the same outer geometry.
-function StorefrontSlide({children}: {children: React.ReactNode}) {
-  return <CarouselItem className="storefront-slide w-full"><div className="storefront-slide-frame">{children}</div></CarouselItem>;
+function StorefrontSlide({children, reel}: {children: React.ReactNode; reel?: React.ReactNode}) {
+  return <CarouselItem className="storefront-slide w-full"><div className="storefront-slide-frame">{reel}{children}</div></CarouselItem>;
 }
 
 interface Props {
@@ -66,8 +67,10 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   }, [persianGoldGift, giftExhausted]);
   const showGift = persianGoldGift && !giftExhausted;
   const autoplayPlugin = useMemo(() => Autoplay({
-    delay: 6000, playOnInit: false, stopOnInteraction: true, stopOnFocusIn: true, stopOnMouseEnter: true,
-  }), []);
+    delay: (snaps) => snaps.map((_, index) =>
+      lead && index === 0 && window.matchMedia(MOBILE_STOREFRONT_REEL).matches ? 12000 : 6000),
+    playOnInit: false, stopOnInteraction: true, stopOnFocusIn: true, stopOnMouseEnter: true,
+  }), [lead]);
   const [motionAllowed, setMotionAllowed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [requestedPlayback, setRequestedPlayback] = useState<boolean | null>(null);
@@ -116,11 +119,16 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
     if (slideCount > 1 && (requestedPlayback ?? motionAllowed)) autoplayPlugin.play();
     else autoplayPlugin.stop();
   }, [api, autoplayPlugin, motionAllowed, requestedPlayback, slideCount]);
-  const goTo = (index: number) => {
+  const stopSlideRotation = () => {
     setRequestedPlayback(false);
     autoplayPlugin.stop();
+  };
+  const goTo = (index: number) => {
+    stopSlideRotation();
     api?.scrollTo(index, !motionAllowed);
   };
+  const reel = lead ? <StorefrontMobileReel
+    active={selected === 0} ru={locale === "ru"} onManualControl={stopSlideRotation} /> : undefined;
   if (!visibleSlides.length && !featuredCount) {
     return null;
   }
@@ -131,11 +139,11 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
       setApi={setApi} plugins={[autoplayPlugin]}>
       <div className="relative">
       <CarouselContent className="storefront-slide-track items-stretch">
-        {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero active={selected === 0}/></StorefrontSlide>}
-        {showBlackFriday && <StorefrontSlide key="black-friday-2026"><BlackFridayHero/></StorefrontSlide>}
-        {showDay && featured && <StorefrontSlide key="fragrance-week"><FragranceDayHero offer={featured}/></StorefrontSlide>}
-        {promotions.map((promotion)=>(
-          <StorefrontSlide key={promotion.slug}>
+        {showGift && <StorefrontSlide key="persian-gold-gift" reel={reel}><PersianGoldHero active={selected === 0}/></StorefrontSlide>}
+        {showBlackFriday && <StorefrontSlide key="black-friday-2026" reel={!showGift ? reel : undefined}><BlackFridayHero/></StorefrontSlide>}
+        {showDay && featured && <StorefrontSlide key="fragrance-week" reel={!showGift && !showBlackFriday ? reel : undefined}><FragranceDayHero offer={featured}/></StorefrontSlide>}
+        {promotions.map((promotion, index)=>(
+          <StorefrontSlide key={promotion.slug} reel={!showGift && !showBlackFriday && !showDay && index === 0 ? reel : undefined}>
             <PromotionHero promotion={promotion}/>
           </StorefrontSlide>
         ))}
@@ -153,7 +161,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
             </picture>
           );
           return (
-            <StorefrontSlide key={slide.id}>
+            <StorefrontSlide key={slide.id} reel={first ? reel : undefined}>
               <Link href={slide.href} className="storefront-legacy-link"
                 aria-label={`${locale === "ru" ? "Открыть предложение" : "Angebot öffnen"} ${featuredCount + index + 1}`}>
                 <div className="legacy-slide-frame">
