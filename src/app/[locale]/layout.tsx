@@ -1,4 +1,4 @@
-import "../inter-font.css";
+import "../manrope-font.css";
 import "../globals.css";
 import { CookieConsentModal, Providers } from "@/src/shared/components";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
