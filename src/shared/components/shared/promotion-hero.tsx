@@ -10,7 +10,6 @@ import toast from "react-hot-toast";
 import { Gift, ShoppingCart } from "lucide-react";
 export function PromotionHero({promotion}:{promotion:HeroPromotion}) {
  const ru=useLocale()==="ru";
- const useEditorialLayout=promotion.slug==="ganymede-tilia-galloway";
  const [busy,setBusy]=useState(false);
  const refresh=useCartStore(s=>s.fetchCartItems);
  const products=promotion.products;
@@ -33,7 +32,7 @@ export function PromotionHero({promotion}:{promotion:HeroPromotion}) {
   }catch{toast.error(ru?"Не удалось добавить набор. Попробуйте ещё раз.":"Set konnte nicht hinzugefügt werden.");}
   finally{setBusy(false);}
  }
- return <section aria-label={ru?"Акция":"Aktion"} className={`w-full rounded-[22px] bg-[#1d1d1f] p-4 text-white md:rounded-[32px] md:p-0${useEditorialLayout?" promo-editorial":""}`}>
+ return <section aria-label={ru?"Акция":"Aktion"} className="promo-editorial w-full rounded-[22px] bg-[#1d1d1f] p-4 text-white md:rounded-[32px] md:p-0">
   <div className="md:hidden">
   <div className="promo-editorial-title flex items-start gap-3 md:gap-6">
    <span className="shrink-0 rounded-full bg-[#f5f5f5] px-3 py-2 text-[11px] font-semibold text-[#222] md:px-5 md:text-sm">{ru?"ПОДАРОК":"GRATIS"}</span>
