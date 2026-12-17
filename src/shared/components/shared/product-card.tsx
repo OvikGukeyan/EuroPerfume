@@ -1,6 +1,7 @@
 "use client";
 import { SecretBoxDirectionPicker } from "./secret-box-direction-picker";
 import { isSecretBox, type SecretBoxDirection } from "../../lib/secret-box";
+import { secretBoxMerchandisingCover } from "../../lib/secret-box-cover";
 import { hasPreVatPriceHistory, offerPrices, type DayOfferWindow } from "../../lib/day-offer";
 import { useDayOfferClock } from "../../hooks/use-day-offer";
 import "./compact-product-card.css";
@@ -130,7 +131,7 @@ export const ProductCard: React.FC<Props> = ({
   const locale = useLocale();
   const labelLocale = locale === "ru" ? "labelRu" : "labelDe";
 
-  const image = bottle?.image || imageUrl || activeVariation?.imageUrl || "";
+  const image = secretBoxMerchandisingCover(id, bottle?.image || imageUrl || activeVariation?.imageUrl || "");
 
   return (
     <article className={cn("home-product compact-product catalogue-product", className)}>

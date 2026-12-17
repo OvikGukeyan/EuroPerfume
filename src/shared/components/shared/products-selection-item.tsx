@@ -7,6 +7,7 @@ import type { BottleOption } from "../../lib/full-bottle";
 import { formatMoney, formatUnitPrice } from "@/src/shared/lib/money";
 import Image from "next/image";
 import { cataloguePackshotScale } from "../../lib/catalogue-packshot-scale";
+import { secretBoxMerchandisingCover } from "../../lib/secret-box-cover";
 import React from "react";
 import { cataloguePrice } from "../../lib/catalogue-price";
 import { fragranceName } from "../../lib/full-bottle";
@@ -88,7 +89,7 @@ export const ProductSelectionItem: React.FC<Props> = ({
   const priced=cataloguePrice({price,discountPrice,...dayOffer,available,productGroup,bottles},preferBottle,offerNow);
   const displayBottle=priced.bottle;
   const productHref = `/product/${id}${displayBottle ? `?bottle=${displayBottle.id}` : ""}`;
-  const displayImage = displayBottle ? displayBottle.image : imageUrl || variations?.[0]?.imageUrl;
+  const displayImage = secretBoxMerchandisingCover(id, displayBottle ? displayBottle.image || undefined : imageUrl || variations?.[0]?.imageUrl);
   const showPriceComparison = !hasPreVatPriceHistory(offerNow);
   const finalPrice = priced.regular;
   const finalDiscountPrice = priced.discounted ? priced.effective : undefined;
