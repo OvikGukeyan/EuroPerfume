@@ -39,7 +39,7 @@ export const MenuDrawer:FC<Props>=({className,accessoryCategories})=>{
       <Suspense fallback={<div className="h-[50px] w-[94px]" aria-hidden="true"/>}>
        <LanguageSwitcher compact className="justify-self-start"/>
       </Suspense>
-      <SheetTitle asChild><Link href="/" onClick={()=>{setOpen(false);window.scrollTo({top:0,behavior:"auto"});}} aria-label={locale==="ru"?"EURO PERFUME — на главную":"EURO PERFUME – zur Startseite"} className="justify-self-center whitespace-nowrap font-sans text-[14px] font-semibold uppercase tracking-[.12em] text-[#202020] transition-opacity hover:opacity-65 min-[380px]:text-[16px] sm:text-[18px] sm:tracking-[.17em]">EURO PERFUME</Link></SheetTitle>
+      <SheetTitle asChild className="justify-self-center whitespace-nowrap font-sans text-[14px] font-semibold uppercase tracking-[.12em] text-[#202020] transition-opacity hover:opacity-65 min-[380px]:text-[16px] sm:text-[18px] sm:tracking-[.17em]"><Link href="/" onClick={()=>{setOpen(false);window.scrollTo({top:0,behavior:"auto"});}} aria-label={locale==="ru"?"EURO PERFUME — на главную":"EURO PERFUME – zur Startseite"}>EURO PERFUME</Link></SheetTitle>
       <SheetClose asChild>
        <button type="button" aria-label={locale==="ru"?"Закрыть меню":"Menü schließen"} className="flex h-11 w-11 items-center justify-center justify-self-end rounded-full bg-white text-[#202020] transition-colors hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
         <X size={24} strokeWidth={1.8} aria-hidden="true"/>
