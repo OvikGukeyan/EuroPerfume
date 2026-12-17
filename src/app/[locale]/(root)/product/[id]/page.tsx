@@ -1,3 +1,4 @@
+import { isSecretBox } from "@/src/shared/lib/secret-box";
 import { outsideCatalogArchive, isArchivedCatalogProduct } from "@/src/shared/lib/catalog-archive";
 import { prisma } from "@/prisma/prisma-client";
 import { publicBottle, fragranceName, catalogDraftProductIds, isCatalogDraftProduct } from "@/src/shared/lib/full-bottle";
@@ -63,6 +64,7 @@ export default async function Product({
   const safeProduct = {
     ...base,
     name: fragranceName(base.name),
+    imageUrl: isSecretBox(base.id) ? ["/discovery/box/closed-studio.jpg", "/assets/products/secret-parfum-box-8x2.webp"] : base.imageUrl,
     reviews:relatedReviews,
     price: product.price.toNumber(),
     discountPrice: product.discountPrice?.toNumber() || null,
