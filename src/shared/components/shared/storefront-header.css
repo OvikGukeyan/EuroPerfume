@@ -55,7 +55,7 @@
 
 .storefront-header-wordmark{display:none}
 .storefront-header--home:has(~ div .storefront-carousel--lead){
-  --storefront-header-overlay:76px;
+  --storefront-header-overlay:80px;
   min-height:var(--storefront-header-overlay);margin-bottom:calc(-1 * var(--storefront-header-overlay));
 }
 .storefront-header--home:has(~ div .storefront-carousel--lead) > [data-orientation]{display:none}

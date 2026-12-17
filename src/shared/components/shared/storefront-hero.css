@@ -282,7 +282,7 @@
 }
 .storefront-carousel--lead{
  --storefront-banner-rail:34px;
- --storefront-hero-clearance:76px;
+ --storefront-hero-clearance:80px;
  --storefront-hero-height:calc(100vh - var(--storefront-banner-rail));
  --storefront-hero-height:calc(100svh - var(--storefront-banner-rail));
 }
