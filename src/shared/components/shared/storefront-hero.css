@@ -373,6 +373,8 @@
   .storefront-slide-frame:has(.storefront-mobile-reel)>section{
     position:relative;z-index:1;background:transparent;
   }
+  .storefront-slide-frame:has(.storefront-mobile-reel)>.weekly-luxury-hero .weekly-luxury-artwork{background:transparent}
+  .storefront-carousel--lead:has(.storefront-reel-toggle) .storefront-slide-autoplay{display:none}
   .storefront-slide-frame:has(.storefront-mobile-reel)>.weekly-luxury-hero .weekly-luxury-scene,
   .storefront-slide-frame:has(.storefront-mobile-reel)>.weekly-luxury-hero .weekly-luxury-bottle-wrap,
   .storefront-slide-frame:has(.storefront-mobile-reel)>.weekly-luxury-hero .weekly-luxury-vignette,
