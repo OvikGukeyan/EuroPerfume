@@ -427,6 +427,7 @@ model InvoiceCounter {
 }
 
 model OrderItem {
+  externalInvoiceOnly Boolean @default(false)
   secretBoxDirection String?
   packMl      Int?     // null means legacy aggregate volume or a non-decant item
   id            Int               @id @default(autoincrement())

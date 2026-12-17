@@ -122,7 +122,7 @@ export default function ManualInvoiceForm({ ru, today }: { ru: boolean; today: s
   return <div className="mx-auto w-full max-w-4xl space-y-5 p-4 sm:p-8">
     <Link className="text-sm underline" href="/invoices">{tr("← Архив счетов", "← Rechnungsarchiv")}</Link>
     <h1 className="text-2xl font-semibold">{tr("Новый счёт из соцсетей", "Neue Rechnung für einen externen Verkauf")}</h1>
-    <p className="text-sm text-neutral-600">{tr("Счёт получает следующий номер из общей серии сайта и сохраняется в архиве. Оплата и письмо покупателю не запускаются.", "Die Rechnung erhält die nächste Nummer des Shops und wird archiviert. Es wird weder eine Zahlung noch eine Kunden-E-Mail ausgelöst.")}</p>
+    <p className="text-sm text-neutral-600">{tr("Счёт получает следующий номер из общей серии сайта и сохраняется в архиве. Остатки на сайте не меняются. Оплата и письмо покупателю не запускаются.", "Die Rechnung erhält die nächste Nummer des Shops und wird archiviert. Der Lagerbestand bleibt unverändert. Es wird weder eine Zahlung noch eine Kunden-E-Mail ausgelöst.")}</p>
     {receipt ? <section className="space-y-4 rounded-lg border bg-emerald-50 p-5">
       <p role="status" className="font-semibold">{tr("Счёт выпущен:", "Rechnung ausgestellt:")} {receipt.invoiceNumber}</p>
       <div className="flex flex-wrap gap-4">
