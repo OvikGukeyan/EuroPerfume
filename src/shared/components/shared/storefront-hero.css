@@ -444,3 +444,11 @@
  .storefront-carousel .storefront-slide-frame > section.promo-editorial > .md\:hidden{gap:8px}
  .promo-editorial .promo-editorial-products{--stage-height:clamp(100px,24svh,148px)}
 }
+@media(max-width:767px) and (max-height:600px){
+ .storefront-carousel .storefront-slide-frame > section.promo-editorial > .md\:hidden{
+   justify-content:flex-start;gap:6px;
+ }
+ .promo-editorial .promo-editorial-products{--stage-height:clamp(90px,18svh,102px)}
+ .promo-editorial .promo-editorial-footer > div:nth-child(2){margin-top:5px}
+ .promo-editorial .promo-editorial-footer button{margin-top:5px}
+}
