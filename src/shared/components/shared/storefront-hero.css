@@ -372,7 +372,7 @@
   .storefront-carousel--lead:has(.storefront-reel-toggle) .storefront-slide-autoplay{display:none}
 }
 
-/* Mobile composition for the Ganymede / Tilia / Galloway set only. */
+/* Shared mobile composition for every PromotionHero campaign. */
 @media(max-width:767px){
  .storefront-carousel .storefront-slide-frame > section.promo-editorial{
    --promo-warm:#ecd5ae;
