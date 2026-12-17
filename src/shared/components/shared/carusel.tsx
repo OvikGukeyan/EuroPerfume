@@ -11,7 +11,7 @@ import { dayOfferActive } from "@/src/shared/lib/day-offer";
 import type { HeroPromotion } from "@/src/shared/server-lib/get-hero-promotion";
 import { useDayOfferClock } from "../../hooks/use-day-offer";
 
-import React, { FC, useEffect, useMemo, useState } from "react";
+import React, { FC, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Carousel,
   CarouselContent,
@@ -25,20 +25,32 @@ import { useLocale } from "next-intl";
 import { Link } from "@/src/i18n/navigation";
 
 // Every homepage slide, including future campaigns, gets the same outer geometry.
-function StorefrontSlide({children, reel}: {children: React.ReactNode; reel?: React.ReactNode}) {
-  return <CarouselItem className="storefront-slide w-full"><div className="storefront-slide-frame">{reel}{children}</div></CarouselItem>;
+function StorefrontSlide({children, isReel = false, reelLabel}: {
+  children: React.ReactNode; isReel?: boolean; reelLabel?: string;
+}) {
+  return <CarouselItem className={`storefront-slide w-full${isReel ? " storefront-slide--mobile-reel" : ""}`} aria-label={reelLabel}>
+    <div className="storefront-slide-frame">{children}</div>
+  </CarouselItem>;
 }
+
+const watchPhone = (notify: () => void) => {
+  const phone = window.matchMedia(MOBILE_STOREFRONT_REEL);
+  phone.addEventListener("change", notify);
+  return () => phone.removeEventListener("change", notify);
+};
+const readViewport = () => window.matchMedia(MOBILE_STOREFRONT_REEL).matches ? "mobile" as const : "desktop" as const;
 
 interface Props {
   persianGoldGift?: boolean;
   lead?: boolean;
+  initialMobile?: boolean;
   slides: (Slide & { images: SlideImage[] })[];
   className?: string;
   promotions?: HeroPromotion[];
   dayFragrances?: FeaturedDayFragrance[];
   blackFriday?: boolean;
 }
-export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = [], blackFriday = false, persianGoldGift = false, lead = false }) => {
+export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = [], blackFriday = false, persianGoldGift = false, lead = false, initialMobile = false }) => {
   const [giftExhausted, setGiftExhausted] = useState(false);
   useEffect(() => {
     if (!persianGoldGift || giftExhausted) return;
@@ -83,6 +95,9 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   }, []);
   const [api,setApi] = useState<CarouselApi>();
   const [selected,setSelected] = useState(0);
+  const layout = useRef<{ hasReel: boolean; index: number } | null>(null);
+  const viewport = useSyncExternalStore(watchPhone, readViewport, () => initialMobile ? "mobile" : "unknown");
+  const hasMobileReel = lead && viewport === "mobile";
   const locale = useLocale();
   const language = locale === "de" ? Languages.DE : Languages.RU;
   
@@ -96,10 +111,28 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   const showDay=Boolean(featured);
   const showBlackFriday = blackFriday && blackFridayBannerVisible(now);
   const featuredCount=promotions.length+(showDay?1:0)+(showBlackFriday?1:0)+(showGift?1:0);
-  const slideCount = featuredCount + visibleSlides.length;
+  const slideCount = featuredCount + visibleSlides.length + Number(hasMobileReel);
+  useLayoutEffect(() => {
+    if (!lead || !api || viewport === "unknown" || slideCount === 0) return;
+    const previous = layout.current;
+    if (previous?.hasReel === hasMobileReel) return;
+    // Start a fresh phone at the reel; if resizing, keep the same product
+    // under the new index, with the first offer replacing a removed reel.
+    const productIndex = previous ? previous.index - Number(previous.hasReel) : 0;
+    const nextIndex = previous
+      ? Math.min(slideCount - 1, Math.max(0, productIndex) + (productIndex >= 0 ? Number(hasMobileReel) : 0))
+      : 0;
+    layout.current = { hasReel: hasMobileReel, index: nextIndex };
+    api.reInit({ startIndex: nextIndex });
+    setSelected(nextIndex);
+  }, [api, hasMobileReel, lead, slideCount, viewport]);
   useEffect(()=>{
     if(!api) return;
-    const update = () => setSelected(api.selectedScrollSnap());
+    const update = () => {
+      const index = api.selectedScrollSnap();
+      if (layout.current) layout.current.index = index;
+      setSelected(index);
+    };
     update();
     const updatePlayback = () => setPlaying(autoplayPlugin.isPlaying());
     updatePlayback();
@@ -127,10 +160,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
     stopSlideRotation();
     api?.scrollTo(index, !motionAllowed);
   };
-  const reel = lead ? <StorefrontMobileReel
-    active={selected === 0} ru={locale === "ru"} onManualControl={stopSlideRotation} /> : undefined;
-  const weeklyReel = !showGift && !showBlackFriday ? reel : undefined;
-  if (!visibleSlides.length && !featuredCount) {
+  if (!slideCount) {
     return null;
   }
   return (
@@ -140,11 +170,15 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
       setApi={setApi} plugins={[autoplayPlugin]}>
       <div className="relative">
       <CarouselContent className="storefront-slide-track items-stretch">
-        {showGift && <StorefrontSlide key="persian-gold-gift" reel={reel}><PersianGoldHero active={selected === 0}/></StorefrontSlide>}
-        {showBlackFriday && <StorefrontSlide key="black-friday-2026" reel={!showGift ? reel : undefined}><BlackFridayHero/></StorefrontSlide>}
-        {showDay && featured && <StorefrontSlide key="fragrance-week" reel={weeklyReel}><FragranceDayHero offer={featured} desktopImagesOnly={Boolean(weeklyReel)}/></StorefrontSlide>}
-        {promotions.map((promotion, index)=>(
-          <StorefrontSlide key={promotion.slug} reel={!showGift && !showBlackFriday && !showDay && index === 0 ? reel : undefined}>
+        {hasMobileReel && <StorefrontSlide key="storefront-brand-reel" isReel
+          reelLabel={locale === "ru" ? "Видео EURO PERFUME" : "EURO PERFUME Video"}>
+          <StorefrontMobileReel active={selected === 0} ru={locale === "ru"} onManualControl={stopSlideRotation} />
+        </StorefrontSlide>}
+        {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero active={selected === Number(hasMobileReel)}/></StorefrontSlide>}
+        {showBlackFriday && <StorefrontSlide key="black-friday-2026"><BlackFridayHero/></StorefrontSlide>}
+        {showDay && featured && <StorefrontSlide key="fragrance-week"><FragranceDayHero offer={featured}/></StorefrontSlide>}
+        {promotions.map((promotion)=>(
+          <StorefrontSlide key={promotion.slug}>
             <PromotionHero promotion={promotion}/>
           </StorefrontSlide>
         ))}
@@ -153,7 +187,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
           const mobile = image?.mobileImg || image?.desctopImg;
           const desktop = image?.desctopImg || mobile;
           if (!mobile) return null;
-          const first = lead && featuredCount === 0 && index === 0;
+          const first = lead && !hasMobileReel && featuredCount === 0 && index === 0;
           const picture = (background: boolean) => (
             <picture className={background ? "legacy-slide-backdrop" : "legacy-slide-art"} aria-hidden={background || undefined}>
               {desktop && <source media="(min-width: 768px)" srcSet={desktop} />}
@@ -162,9 +196,9 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
             </picture>
           );
           return (
-            <StorefrontSlide key={slide.id} reel={first ? reel : undefined}>
+            <StorefrontSlide key={slide.id}>
               <Link href={slide.href} className="storefront-legacy-link"
-                aria-label={`${locale === "ru" ? "Открыть предложение" : "Angebot öffnen"} ${featuredCount + index + 1}`}>
+                aria-label={`${locale === "ru" ? "Открыть предложение" : "Angebot öffnen"} ${featuredCount + index + 1 + Number(hasMobileReel)}`}>
                 <div className="legacy-slide-frame">
                   {picture(true)}
                   {picture(false)}

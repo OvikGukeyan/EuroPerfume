@@ -346,8 +346,9 @@
 }
 @media(prefers-reduced-motion:reduce){.storefront-slide-dot span{transition:none}}
 
-/* The owned portrait clip is only a mobile first-slide background. */
+/* The owned portrait reel has its own first slide on phones. */
 .storefront-mobile-reel,.storefront-reel-toggle{display:none}
+@media(min-width:768px){.storefront-carousel .storefront-slide--mobile-reel{display:none}}
 @media(max-width:767px){
   .storefront-mobile-reel{
     display:block;position:absolute;inset:0;z-index:0;pointer-events:none;
@@ -360,7 +361,7 @@
   .storefront-mobile-reel video[data-frame="true"]{opacity:1}
   .storefront-mobile-reel::after{
     content:"";position:absolute;inset:0;
-    background:linear-gradient(180deg,#110e1780,transparent 24%,transparent 48%,#130d17b8 73%,#130d17ed);
+    background:linear-gradient(180deg,#110e1755,transparent 26%,transparent 74%,#130d1780);
   }
   .storefront-reel-toggle{
     display:grid;place-items:center;position:absolute;z-index:10;right:12px;bottom:10px;
@@ -368,25 +369,5 @@
     color:#fff;background:#161616b3;touch-action:manipulation;
   }
   .storefront-reel-toggle:focus-visible{outline:2px solid #fff;outline-offset:3px}
-  .storefront-slide-frame:has(.storefront-mobile-reel)>.weekly-luxury-hero,
-  .storefront-slide-frame:has(.storefront-mobile-reel)>.storefront-legacy-link,
-  .storefront-slide-frame:has(.storefront-mobile-reel)>section{
-    position:relative;z-index:1;background:transparent;
-  }
-  .storefront-slide-frame:has(.storefront-mobile-reel)>.weekly-luxury-hero .weekly-luxury-artwork{background:transparent}
   .storefront-carousel--lead:has(.storefront-reel-toggle) .storefront-slide-autoplay{display:none}
-  .storefront-slide-frame:has(.storefront-mobile-reel)>.weekly-luxury-hero .weekly-luxury-scene,
-  .storefront-slide-frame:has(.storefront-mobile-reel)>.weekly-luxury-hero .weekly-luxury-bottle-wrap,
-  .storefront-slide-frame:has(.storefront-mobile-reel)>.weekly-luxury-hero .weekly-luxury-vignette,
-  .storefront-slide-frame:has(.storefront-mobile-reel) .legacy-slide-backdrop{display:none}
-  .storefront-slide-frame:has(.storefront-mobile-reel)>.weekly-luxury-hero .weekly-luxury-copy{
-    justify-content:flex-end;width:100%;padding:var(--storefront-hero-clearance) 24px 68px;
-    text-shadow:0 1px 6px #100c13;
-  }
-  .storefront-slide-frame:has(.storefront-mobile-reel) .legacy-slide-art{inset:auto 8% 68px;height:36%}
-  .storefront-slide-frame:has(.storefront-mobile-reel)>.persian-gold-hero,
-  .storefront-slide-frame:has(.storefront-mobile-reel)>.persian-gold-hero .persian-gold-hero-brand,
-  .storefront-slide-frame:has(.storefront-mobile-reel)>.persian-gold-hero .persian-gold-hero-gift,
-  .storefront-slide-frame:has(.storefront-mobile-reel)>.persian-gold-hero .persian-gold-hero-bottom p{color:#fff}
-  .storefront-slide-frame:has(.storefront-mobile-reel)>section:has(button[aria-label*="BLACK15"]){color:#fff}
 }

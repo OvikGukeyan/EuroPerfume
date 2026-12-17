@@ -19,13 +19,6 @@ assert.match(storefront,/volume=\{offer.volume\}/);
 assert.doesNotMatch(storefront,/offer.id===234/,"No single perfume should have a unique artwork override.");
 assert.doesNotMatch(storefront,/initio-weekly-luxury-4x3.webp/,"Static promotional text must not be shown for every product.");
 assert.match(artwork,/initio-desktop-wide-scene.webp/);
-const carousel=read("src/shared/components/shared/carusel.tsx");
-assert.match(carousel,/FragranceDayHero offer=\{featured\} desktopImagesOnly=\{Boolean\(weeklyReel\)\}/);
-assert.match(storefront,/desktopImagesOnly=\{desktopImagesOnly\}/);
-assert.equal((artwork.match(/<WeeklyImage desktopImagesOnly=\{desktopImagesOnly\}/g)??[]).length,2);
-assert.match(artwork,/desktopImagesOnly\?TRANSPARENT_PIXEL:src/);
-assert.match(artwork,/<source media=\{[^}]*MOBILE_STOREFRONT_REEL\}[^}]*\} srcSet=\{src\}/);
-
 assert.match(artwork,/weekly-luxury-bottle/);
 assert.match(artwork,/weekly-luxury-action/);
 assert.match(artwork,/\{name\}/);
