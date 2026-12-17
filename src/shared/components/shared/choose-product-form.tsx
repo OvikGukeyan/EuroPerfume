@@ -157,7 +157,7 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
   const unavailableBottle = !secretBox && (bottle ? !bottle.available : !product.productGroup.onTap && product.categoryId === 1 && !product.available);
   const inquiryHref = unavailableBottle ? bottleInquiry({id:bottle?.id ?? product.id,name:`${product.brand.name} ${product.name}`,ml:selectedMl,locale}) : null;
   const unitPrice=unitPricePerLitre(finalDiscountPrice ?? finalPrice,selectedMl);
-  return <div className={cn("fragrance-detail",className)}>
+  return <div className={cn("fragrance-detail",className)} data-secret-box={secretBox || undefined}>
     <div className="fragrance-hero">
       <div className="fragrance-gallery">
         <ProductCarousel

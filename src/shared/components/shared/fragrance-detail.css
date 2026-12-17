@@ -88,3 +88,14 @@
 .fragrance-brand-link:focus-visible{outline:2px solid #795451;outline-offset:4px;border-radius:2px}
 @media(prefers-reduced-motion:reduce){.fragrance-brand-link{transition:none}}
 
+
+/* Match the neutral product typography on the box without retinting other products. */
+.fragrance-detail[data-secret-box] .fragrance-brand,
+.fragrance-detail[data-secret-box] .fragrance-perfumer,
+.fragrance-detail[data-secret-box] .fragrance-information .fragrance-description,
+.fragrance-detail[data-secret-box] .fragrance-information .fragrance-accordion-content,
+.fragrance-detail[data-secret-box] .fragrance-information .fragrance-accordion>summary:hover {
+  color: #171717;
+}
+.fragrance-detail[data-secret-box] .fragrance-buy:hover { background: #333; }
+.fragrance-detail[data-secret-box] .fragrance-accordion>summary:focus-visible { outline-color: #171717; }
