@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { SecretBoxHomeBanner } from "@/src/shared/components/shared/secret-box-home-banner";
 import { HomePriceProvider } from "@/src/shared/components/shared/home-price-note";
 import { persianGoldGiftState } from "@/src/shared/server-lib/persian-gold-gift";
 import "./home.css";
@@ -51,6 +52,7 @@ export default async function Home() {
           className="my-10"
         />
       </Suspense>
+      <SecretBoxHomeBanner />
       <Suspense fallback={null}>
         <ProductsSelection
           getFunction={getDiscountedItems}

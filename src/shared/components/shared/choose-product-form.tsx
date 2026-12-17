@@ -1,4 +1,5 @@
 "use client";
+import { secretBoxCopy } from "../../lib/secret-box-copy";
 import { SecretBoxDirectionPicker } from "./secret-box-direction-picker";
 import { isSecretBox, type SecretBoxDirection } from "../../lib/secret-box";
 import { DecantQuantityPicker } from "./decant-quantity-picker";
@@ -140,9 +141,10 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
   );
   const description = translation?.description || "";
   const ingredientSource = selectedIngredientSource(product, bottle);
-  const setContents = product.productGroupId === 8 ? translation?.compositionFeatures : null;
+  const setContents = !secretBox && product.productGroupId === 8 ? translation?.compositionFeatures : null;
 
   const ru=locale==="ru";
+  const boxCopy = secretBoxCopy[ru ? "ru" : "de"];
   const noteGroups=[
     {type:"TOP",title:ru?"Верхние ноты":"Kopfnoten"},
     {type:"HEART",title:ru?"Ноты сердца":"Herznoten"},
@@ -152,7 +154,7 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
   const selectedMl=bottle?.ml ?? (product.productGroup.onTap ? volume : Number(product.volume));
   const shopifyReviewId = bottle?.id ?? (!product.productGroup.onTap ? product.id : null);
   const shopifyReviewHref = shopifyReviewId === null ? null : shopifyProductReviewHref(shopifyReviewId, locale);
-  const unavailableBottle = bottle ? !bottle.available : !product.productGroup.onTap && product.categoryId === 1 && !product.available;
+  const unavailableBottle = !secretBox && (bottle ? !bottle.available : !product.productGroup.onTap && product.categoryId === 1 && !product.available);
   const inquiryHref = unavailableBottle ? bottleInquiry({id:bottle?.id ?? product.id,name:`${product.brand.name} ${product.name}`,ml:selectedMl,locale}) : null;
   const unitPrice=unitPricePerLitre(finalDiscountPrice ?? finalPrice,selectedMl);
   return <div className={cn("fragrance-detail",className)}>
@@ -168,7 +170,7 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
       <div className="fragrance-side">
       <div className="fragrance-summary">
         <Link href={`/items?brands=${product.brand.id}`} className="fragrance-brand fragrance-brand-link" aria-label={ru?`Все товары бренда ${product.brand.name}`:`Alle Artikel von ${product.brand.name}`}>{product.brand.name}</Link>
-        <h1 className="fragrance-name">{product.name}</h1>
+        <h1 className="fragrance-name">{secretBox && ru ? "Secret Parfum Box · 8 × 2 мл" : product.name}</h1>
         <p className="fragrance-perfumer">{concentrationName}{product.perfumer ? (ru?" · Парфюмер: ":" · Komponiert von ")+product.perfumer:""}</p>
         <button type="button" className="fragrance-reviews" onClick={handleRatingClick} aria-label={ru?"Перейти к отзывам":"Bewertungen ansehen"}><Rating value={averageRating} reviewsCount={count}/></button>
         
@@ -195,6 +197,12 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
         </section>
       </div>
       <div className="fragrance-information" aria-label={ru ? "Информация об аромате" : "Informationen zum Duft"}>
+        {secretBox ? <>
+          <FragranceAccordion title={ru ? "Описание" : "Beschreibung"} id="description" initiallyOpen>
+            <div className="fragrance-description">{boxCopy.description.map(({text,heading}) => <p key={text}>{heading ? <strong>{text}</strong> : text}</p>)}</div>
+          </FragranceAccordion>
+          {boxCopy.details.map(([title,text]) => <FragranceAccordion key={title} title={title}><p>{text}</p></FragranceAccordion>)}
+        </> : <>
         {description && <FragranceAccordion title={ru ? "Знакомство с ароматом" : "Den Duft entdecken"} id="description">
           <div className="fragrance-description">{description.split(/\n\s*\n/).map((paragraph,i)=><p key={i} className="whitespace-pre-line">{paragraph.trim()}</p>)}</div>
         </FragranceAccordion>}
@@ -202,6 +210,7 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
           <ProductCharacteristics className="fragrance-characteristics" showTitle={false} charactiristics={charactiristics}/>
         </FragranceAccordion>
         {(product.categoryId===1 || product.concentration || product.productGroup.onTap || product.translations.some(t=>Boolean(t.activeIngredients?.trim()))) && <ProductIngredients {...ingredientSource} locale={locale}/>}
+        </>}
       </div>
       </div>
     {noteGroups.some(g=>g.notes.length>0) && <section className="fragrance-pyramid"><h2>{ru?"Как раскрывается аромат":"Die Duftpyramide"}</h2><div className="fragrance-notes">{noteGroups.filter(g=>g.notes.length>0).map(g=><div className="fragrance-note-stage" data-stage={g.type} key={g.type}><h3>{g.title}</h3><ul>{g.notes.map(note=><FragranceNoteCard key={note.id} note={note} locale={locale}/>)}</ul></div>)}</div></section>}
