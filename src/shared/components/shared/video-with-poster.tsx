@@ -6,57 +6,101 @@ type Props = {
   videoUrl: string;
 };
 
+const POSTER_ROOT_MARGIN = "160px 0px";
+const POSTER_VISIBILITY = 0.20;
+const POSTER_TIMEOUT_MS = 12_000;
+
 export const VideoWithPoster: FC<Props> = ({ videoUrl }) => {
-  const [poster, setPoster] = useState<string | null>(null);
+  const [poster, setPoster] = useState<{ source: string; data: string } | null>(null);
+  const [nearSource, setNearSource] = useState<string | null>(null);
   const [showVideo, setShowVideo] = useState(false);
+  const tileRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const failedSource = useRef<string | null>(null);
+  const posterUrl = poster?.source === videoUrl ? poster.data : null;
 
   useEffect(() => {
-    if (!videoUrl) return;
-    let cancelled = false;
+    const tile = tileRef.current;
+    if (!tile || !videoUrl || posterUrl || showVideo || !("IntersectionObserver" in window)) return;
+    // Vertical lead-in only. The carousel's own overflow clip also constrains
+    // the intersection rectangle, so swiped-away horizontal tiles stay idle.
+    const observer = new IntersectionObserver(([entry]) => {
+      setNearSource(entry.isIntersecting && entry.intersectionRatio >= POSTER_VISIBILITY ? videoUrl : null);
+    }, { rootMargin: POSTER_ROOT_MARGIN, threshold: [0, POSTER_VISIBILITY] });
+    observer.observe(tile);
+    return () => observer.disconnect();
+  }, [posterUrl, showVideo, videoUrl]);
 
-    const video = document.createElement("video");
-    video.src = videoUrl;
-    video.crossOrigin = "anonymous";
-    video.muted = true;
-    video.playsInline = true;
-    video.preload = "auto";
+  useEffect(() => {
+    if (!videoUrl || nearSource !== videoUrl || showVideo || posterUrl || failedSource.current === videoUrl) return;
+    const media = document.createElement("video");
+    let released = false;
+    let seekStarted = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
-    const handleLoadedMetadata = () => {
-      const targetTime = Math.min(0.5, (video.duration || 1) / 10);
-      video.currentTime = targetTime;
+    const release = () => {
+      if (released) return;
+      released = true;
+      clearTimeout(timer);
+      media.removeEventListener("loadedmetadata", seekPoster);
+      media.removeEventListener("loadeddata", capturePoster);
+      media.removeEventListener("seeked", capturePoster);
+      media.removeEventListener("error", fail);
+      media.pause();
+      media.removeAttribute("src");
+      media.load();
     };
 
-    const handleSeeked = () => {
-      if (cancelled) return;
-      const canvas = document.createElement("canvas");
-      canvas.width = video.videoWidth || 320;
-      canvas.height = video.videoHeight || 180;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
+    const fail = () => {
+      if (released) return;
+      failedSource.current = videoUrl;
+      release();
+    };
 
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
+    const capturePoster = () => {
+      if (released || !seekStarted || media.seeking || media.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
       try {
-        const imageUrl = canvas.toDataURL("image/jpeg");
-        setPoster(imageUrl);
-      } catch (e) {
-        console.error("Poster generation failed:", e);
+        const canvas = document.createElement("canvas");
+        canvas.width = media.videoWidth || 320;
+        canvas.height = media.videoHeight || 180;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return fail();
+        ctx.drawImage(media, 0, 0, canvas.width, canvas.height);
+        const data = canvas.toDataURL("image/jpeg");
+        if (!data.startsWith("data:image/jpeg")) return fail();
+        release();
+        setPoster({ source: videoUrl, data });
+      } catch {
+        fail();
       }
     };
 
-    video.addEventListener("loadedmetadata", handleLoadedMetadata);
-    video.addEventListener("seeked", handleSeeked);
-    video.load();
-
-    return () => {
-      cancelled = true;
-      video.removeEventListener("loadedmetadata", handleLoadedMetadata);
-      video.removeEventListener("seeked", handleSeeked);
-      video.removeAttribute("src");
-      video.load();
+    const seekPoster = () => {
+      if (released) return;
+      const duration = Number.isFinite(media.duration) && media.duration > 0 ? media.duration : 1;
+      seekStarted = true;
+      try {
+        media.currentTime = Math.min(0.5, duration / 10);
+        capturePoster();
+      } catch {
+        fail();
+      }
     };
-  }, [videoUrl]);
+
+    media.crossOrigin = "anonymous";
+    media.muted = true;
+    media.playsInline = true;
+    media.preload = "auto";
+    media.addEventListener("loadedmetadata", seekPoster);
+    media.addEventListener("loadeddata", capturePoster);
+    media.addEventListener("seeked", capturePoster);
+    media.addEventListener("error", fail);
+    timer = setTimeout(fail, POSTER_TIMEOUT_MS);
+    media.src = videoUrl;
+    media.load();
+
+    return release;
+  }, [nearSource, posterUrl, showVideo, videoUrl]);
 
   const handleClick = () => {
     setShowVideo(true);
@@ -66,17 +110,17 @@ export const VideoWithPoster: FC<Props> = ({ videoUrl }) => {
   };
 
   return (
-    <div className="relative w-full h-full">
-      {!showVideo && poster && (
+    <div ref={tileRef} data-story-poster-tile className="relative w-full aspect-[9/16]">
+      {!showVideo && posterUrl && (
         <img
-          src={poster}
+          src={posterUrl}
           alt="video poster"
           className="w-full h-full object-cover cursor-pointer"
           onClick={handleClick}
         />
       )}
 
-      {!showVideo && !poster && (
+      {!showVideo && !posterUrl && (
         <div
           className="w-full h-full bg-black/70 cursor-pointer"
           onClick={handleClick}
@@ -96,4 +140,4 @@ export const VideoWithPoster: FC<Props> = ({ videoUrl }) => {
       )}
     </div>
   );
-}
+};
