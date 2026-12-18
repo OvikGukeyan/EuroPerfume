@@ -175,17 +175,19 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
       setSelected(index);
     };
     update();
-    const updatePlayback = () => setPlaying(autoplayPlugin.isPlaying());
-    updatePlayback();
-    api.on("autoplay:play", updatePlayback);
-    api.on("autoplay:stop", updatePlayback);
+    // Embla emits play/stop before committing isPlaying(). The event itself is authoritative.
+    const onAutoplayPlay = () => setPlaying(true);
+    const onAutoplayStop = () => setPlaying(false);
+    setPlaying(autoplayPlugin.isPlaying());
+    api.on("autoplay:play", onAutoplayPlay);
+    api.on("autoplay:stop", onAutoplayStop);
     api.on("select", update);
     api.on("reInit", update);
     return () => {
       api.off("select", update);
       api.off("reInit", update);
-      api.off("autoplay:play", updatePlayback);
-      api.off("autoplay:stop", updatePlayback);
+      api.off("autoplay:play", onAutoplayPlay);
+      api.off("autoplay:stop", onAutoplayStop);
     };
   }, [api, autoplayPlugin]);
   useEffect(() => {

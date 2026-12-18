@@ -34,4 +34,8 @@ assert.match(home, /<Carusel slides=\{\[\]\} promotions=\{heroPromotions\} place
 assert.ok(home.indexOf("getFunction={getNewProducts}") < home.indexOf('id="home-offers"'));
 assert.ok(home.indexOf('id="home-offers"') < home.indexOf("<FragranceQuiz />"));
 assert.match(carusel, /!sectionPromotions \|\| offersVisible/);
+assert.match(carusel, /const onAutoplayPlay = \(\) => setPlaying\(true\)/);
+assert.match(carusel, /const onAutoplayStop = \(\) => setPlaying\(false\)/);
+assert.match(carusel, /api\.on\("autoplay:play", onAutoplayPlay\)/);
+assert.match(carusel, /api\.on\("autoplay:stop", onAutoplayStop\)/);
 console.log("Shared carousel frame: mobile, desktop, weekly, gift, promo and image variants PASS");
