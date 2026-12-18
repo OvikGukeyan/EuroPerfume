@@ -39,7 +39,7 @@ export default async function Home() {
   })[];
   return (
     <HomePriceProvider><div className="storefront-home bg-white">
-      <Carusel lead initialMobile={initialMobile} persianGoldGift={persianGoldState === "eligible"} blackFriday slides={topSlides} promotions={heroPromotions} dayFragrances={dayFragrances} />
+      <Carusel lead initialMobile={initialMobile} persianGoldGift={persianGoldState === "eligible"} blackFriday slides={topSlides} dayFragrances={dayFragrances} />
       <TopBar />
       <Suspense fallback={null}>
         <ProductsSelection
@@ -48,6 +48,11 @@ export default async function Home() {
           className="col-span-2 lg:col-span-4 my-10"
         />
       </Suspense>
+      {heroPromotions.length > 0 && (
+        <div id="home-offers" className="home-section">
+          <Carusel slides={[]} promotions={heroPromotions} placement="offers" />
+        </div>
+      )}
       <FragranceQuiz />
       <Suspense fallback={null}>
         <ProductsSelection
