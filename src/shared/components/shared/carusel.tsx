@@ -64,6 +64,7 @@ function showHoveredArrow(event: React.PointerEvent<HTMLDivElement>) {
 interface Props {
   persianGoldGift?: boolean;
   lead?: boolean;
+  placement?: "offers";
   initialMobile?: boolean;
   slides: (Slide & { images: SlideImage[] })[];
   className?: string;
@@ -71,7 +72,20 @@ interface Props {
   dayFragrances?: FeaturedDayFragrance[];
   blackFriday?: boolean;
 }
-export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = [], blackFriday = false, persianGoldGift = false, lead = false, initialMobile = false }) => {
+export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = [], blackFriday = false, persianGoldGift = false, lead = false, initialMobile = false, placement }) => {
+  const sectionPromotions = placement === "offers";
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [offersVisible, setOffersVisible] = useState(false);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!sectionPromotions || !stage) return;
+    if (!("IntersectionObserver" in window)) { setOffersVisible(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      setOffersVisible(entry.isIntersecting && entry.intersectionRatio >= 0.30);
+    }, { threshold: [0, 0.30] });
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [sectionPromotions, promotions.length]);
   const [giftExhausted, setGiftExhausted] = useState(false);
   useEffect(() => {
     if (!persianGoldGift || giftExhausted) return;
@@ -176,9 +190,9 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   }, [api, autoplayPlugin]);
   useEffect(() => {
     if (!api) return;
-    if (slideCount > 1 && (requestedPlayback ?? motionAllowed)) autoplayPlugin.play();
+    if (slideCount > 1 && (!sectionPromotions || offersVisible) && (requestedPlayback ?? motionAllowed)) autoplayPlugin.play();
     else autoplayPlugin.stop();
-  }, [api, autoplayPlugin, motionAllowed, requestedPlayback, slideCount]);
+  }, [api, autoplayPlugin, motionAllowed, requestedPlayback, slideCount, sectionPromotions, offersVisible]);
   const stopSlideRotation = () => {
     setRequestedPlayback(false);
     autoplayPlugin.stop();
@@ -191,11 +205,13 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
     return null;
   }
   return (
-    <Carousel className={lead ? "storefront-carousel storefront-carousel--lead" : "storefront-carousel"}
-      aria-label={locale === "ru" ? "Предложения EURO PERFUME" : "Angebote von EURO PERFUME"}
+    <Carousel className={lead ? "storefront-carousel storefront-carousel--lead" : sectionPromotions ? "storefront-carousel storefront-carousel--offers" : "storefront-carousel"}
+      aria-label={sectionPromotions
+        ? (locale === "ru" ? "Акции EURO PERFUME" : "Aktionen von EURO PERFUME")
+        : (locale === "ru" ? "Предложения EURO PERFUME" : "Angebote von EURO PERFUME")}
       opts={{ loop: slideCount > 1, breakpoints: { "(prefers-reduced-motion: reduce)": { duration: 0 } } }}
       setApi={setApi} plugins={[autoplayPlugin]}>
-      <div className="relative storefront-carousel-stage"
+      <div ref={stageRef} className="relative storefront-carousel-stage"
         onPointerMove={lead && slideCount > 1 ? showHoveredArrow : undefined}
         onPointerLeave={lead ? event => { delete event.currentTarget.dataset.hoverDirection; } : undefined}>
       <CarouselContent className="storefront-slide-track items-stretch">

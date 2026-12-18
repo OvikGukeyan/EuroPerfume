@@ -523,3 +523,22 @@
  .storefront-ubuntu-link:focus-visible{outline-offset:3px}
  .storefront-ubuntu-toggle{left:12px;bottom:max(68px,calc(env(safe-area-inset-bottom) + 56px))}
 }
+
+
+/* Promotions are their own carousel, between new arrivals and scent advice. */
+.storefront-carousel--offers .storefront-slide-frame{
+ min-height:0;border-radius:clamp(16px,2vw,28px);
+}
+.storefront-carousel--offers .storefront-slide-frame > section.promo-editorial{
+ padding-bottom:60px;
+}
+.storefront-carousel--offers .storefront-slide-arrow-prev{left:6px}
+.storefront-carousel--offers .storefront-slide-arrow-next{right:6px}
+@media(min-width:768px){
+ .storefront-carousel--offers .storefront-slide-frame{min-height:390px}
+ .storefront-carousel--offers .desktop-promotion{height:auto;min-height:330px;padding-inline:clamp(50px,5vw,68px)}
+}
+@media(max-width:767px){
+ .storefront-carousel--offers .storefront-slide-frame > section.promo-editorial{padding-top:26px}
+ .storefront-carousel--offers .promo-editorial-products{--stage-height:clamp(94px,31vw,156px)}
+}
