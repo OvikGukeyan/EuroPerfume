@@ -494,7 +494,7 @@
 .storefront-ubuntu[data-active=false] .storefront-ubuntu-link{pointer-events:none}
 .storefront-ubuntu-link:focus-visible{outline:2px solid #fff;outline-offset:-5px}
 .storefront-ubuntu-toggle{
- position:absolute;z-index:3;right:20px;bottom:62px;width:44px;height:44px;
+ position:absolute;z-index:3;left:20px;bottom:62px;width:44px;height:44px;
  display:grid;place-items:center;border:0;border-radius:50%;
  background:#161616b3;color:white;cursor:pointer;touch-action:manipulation;
 }
@@ -521,5 +521,5 @@
  }
  .storefront-ubuntu-link span{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto}
  .storefront-ubuntu-link:focus-visible{outline-offset:3px}
- .storefront-ubuntu-toggle{right:12px;bottom:max(68px,calc(env(safe-area-inset-bottom) + 56px))}
+ .storefront-ubuntu-toggle{left:12px;bottom:max(68px,calc(env(safe-area-inset-bottom) + 56px))}
 }
