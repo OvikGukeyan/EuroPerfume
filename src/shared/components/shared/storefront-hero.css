@@ -332,6 +332,26 @@
 .storefront-slide-dot:focus-visible,.storefront-slide-autoplay:focus-visible{outline:2px solid white;outline-offset:-3px}
 .storefront-slide-arrow{width:44px;height:48px;background:#16161666;border-radius:50%;color:#fff}
 .storefront-slide-arrow-prev{left:12px}.storefront-slide-arrow-next{right:12px}
+@media(min-width:768px){
+ .storefront-carousel--lead .storefront-slide-arrow{
+  width:40px;height:40px;padding:0;background:rgba(0,0,0,.33);
+  opacity:0;pointer-events:none;transition:background-color .15s ease;
+ }
+ .storefront-carousel--lead .storefront-slide-arrow-prev{left:20px}
+ .storefront-carousel--lead .storefront-slide-arrow-next{right:20px}
+ .storefront-carousel--lead .storefront-slide-arrow svg{width:16px;height:16px;stroke-width:1.75;filter:none;transform:none;transition:none}
+ .storefront-carousel--lead .storefront-slide-arrow:focus-visible{
+  opacity:1;pointer-events:auto;background:rgba(0,0,0,.5);outline-offset:2px;
+ }
+}
+@media(min-width:768px) and (hover:hover) and (pointer:fine){
+ .storefront-carousel--lead .storefront-carousel-stage[data-hover-direction=prev]:not(:has(.storefront-slide-arrow:focus-visible)) .storefront-slide-arrow-prev,
+ .storefront-carousel--lead .storefront-carousel-stage[data-hover-direction=next]:not(:has(.storefront-slide-arrow:focus-visible)) .storefront-slide-arrow-next{
+  opacity:1;pointer-events:auto;
+ }
+ .storefront-carousel--lead .storefront-slide-arrow:hover{background:rgba(0,0,0,.5)}
+}
+@media(prefers-reduced-motion:reduce){.storefront-carousel--lead .storefront-slide-arrow{transition:none}}
 @media (max-width:1199px){.storefront-carousel--lead{--storefront-hero-clearance:68px}}
 @media (max-width:767px){
  .storefront-carousel{--storefront-hero-height:94vh;--storefront-hero-height:94svh}

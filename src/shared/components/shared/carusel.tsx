@@ -40,6 +40,26 @@ const watchPhone = (notify: () => void) => {
 };
 const readViewport = () => window.matchMedia(MOBILE_STOREFRONT_REEL).matches ? "mobile" as const : "desktop" as const;
 
+
+const slideControls = "a[href],button,input,select,textarea,summary,[contenteditable=true],[role=button],[role=link],.weekly-luxury-action";
+const slideCanvasLinks = ".storefront-legacy-link,.weekly-luxury-link";
+
+function showHoveredArrow(event: React.PointerEvent<HTMLDivElement>) {
+  const stage = event.currentTarget;
+  const target = event.target instanceof Element ? event.target : null;
+  const arrow = target?.closest<HTMLButtonElement>(".storefront-slide-arrow");
+  const control = target?.closest(slideControls);
+  const show = event.pointerType === "mouse" && !(control && !arrow && !control.matches(slideCanvasLinks));
+  if (!show) {
+    delete stage.dataset.hoverDirection;
+    return;
+  }
+  const {left, width} = stage.getBoundingClientRect();
+  const side = arrow?.dataset.direction ?? (event.clientX - left < width / 2 ? "prev" : "next");
+  // This is transient CSS-only state; don't re-render the slide tree on pointer movement.
+  if (stage.dataset.hoverDirection !== side) stage.dataset.hoverDirection = side;
+}
+
 interface Props {
   persianGoldGift?: boolean;
   lead?: boolean;
@@ -168,7 +188,9 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
       aria-label={locale === "ru" ? "Предложения EURO PERFUME" : "Angebote von EURO PERFUME"}
       opts={{ loop: slideCount > 1, breakpoints: { "(prefers-reduced-motion: reduce)": { duration: 0 } } }}
       setApi={setApi} plugins={[autoplayPlugin]}>
-      <div className="relative">
+      <div className="relative storefront-carousel-stage"
+        onPointerMove={lead && slideCount > 1 ? showHoveredArrow : undefined}
+        onPointerLeave={lead ? event => { delete event.currentTarget.dataset.hoverDirection; } : undefined}>
       <CarouselContent className="storefront-slide-track items-stretch">
         {hasMobileReel && <StorefrontSlide key="storefront-brand-reel" isReel
           reelLabel={locale === "ru" ? "Видео EURO PERFUME" : "EURO PERFUME Video"}>
@@ -209,10 +231,10 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
         })}
       </CarouselContent>
       {slideCount > 1 && <>
-        <button type="button" className="storefront-slide-arrow storefront-slide-arrow-prev" onClick={() => goTo((selected - 1 + slideCount) % slideCount)} aria-label={locale === "ru" ? "Предыдущий слайд" : "Vorherige Folie"}>
+        <button type="button" data-direction="prev" className="storefront-slide-arrow storefront-slide-arrow-prev" onClick={() => goTo((selected - 1 + slideCount) % slideCount)} aria-label={locale === "ru" ? "Предыдущий слайд" : "Vorherige Folie"}>
           <ChevronLeft aria-hidden="true" />
         </button>
-        <button type="button" className="storefront-slide-arrow storefront-slide-arrow-next" onClick={() => goTo((selected + 1) % slideCount)} aria-label={locale === "ru" ? "Следующий слайд" : "Nächste Folie"}>
+        <button type="button" data-direction="next" className="storefront-slide-arrow storefront-slide-arrow-next" onClick={() => goTo((selected + 1) % slideCount)} aria-label={locale === "ru" ? "Следующий слайд" : "Nächste Folie"}>
           <ChevronRight aria-hidden="true" />
         </button>
       </>}
