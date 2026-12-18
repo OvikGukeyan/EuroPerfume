@@ -12,6 +12,10 @@ import {assistantFeedbackReason} from '@/src/shared/lib/assistant-review-privacy
 import {classifyUnansweredAssistantQuestion} from '@/src/shared/lib/assistant-review-topic';
 import {recordAssistantQuestion,recordAssistantReview} from '@/src/shared/server-lib/assistant-review';
 
+import {getUserSession} from '@/src/shared/server-lib/get-user-session';
+import {UserRole} from '@prisma/client';
+import {shouldRecordAssistantStats} from '@/src/shared/lib/assistant-stats-policy';
+
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
 // Older loaded tabs may send the former opt-in; its value is ignored.
@@ -76,27 +80,32 @@ export async function POST(req:NextRequest) {
   const parsed=input.safeParse(value);
   if(!parsed.success)return new NextResponse(null,{status:400,headers});
   const {language}=parsed.data;
+  // Resolve the role server-side; never trust a client-supplied test flag.
+  const sessionRole=process.env.VERCEL_ENV==='production'
+    ? await getUserSession().then(user=>user?.role??null).catch(()=>undefined)
+    : undefined;
+  const countQuestion=shouldRecordAssistantStats(process.env.VERCEL_ENV,sessionRole,UserRole.ADMIN);
   if('feedback' in parsed.data){
+    if(!countQuestion)return new NextResponse(null,{status:204,headers});
     // Ratings are anonymous totals; legacy client question fields are ignored.
     const saved=await recordAssistantReview({language,reason:assistantFeedbackReason(parsed.data.feedback)});
     return new NextResponse(null,{status:saved?204:503,headers});
   }
   const {question,previous,seenIds,bottlePicker}=parsed.data;
-  const countQuestion=process.env.VERCEL_ENV==='production';
   try{
     const gift=isGiftCampaignQuestion(question)?await persianGoldGiftState().catch(()=>undefined):undefined;
     const known=faq(question,language,gift,true);
     const answer=known??await onlineFragranceGuide(question,language,await freshCatalog(),previous,seenIds?{seenIds}:undefined);
     const result=adaptBottlePicker(answer,language,bottlePicker);
     const missingPhoto=Boolean(answer.bottleOptions?.length&&!result.bottleOptions?.length&&bottlePicker==='photos');
-    if(!seenIds&&!known&&(isUnanswered(answer)||missingPhoto)) {
+    if(countQuestion&&!seenIds&&!known&&(isUnanswered(answer)||missingPhoto)) {
       after(async()=>{ await recordAssistantReview({topic:missingPhoto?'topic:catalog-name':classifyUnansweredAssistantQuestion(question,result.text),question,language,reason:'unresolved',countQuestion}); });
     } else if(countQuestion) {
       after(async()=>{ await recordAssistantQuestion(language); });
     }
     return NextResponse.json(result,{headers});
   }catch{
-    after(async()=>{ await recordAssistantReview({language,reason:'request_error',countQuestion}); });
+    if(countQuestion)after(async()=>{ await recordAssistantReview({language,reason:'request_error',countQuestion}); });
     return NextResponse.json({text:language==='ru'?'Каталог сейчас недоступен. Попробуй ещё раз или напиши нашей команде.':'Der Katalog ist gerade nicht erreichbar. Versuch es erneut oder schreib unserem Team.',support:true},{status:503,headers});
   }
 }
