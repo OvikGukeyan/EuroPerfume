@@ -472,3 +472,54 @@
  .promo-editorial .promo-editorial-footer > div:nth-child(2){margin-top:5px}
  .promo-editorial .promo-editorial-footer button{margin-top:5px}
 }
+
+/* Ubuntu gets its own full-height slide without cropping the portrait on desktop. */
+.storefront-ubuntu{
+ position:relative;isolation:isolate;overflow:hidden;
+ width:100%;height:100%;min-height:max(var(--storefront-hero-height),390px);
+ background:#1b201a url("/images/promotions/ubuntu-unboxing-poster.webp") center / contain no-repeat;
+}
+.storefront-ubuntu video{
+ position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;
+ pointer-events:none;opacity:0;
+}
+.storefront-ubuntu video[data-frame=true]{opacity:1}
+.storefront-ubuntu-link{
+ position:absolute;inset:0;z-index:2;display:block;
+}
+.storefront-ubuntu-link span{
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+ clip:rect(0,0,0,0);white-space:nowrap;border:0;
+}
+.storefront-ubuntu[data-active=false] .storefront-ubuntu-link{pointer-events:none}
+.storefront-ubuntu-link:focus-visible{outline:2px solid #fff;outline-offset:-5px}
+.storefront-ubuntu-toggle{
+ position:absolute;z-index:3;right:20px;bottom:62px;width:44px;height:44px;
+ display:grid;place-items:center;border:0;border-radius:50%;
+ background:#161616b3;color:white;cursor:pointer;touch-action:manipulation;
+}
+.storefront-ubuntu-toggle:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(min-width:768px){
+ .storefront-ubuntu::before{
+  content:"";position:absolute;inset:-28px;z-index:-1;
+  background:linear-gradient(#17201770,#172017a8),url("/images/promotions/ubuntu-unboxing-poster.webp") center / cover no-repeat;
+  filter:blur(24px);
+ }
+}
+@media(max-width:767px){
+ .storefront-ubuntu{background-size:cover}
+ .storefront-ubuntu video{object-fit:cover}
+ .storefront-ubuntu::after{
+  content:"";position:absolute;inset:55% 0 0;z-index:1;pointer-events:none;
+  background:linear-gradient(transparent,rgba(0,0,0,.62));
+ }
+ .storefront-ubuntu-link{
+  inset:auto auto max(68px,calc(env(safe-area-inset-bottom) + 56px)) 50%;
+  transform:translateX(-50%);white-space:nowrap;display:grid;place-items:center;
+  min-height:44px;padding:0 16px;border:1px solid #fff8;border-radius:999px;
+  background:#fbf5eb;color:#27221f;font-size:14px;font-weight:600;
+ }
+ .storefront-ubuntu-link span{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto}
+ .storefront-ubuntu-link:focus-visible{outline-offset:3px}
+ .storefront-ubuntu-toggle{right:12px;bottom:max(68px,calc(env(safe-area-inset-bottom) + 56px))}
+}

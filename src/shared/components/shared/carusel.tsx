@@ -1,6 +1,7 @@
 "use client";
 import "./storefront-hero.css";
 import { MOBILE_STOREFRONT_REEL, StorefrontMobileReel } from "./storefront-mobile-reel";
+import { StorefrontUbuntuVideo } from "./storefront-ubuntu-video";
 import { PersianGoldHero } from "./persian-gold-hero";
 import { BlackFridayHero } from "./black-friday-hero";
 import { BLACK_FRIDAY, blackFridayBannerVisible } from "@/src/shared/lib/black-friday";
@@ -42,7 +43,7 @@ const readViewport = () => window.matchMedia(MOBILE_STOREFRONT_REEL).matches ? "
 
 
 const slideControls = "a[href],button,input,select,textarea,summary,[contenteditable=true],[role=button],[role=link],.weekly-luxury-action";
-const slideCanvasLinks = ".storefront-legacy-link,.weekly-luxury-link";
+const slideCanvasLinks = ".storefront-legacy-link,.weekly-luxury-link,.storefront-ubuntu-link";
 
 function showHoveredArrow(event: React.PointerEvent<HTMLDivElement>) {
   const stage = event.currentTarget;
@@ -99,8 +100,14 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   }, [persianGoldGift, giftExhausted]);
   const showGift = persianGoldGift && !giftExhausted;
   const autoplayPlugin = useMemo(() => Autoplay({
-    delay: (snaps) => snaps.map((_, index) =>
-      lead && index === 0 && window.matchMedia(MOBILE_STOREFRONT_REEL).matches ? 12000 : 6000),
+    delay: (snaps) => {
+      if (!lead) return snaps.map(() => 6000);
+      const phone = window.matchMedia(MOBILE_STOREFRONT_REEL).matches;
+      return snaps.map((_, index) => {
+        if (phone && index === 0) return 12000;
+        return index === Number(phone) ? 50000 : 6000;
+      });
+    },
     playOnInit: false, stopOnInteraction: true, stopOnFocusIn: true, stopOnMouseEnter: true,
   }), [lead]);
   const [motionAllowed, setMotionAllowed] = useState(false);
@@ -130,7 +137,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   const featured=dayFragrances.find(f=>dayOfferActive({dayOfferStartsAt:f.startsAt,dayOfferEndsAt:f.endsAt},now));
   const showDay=Boolean(featured);
   const showBlackFriday = blackFriday && blackFridayBannerVisible(now);
-  const featuredCount=promotions.length+(showDay?1:0)+(showBlackFriday?1:0)+(showGift?1:0);
+  const featuredCount=Number(lead)+promotions.length+(showDay?1:0)+(showBlackFriday?1:0)+(showGift?1:0);
   const slideCount = featuredCount + visibleSlides.length + Number(hasMobileReel);
   useLayoutEffect(() => {
     if (!lead || !api || viewport === "unknown" || slideCount === 0) return;
@@ -196,7 +203,11 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
           reelLabel={locale === "ru" ? "Видео EURO PERFUME" : "EURO PERFUME Video"}>
           <StorefrontMobileReel active={selected === 0} ru={locale === "ru"} onManualControl={stopSlideRotation} />
         </StorefrontSlide>}
-        {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero active={selected === Number(hasMobileReel)}/></StorefrontSlide>}
+        {lead && <StorefrontSlide key="storefront-ubuntu-unboxing"
+          reelLabel={locale === "ru" ? "Распаковка Ubuntu" : "Ubuntu-Unboxing"}>
+          <StorefrontUbuntuVideo active={selected === Number(hasMobileReel)} ru={locale === "ru"} onManualControl={stopSlideRotation} />
+        </StorefrontSlide>}
+        {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero active={selected === Number(lead) + Number(hasMobileReel)}/></StorefrontSlide>}
         {showBlackFriday && <StorefrontSlide key="black-friday-2026"><BlackFridayHero/></StorefrontSlide>}
         {showDay && featured && <StorefrontSlide key="fragrance-week"><FragranceDayHero offer={featured}/></StorefrontSlide>}
         {promotions.map((promotion)=>(
