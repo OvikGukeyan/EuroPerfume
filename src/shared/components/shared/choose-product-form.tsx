@@ -149,7 +149,13 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
     {type:"TOP",title:ru?"Верхние ноты":"Kopfnoten"},
     {type:"HEART",title:ru?"Ноты сердца":"Herznoten"},
     {type:"BASE",title:ru?"Базовые ноты":"Basisnoten"},
-  ].map(g=>({...g,notes:product.productNotes.filter(n=>n.noteType===g.type).map(n=>n.note)}));
+  ].map(g=>({...g,notes:product.productNotes.filter(n=>n.noteType===g.type).map(({note:{id,labelRu,labelDe}})=>({id,labelRu,labelDe}))}));
+  // The maker publishes the two notes of Molecule 01 + Black Tea without stages.
+  const officialFlatNotes = product.id === 209 && !noteGroups.some(g=>g.notes.length > 0);
+  if (officialFlatNotes) noteGroups.push({
+    type:"OFFICIAL", title:ru ? "Ноты от производителя" : "Duftnoten des Herstellers",
+    notes:[{id:7,labelRu:"Iso E Super",labelDe:"Iso E Super"},{id:468,labelRu:"Черный чай",labelDe:"Schwarzer Tee"}],
+  });
   const concentrationName=concentrations.find(c=>c.value===product.concentration)?.name;
   const selectedMl=bottle?.ml ?? (product.productGroup.onTap ? volume : Number(product.volume));
   const shopifyReviewId = bottle?.id ?? (!product.productGroup.onTap ? product.id : null);
@@ -213,7 +219,7 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
         </>}
       </div>
       </div>
-    {noteGroups.some(g=>g.notes.length>0) && <section className="fragrance-pyramid"><h2>{ru?"Как раскрывается аромат":"Die Duftpyramide"}</h2><div className="fragrance-notes">{noteGroups.filter(g=>g.notes.length>0).map(g=><div className="fragrance-note-stage" data-stage={g.type} key={g.type}><h3>{g.title}</h3><ul>{g.notes.map(note=><FragranceNoteCard key={note.id} note={note} locale={locale}/>)}</ul></div>)}</div></section>}
+    {noteGroups.some(g=>g.notes.length>0) && <section className="fragrance-pyramid"><h2>{officialFlatNotes ? (ru ? "Ноты аромата" : "Duftnoten") : (ru ? "Как раскрывается аромат" : "Die Duftpyramide")}</h2><div className="fragrance-notes">{noteGroups.filter(g=>g.notes.length>0).map(g=><div className="fragrance-note-stage" data-stage={g.type} key={g.type}><h3>{g.title}</h3><ul>{g.notes.map(note=><FragranceNoteCard key={note.id} note={note} locale={locale}/>)}</ul></div>)}</div></section>}
     </div>
   </div>;
 };

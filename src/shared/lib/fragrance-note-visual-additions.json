@@ -451,14 +451,90 @@
       "cell": 2,
       "grid": 2
     },
-    {"ru":"Душистый перец","de":"Duftiger Pfeffer","file":"pimenta-dioica-white","grid":1,"cell":0,"credit":{"author":"Tarasna0922","source":"https://commons.wikimedia.org/wiki/File:Allspice_1.jpg"}},
-    {"ru":"Куркума","de":"Kurkuma","file":"curcuma-longa-white","grid":1,"cell":0,"credit":{"author":"Lavinia Engelbrecht","source":"https://commons.wikimedia.org/wiki/File:Turmeric_rhizomes.jpg"}},
-    {"ru":"Цветок ванили","de":"Vanilleblüte","file":"notes-botanical-2026-12","grid":3,"cell":0},
-    {"ru":"Семена дягиля","de":"Angelikawurzsamen","file":"notes-botanical-2026-12","grid":3,"cell":1},
-    {"ru":"Персиковый нектар","de":"Pfirsichnektar","file":"notes-botanical-2026-12","grid":3,"cell":2},
-    {"ru":"Минеральная амбра","de":"Mineralischer Amber","file":"notes-botanical-2026-12","grid":3,"cell":3},
-    {"ru":"Клементин","de":"Klementine","file":"notes-botanical-2026-12","grid":3,"cell":4},
-    {"ru":"Средиземноморские фрукты","de":"Mediterrane Früchte","file":"notes-botanical-2026-12","grid":3,"cell":5},
-    {"ru":"Бразильский мандарин","de":"Brasilianische Mandarine","file":"notes-botanical-2026-12","grid":3,"cell":6}
+    {
+      "ru": "Душистый перец",
+      "de": "Duftiger Pfeffer",
+      "file": "pimenta-dioica-white",
+      "grid": 1,
+      "cell": 0,
+      "credit": {
+        "author": "Tarasna0922",
+        "source": "https://commons.wikimedia.org/wiki/File:Allspice_1.jpg"
+      }
+    },
+    {
+      "ru": "Куркума",
+      "de": "Kurkuma",
+      "file": "curcuma-longa-white",
+      "grid": 1,
+      "cell": 0,
+      "credit": {
+        "author": "Lavinia Engelbrecht",
+        "source": "https://commons.wikimedia.org/wiki/File:Turmeric_rhizomes.jpg"
+      }
+    },
+    {
+      "ru": "Цветок ванили",
+      "de": "Vanilleblüte",
+      "file": "notes-botanical-2026-12",
+      "grid": 3,
+      "cell": 0
+    },
+    {
+      "ru": "Семена дягиля",
+      "de": "Angelikawurzsamen",
+      "file": "notes-botanical-2026-12",
+      "grid": 3,
+      "cell": 1
+    },
+    {
+      "ru": "Персиковый нектар",
+      "de": "Pfirsichnektar",
+      "file": "notes-botanical-2026-12",
+      "grid": 3,
+      "cell": 2
+    },
+    {
+      "ru": "Минеральная амбра",
+      "de": "Mineralischer Amber",
+      "file": "notes-botanical-2026-12",
+      "grid": 3,
+      "cell": 3
+    },
+    {
+      "ru": "Клементин",
+      "de": "Klementine",
+      "file": "notes-botanical-2026-12",
+      "grid": 3,
+      "cell": 4
+    },
+    {
+      "ru": "Средиземноморские фрукты",
+      "de": "Mediterrane Früchte",
+      "file": "notes-botanical-2026-12",
+      "grid": 3,
+      "cell": 5
+    },
+    {
+      "ru": "Бразильский мандарин",
+      "de": "Brasilianische Mandarine",
+      "file": "notes-botanical-2026-12",
+      "grid": 3,
+      "cell": 6
+    },
+    {
+      "ru": "Вербена",
+      "de": "Verbene",
+      "file": "verbena-white",
+      "grid": 1,
+      "cell": 0
+    },
+    {
+      "ru": "Цветок розового лотоса",
+      "de": "Rosa Lotusblüte",
+      "file": "pink-lotus-white",
+      "grid": 1,
+      "cell": 0
+    }
   ]
 }
