@@ -1,5 +1,5 @@
 import { isJardinSameOrigin } from "@/src/shared/lib/jardin-request";
-import { claimJardinAward, jardinSettings } from "@/src/shared/server-lib/jardin-campaign";
+import { claimJardinAward, jardinSettings, jardinSafeError } from "@/src/shared/server-lib/jardin-campaign";
 import { getUserSession } from "@/src/shared/server-lib/get-user-session";
 
 export const runtime="nodejs";
@@ -9,16 +9,16 @@ export async function POST(request:Request) {
   if (!cfg) return json({status:"disabled"},404);
   if (!isJardinSameOrigin(request.headers,cfg.origin))
     return json({status:"forbidden"},403);
+  let phase = "session";
   try {
     const session=await getUserSession();
     if (!session) return json({status:"sign-in"},401);
+    phase = "claim";
     const result=await claimJardinAward(Number(session.id),false,request.headers.get("x-jardin-locale"));
     return json(result,result.status==="verify-email"?403:result.status==="sold-out"?409:result.status==="awarded"?200:404);
   } catch (error) {
     // Do not log request metadata, SQL, account fields, or raw exception messages.
-    const code = error !== null && typeof error === "object" && "code" in error &&
-      typeof error.code === "string" && /^P[0-9]{4}$/.test(error.code) ? error.code : "unexpected";
-    console.error("[jardin] claim unavailable:", code);
+    console.error("[jardin] claim unavailable:", phase, jardinSafeError(error));
     return json({status:"unavailable"},503);
   }
 }

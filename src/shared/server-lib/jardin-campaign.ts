@@ -40,16 +40,20 @@ export async function claimJardinAward(userId: number, viaSignup: boolean, _requ
   const cfg = jardinSettings();
   if (!cfg) return {status:"disabled"};
   if (!Number.isSafeInteger(userId) || userId < 1) return {status:"verify-email"};
+  let phase = "transaction-start";
   const result = await prisma.$transaction(async tx => {
+    phase = "verified-account";
     const [user] = await tx.$queryRaw<{email:string; verified: Date|null; opted_in:boolean}[]>`
       SELECT u.email, u.verified, (c."marketingConfirmedAt" IS NOT NULL AND c."marketingWithdrawnAt" IS NULL) AS opted_in FROM public."User" u
       LEFT JOIN public."AccountConsent" c ON c."userId"=u.id WHERE u.id=${userId} FOR UPDATE OF u`;
     if (!user?.verified) return {status:"verify-email"} as const;
+    phase = "signup-intent";
     if (viaSignup) {
       const intent = await tx.$queryRaw<{user_id:number}[]>`
         SELECT user_id FROM europerfume_internal.jardin_intent WHERE user_id=${userId}`;
       if (!intent.length) return {status:"no-intent"} as const;
     }
+    phase = "existing-award";
     const [prior] = await tx.$queryRaw<{percentage:Percentage; delivered:boolean}[]>`
       SELECT a.percentage, (m.accepted_at IS NOT NULL OR m.captured_at IS NOT NULL) AS delivered
       FROM europerfume_internal.jardin_award a JOIN europerfume_internal.jardin_outbox m USING(user_id)
@@ -57,6 +61,7 @@ export async function claimJardinAward(userId: number, viaSignup: boolean, _requ
     if (prior) return {status:"awarded",percent:prior.percentage,delivery:prior.delivered?"sent":"queued"} as const;
 
     // Single deterministic pool lock order, acquired after the canonical account lock.
+    phase = "pool-lock";
     const pool = await tx.$queryRaw<{percentage:Percentage;remaining:number}[]>`
       SELECT percentage,remaining FROM europerfume_internal.jardin_pool ORDER BY percentage FOR UPDATE`;
     const total = pool.reduce((sum,tier)=>sum+tier.remaining,0);
@@ -64,16 +69,22 @@ export async function claimJardinAward(userId: number, viaSignup: boolean, _requ
     let slot = randomInt(total);
     const tier = pool.find(item => { if(slot<item.remaining)return true; slot-=item.remaining; return false; });
     if (!tier) throw Error("JARDIN_INVENTORY");
-    const reserved = await tx.$executeRaw`UPDATE europerfume_internal.jardin_pool SET remaining=remaining-1
-      WHERE percentage=${tier.percentage} AND remaining>0`;
-    if (reserved !== 1) throw Error("JARDIN_INVENTORY");
+    phase = "pool-reserve";
+    const reserved = await tx.$queryRaw<{percentage:number}[]>`UPDATE europerfume_internal.jardin_pool SET remaining=remaining-1
+      WHERE percentage=${tier.percentage} AND remaining>0 RETURNING percentage`;
+    if (reserved.length !== 1 || Number(reserved[0].percentage) !== Number(tier.percentage)) throw Error("JARDIN_INVENTORY");
 
+    phase = "code-generation";
     const code = "JARDIN-" + randomBytes(10).toString("hex").toUpperCase();
 
+    phase = "promo-code";
     await tx.promoCode.create({data:{code,discount:tier.percentage,isActive:true,disposable:false,expiresAt:null}});
+    phase = "coupon-policy";
     await tx.couponPolicy.create({data:{code,kind:`JARDIN:${userId}`,perUserLimit:1,globalLimit:1,endsAt:null}});
+    phase = "award-record";
     await tx.$executeRaw`INSERT INTO europerfume_internal.jardin_award (user_id,percentage,code)
       VALUES (${userId},${tier.percentage},${code})`;
+    phase = "email-render";
     const message = buildJardinMail({percentage:tier.percentage,code,origin:cfg.origin});
     let enriched = null;
     if (user.opted_in) {
@@ -82,6 +93,7 @@ export async function claimJardinAward(userId: number, viaSignup: boolean, _requ
         unsubscribeUrl = `${cfg.origin}/de/newsletter/leave?token=${encodeURIComponent(marketingOptOutToken(userId))}`;
       } catch { /* No valid opt-out link: still deliver the earned code without recommendations. */ }
       if (unsubscribeUrl) {
+        phase = "opted-in-products";
         const products = await tx.$queryRaw<{id:number;name:string;brand:string;image:string}[]>`
           SELECT p.id,p.name,b.name AS brand,p."imageUrl"[1] AS image
           FROM public."Product" p JOIN public."Brand" b ON b.id=p."brandId"
@@ -95,12 +107,29 @@ export async function claimJardinAward(userId: number, viaSignup: boolean, _requ
         if (products.length) enriched = buildJardinMail({percentage:tier.percentage,code,origin:cfg.origin,products,unsubscribeUrl});
       }
     }
+    phase = "outbox-record";
     await tx.$executeRaw`INSERT INTO europerfume_internal.jardin_outbox (user_id,recipient,locale,subject,body,html,promotional_body,promotional_html)
       VALUES (${userId},${user.email},'de',${message.subject},${message.text},${message.html},${enriched?.text??null},${enriched?.html??null})`;
+    phase = "transaction-commit";
     return {status:"awarded",percent:tier.percentage,delivery:"queued"} as const;
-  },{maxWait:5000,timeout:12000});
+  },{maxWait:5000,timeout:12000}).catch(error=>{
+    console.error("[jardin] award stage:",phase,jardinSafeError(error));
+    throw error;
+  });
   if (result.status !== "awarded" || result.delivery==="sent") return result;
   return { ...result, delivery:(await dispatchJardinMail(userId,cfg).catch(()=>false)) ? "sent" : "queued" };
+}
+
+export function jardinSafeError(error: unknown): string {
+  if (error === null || typeof error !== "object") return "unexpected";
+  if ("code" in error && typeof error.code === "string" &&
+    (/^P[0-9]{4}$/.test(error.code) || ["ERR_INVALID_ARG_TYPE","ERR_OUT_OF_RANGE"].includes(error.code))) return error.code;
+  if (error instanceof Error && error.message === "JARDIN_INVENTORY") return "inventory-invariant";
+  if (error instanceof TypeError) return "type-error";
+  if (error instanceof RangeError) return "range-error";
+  if ("name" in error && typeof error.name === "string" &&
+    ["DriverAdapterError","PrismaClientValidationError","PrismaClientUnknownRequestError","PrismaClientInitializationError"].includes(error.name)) return error.name;
+  return "unexpected";
 }
 
 type Job = {recipient:string;subject:string;body:string;html:string};
