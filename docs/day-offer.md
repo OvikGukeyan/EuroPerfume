@@ -9,6 +9,6 @@ Sale price is never multiplied by another day discount; better existing sales wi
 Full bottles are separate products, not automatically discounted with their decant parent.
 A submitted enquiry freezes prices and day-offer metadata in pricingSnapshot. Manual Rechnung uses that snapshot; admin revisions preserve existing line pricing.
 Physical inventory is checked by the merchant after the enquiry; displayed availability governs offer selection.
-Banners RU/DE desktop/mobile must be uploaded first, then their URLs and the schedule are saved in one transaction. Public slides bucket or /assets/day-offers/ on the Vercel site is accepted. A generated banner can be committed at that static path.
+The Vercel storefront composes the active product, its existing pricing and CTA, and localized HTML over a scene. Optional episode artwork is deployed as two optimized scene files under `public/assets/day-offers/` plus one entry in `src/shared/lib/week-artwork-manifest.json`. The entry key is exactly `productId|dayOfferStartsAt.toISOString()|dayOfferEndsAt.toISOString()`. Supply `desktop`, `mobile` (app-relative paths under `/assets/day-offers/`), `copyRu` and `copyDe` (each at most 100 characters). Both scenes should be free of embedded text and product images. Missing, invalid and stale entries use the existing default artwork without changing the product, schedule, pricing or CTA. The admin schedule editor does not write the manifest.
 No product has been activated merely by installing this feature.
 Tests: node --experimental-strip-types scripts/test-day-offer.mjs
