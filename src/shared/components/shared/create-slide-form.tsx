@@ -5,6 +5,7 @@ import { Title } from ".";
 import { Label } from "../ui/label";
 import { Button, Input } from "..";
 import { imageCompressor } from "../../lib";
+import { CreateVideoSlideForm } from "./create-video-slide-form";
 import { createSlide } from "@/src/app/actions";
 
 type Props = {
@@ -61,6 +62,7 @@ export const CreateSlideForm: FC<Props> = ({ className, id }) => {
   return (
     <div className={cn("px-10 mb-10", className)}>
       <Title className="mb-5" text="Create new Slide" />
+      <details className="mb-6 rounded border p-4"><summary className="cursor-pointer">Видео / Video</summary><CreateVideoSlideForm location={id}/></details>
 
       <form className="flex flex-col items-start gap-5" onSubmit={handleSubmit}>
         <div>
