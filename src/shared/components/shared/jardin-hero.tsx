@@ -7,7 +7,8 @@ import "./jardin-hero.css";
 
 type Reply = 
  | {status:"awarded"; percent:5|10|15; delivery:"sent"|"queued"}
- | {status:"sign-in"|"verify-email"|"sold-out"|"unavailable"};
+ | {status:"held"; percent:5|10|15;expiresAt:string}
+ | {status:"sign-in"|"verify-email"|"sold-out"|"unavailable"|"limited"|"expired"};
 type Stage = Reply | {status:"loading"};
 const photos = ["specimen-a.webp", "specimen-c.webp", "copper.png"];
 const fleet = Array.from({length:20}, (_,id)=>({
@@ -22,7 +23,9 @@ function replyShape(value:unknown):Reply {
  const v=value as Record<string,unknown>;
  if(v.status==="awarded" && (v.percent===5 || v.percent===10 || v.percent===15)
   && (v.delivery==="sent" || v.delivery==="queued")) return {status:"awarded",percent:v.percent,delivery:v.delivery};
- if(v.status==="sign-in"||v.status==="verify-email"||v.status==="sold-out") return {status:v.status};
+ if(v.status==="held" && (v.percent===5 || v.percent===10 || v.percent===15)
+  && typeof v.expiresAt==="string" && Number.isFinite(Date.parse(v.expiresAt)))return {status:"held",percent:v.percent,expiresAt:v.expiresAt};
+ if(v.status==="sign-in"||v.status==="verify-email"||v.status==="sold-out"||v.status==="expired"||v.status==="limited") return {status:v.status};
  return {status:"unavailable"};
 }
 export function JardinHero({active,ru,onInteract}: {active:boolean;ru:boolean;onInteract:()=>void}) {
@@ -84,7 +87,12 @@ export function JardinHero({active,ru,onInteract}: {active:boolean;ru:boolean;on
   finally{busy.current=false;}
  }
  let title=ru?"Сад ароматов":"Jardin des Parfums",description="";
- if(modal?.status==="awarded") {
+ if(modal?.status==="held"){
+  title=ru?`Ваша скидка: ${modal.percent}%`:`Dein Rabatt: ${modal.percent} %`;
+  const expiry=new Intl.DateTimeFormat(ru?"ru-RU":"de-DE",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Berlin"}).format(Date.parse(modal.expiresAt));
+  description=ru?`Скидка зарезервирована до ${expiry} по Берлину. Войдите или создайте аккаунт и подтвердите почту до этого времени. Промокод придёт отдельным письмом.`:
+   `Dein Rabatt ist bis ${expiry} Uhr (Berliner Zeit) reserviert. Melde dich an oder erstelle ein Konto und bestätige deine E-Mail bis dahin. Deinen Code erhältst du separat per E-Mail.`;
+ }else if(modal?.status==="awarded") {
   title=ru?`Ваша скидка ${modal.percent}%`:`Dein Rabatt: ${modal.percent} %`;
   description=modal.delivery==="sent"?(ru?"Промокод отправлен на подтверждённый email.":"Dein Rabattcode wurde an deine bestätigte E-Mail-Adresse gesendet."):
    (ru?"Готовим письмо с вашим промокодом.":"Die E-Mail mit deinem Rabattcode wird vorbereitet.");
@@ -92,6 +100,10 @@ export function JardinHero({active,ru,onInteract}: {active:boolean;ru:boolean;on
   description=ru?"Подтвердите email по ссылке из письма EURO PERFUME. Подписка на новости необязательна.":"Bestätige deine E-Mail-Adresse über den Link von EURO PERFUME. Der Newsletter ist freiwillig.";
  }else if(modal?.status==="sold-out"){
   description=ru?"Все 65 промокодов уже распределены.":"Alle 65 Rabattcodes wurden bereits vergeben.";
+ }else if(modal?.status==="limited"){
+  description=ru?"Сейчас часть скидок зарезервирована. Попробуйте чуть позже или войдите в свой аккаунт.":"Ein Teil der Rabatte ist gerade reserviert. Versuch es etwas später oder melde dich in deinem Konto an.";
+ }else if(modal?.status==="expired"){
+  description=ru?"Время резерва истекло или скидка уже закреплена за аккаунтом. Если вы подтвердили почту вовремя, проверьте письмо с промокодом.":"Die Reservierung ist abgelaufen oder dein Rabatt wurde bereits einem Konto zugeordnet. Wenn du deine E-Mail rechtzeitig bestätigt hast, prüfe dein Postfach.";
  }else if(modal?.status==="loading"){
   description=ru?"Проверяем ваш результат…":"Dein Ergebnis wird geprüft …";
  }else description=ru?"Не удалось проверить результат. Попробуйте ещё раз.":"Dein Ergebnis konnte nicht geprüft werden. Bitte versuche es erneut.";
@@ -112,9 +124,17 @@ export function JardinHero({active,ru,onInteract}: {active:boolean;ru:boolean;on
   </button>
  </section>
  <Dialog open={!!modal} onOpenChange={open=>{if(!open)dismissClaim()}}>
-  <DialogContent className="max-w-[420px] rounded-xl bg-[#233729] p-7 text-white">
-   <DialogTitle className="text-xl">{title}</DialogTitle>
+  <DialogContent className="jardin-reveal max-w-[420px] rounded-xl bg-[#233729] p-7 text-white">
+   {modal?.status==="held"&&<>
+    <img className="jardin-reveal-butterfly" src="/jardin/specimen-a.webp" alt="" width={100} height={72}/>
+    <p className="jardin-reveal-kicker">EURO PERFUME · JARDIN DES PARFUMS</p>
+   </>}
+   <DialogTitle className={modal?.status==="held"?"jardin-reveal-title":"text-xl"}>{title}</DialogTitle>
    <DialogDescription className="text-[#f6eedb]">{description}</DialogDescription>
+   {modal?.status==="held"&&<>
+    <button type="button" className="jardin-reveal-cta" onClick={()=>{setModal(null);setAuth(true)}}>{ru?"Войти или зарегистрироваться":"Anmelden oder Konto erstellen"}</button>
+    <p className="jardin-reveal-terms">{ru?"Подписка на новости необязательна. Один промокод на аккаунт.":"Der Newsletter ist freiwillig. Ein Rabattcode je Konto."}</p>
+   </>}
    {modal?.status==="verify-email"&&<button type="button" className="rounded border border-white/40 p-2" onClick={()=>{setModal(null);setAuth(true)}}>{ru?"К аккаунту":"Zum Konto"}</button>}
    {modal?.status==="unavailable"&&<div className="flex flex-wrap gap-2"><button type="button" className="rounded border border-white/40 p-2" onClick={()=>void claim()}>{ru?"Повторить":"Erneut versuchen"}</button><button type="button" className="rounded border border-white/40 p-2" onClick={dismissClaim}>{ru?"Закрыть":"Schließen"}</button></div>}
   </DialogContent>
