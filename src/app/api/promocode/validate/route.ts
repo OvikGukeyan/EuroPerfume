@@ -1,3 +1,4 @@
+import {isJardinCode} from "@/src/shared/lib/jardin-coupon";
 import {aromaBoxItems} from "@/src/shared/lib/aroma-box";
 import {isSubscriberOfferCode,newsletterPerfume} from "@/src/shared/lib/subscriber-offer";
 import { BLACK_FRIDAY, blackFridayActive, isBlackFridayCode } from "@/src/shared/lib/black-friday";
@@ -25,6 +26,8 @@ export async function POST(req: Request) {
     if(!blackFriday && !promo) return NextResponse.json({valid:false},{status:404});
     const policy=blackFriday ? null : await findCouponPolicy(prisma,promo!.code);
     const subscriber=isSubscriberOfferCode(code);
+    const jardin=isJardinCode(code);
+    if(jardin&&!policy)return NextResponse.json({valid:false},{status:404});
     if(subscriber&&(!policy||promo?.discount!==10))return NextResponse.json({valid:false},{status:404});
     if(policy){
       const session=await getUserSession();
@@ -47,6 +50,7 @@ export async function POST(req: Request) {
     const availableGiftIds=new Set(gifts.map(g=>g.id));
     const blocked=new Set(candidatePromotions.filter(link=>link.promotion.giftProductId!==null &&
       availableGiftIds.has(link.promotion.giftProductId)).flatMap(link=>link.promotion.productIds));
+    if(jardin&&availableGiftIds.size)return NextResponse.json({valid:false,reason:"NO_ELIGIBLE_ITEMS"},{status:422});
     const boxIds=new Set(aromaBoxItems(jar.get("discoveryBoxIds")?.value,lines).map(i=>i.id));
     const activeIds=new Set((cart?.promotions||[]).filter(link=>promotionLive(link.promotion,now)).flatMap(link=>link.promotion.productIds));
     const quote=couponQuote(lines.map(item=>{

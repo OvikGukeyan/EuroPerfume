@@ -17,6 +17,7 @@ import { RecentReviews } from "@/src/shared/components/shared/recent-reviews";
 import { getDiscountedItems } from "@/src/shared/server-lib/get-discouted-items";
 import { getNewProducts } from "@/src/shared/server-lib/get-new-products";
 import { getPopularProducts } from "@/src/shared/server-lib/get-popular-products";
+import { jardinSettings } from "@/src/shared/server-lib/jardin-campaign";
 import { getHeroPromotions } from "@/src/shared/server-lib/get-hero-promotion";
 import { getWeekFragrances } from "@/src/shared/server-lib/get-active-day-fragrance";
 import { getSlides } from "@/src/shared/server-lib/get-slides";
@@ -39,7 +40,7 @@ export default async function Home() {
   })[];
   return (
     <HomePriceProvider><div className="storefront-home bg-white">
-      <Carusel lead initialMobile={initialMobile} persianGoldGift={persianGoldState === "eligible"} blackFriday slides={topSlides} dayFragrances={dayFragrances} />
+      <Carusel lead jardinCampaign={Boolean(jardinSettings())} initialMobile={initialMobile} persianGoldGift={persianGoldState === "eligible"} blackFriday slides={topSlides} dayFragrances={dayFragrances} />
       <TopBar />
       <Suspense fallback={null}>
         <ProductsSelection

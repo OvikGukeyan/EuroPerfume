@@ -11,11 +11,13 @@ interface Props {
   open: boolean;
   onClose: VoidFunction;
   className?: string;
+  initialMode?: "login" | "register";
+  jardinIntent?: boolean;
 }
-export const AuthModal: FC<Props> = ({ className, open, onClose }) => {
+export const AuthModal: FC<Props> = ({ className, open, onClose, initialMode = "login", jardinIntent = false }) => {
   const ru=useLocale()==="ru";
   const [type, setType] = React.useState<"login" | "register" | "get-email">(
-    "login"
+    initialMode
   );
   const [registrationComplete,setRegistrationComplete]=React.useState(false);
   const onClickForgot = () => {
@@ -43,7 +45,7 @@ export const AuthModal: FC<Props> = ({ className, open, onClose }) => {
             {type === "login" ? (
               <LoginForm onClose={handleClose} />
             ) : (
-              <RegisterForm onClose={handleClose} onCompleted={()=>setRegistrationComplete(true)} />
+              <RegisterForm jardinIntent={jardinIntent} onClose={handleClose} onCompleted={()=>setRegistrationComplete(true)} />
             )}
           </>
         )}

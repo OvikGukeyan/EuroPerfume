@@ -2,6 +2,7 @@
 import "./storefront-hero.css";
 import { MOBILE_STOREFRONT_REEL, StorefrontMobileReel } from "./storefront-mobile-reel";
 import { StorefrontUbuntuVideo } from "./storefront-ubuntu-video";
+import { JardinHero } from "./jardin-hero";
 import { PersianGoldHero } from "./persian-gold-hero";
 import { BlackFridayHero } from "./black-friday-hero";
 import { BLACK_FRIDAY, blackFridayBannerVisible } from "@/src/shared/lib/black-friday";
@@ -63,6 +64,7 @@ function showHoveredArrow(event: React.PointerEvent<HTMLDivElement>) {
 
 interface Props {
   persianGoldGift?: boolean;
+  jardinCampaign?: boolean;
   lead?: boolean;
   placement?: "offers";
   initialMobile?: boolean;
@@ -72,8 +74,10 @@ interface Props {
   dayFragrances?: FeaturedDayFragrance[];
   blackFriday?: boolean;
 }
-export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = [], blackFriday = false, persianGoldGift = false, lead = false, initialMobile = false, placement }) => {
+export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = [], blackFriday = false, persianGoldGift = false, jardinCampaign = false, lead = false, initialMobile = false, placement }) => {
   const sectionPromotions = placement === "offers";
+  const showJardin = lead && jardinCampaign;
+  const videoStart = Number(showJardin);
   const stageRef = useRef<HTMLDivElement>(null);
   const [offersVisible, setOffersVisible] = useState(false);
   useEffect(() => {
@@ -118,12 +122,13 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
       if (!lead) return snaps.map(() => 6000);
       const phone = window.matchMedia(MOBILE_STOREFRONT_REEL).matches;
       return snaps.map((_, index) => {
-        if (phone && index === 0) return 12000;
-        return index === Number(phone) ? 50000 : 6000;
+        if (showJardin && index === 0) return 16000;
+        if (phone && index === videoStart) return 12000;
+        return index === videoStart + Number(phone) ? 50000 : 6000;
       });
     },
     playOnInit: false, stopOnInteraction: true, stopOnFocusIn: true, stopOnMouseEnter: true,
-  }), [lead]);
+  }), [lead, showJardin, videoStart]);
   const [motionAllowed, setMotionAllowed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [requestedPlayback, setRequestedPlayback] = useState<boolean | null>(null);
@@ -151,7 +156,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   const featured=dayFragrances.find(f=>dayOfferActive({dayOfferStartsAt:f.startsAt,dayOfferEndsAt:f.endsAt},now));
   const showDay=Boolean(featured);
   const showBlackFriday = blackFriday && blackFridayBannerVisible(now);
-  const featuredCount=Number(lead)+promotions.length+(showDay?1:0)+(showBlackFriday?1:0)+(showGift?1:0);
+  const featuredCount=Number(lead)+Number(showJardin)+promotions.length+(showDay?1:0)+(showBlackFriday?1:0)+(showGift?1:0);
   const slideCount = featuredCount + visibleSlides.length + Number(hasMobileReel);
   useLayoutEffect(() => {
     if (!lead || !api || viewport === "unknown" || slideCount === 0) return;
@@ -211,21 +216,24 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
       aria-label={sectionPromotions
         ? (locale === "ru" ? "Акции EURO PERFUME" : "Aktionen von EURO PERFUME")
         : (locale === "ru" ? "Предложения EURO PERFUME" : "Angebote von EURO PERFUME")}
-      opts={{ loop: slideCount > 1, breakpoints: { "(prefers-reduced-motion: reduce)": { duration: 0 } } }}
+      opts={{ loop: slideCount > 1, watchDrag: (_, event) => !(event.target instanceof Element && event.target.closest("button.jardin-fly")), breakpoints: { "(prefers-reduced-motion: reduce)": { duration: 0 } } }}
       setApi={setApi} plugins={[autoplayPlugin]}>
       <div ref={stageRef} className="relative storefront-carousel-stage"
         onPointerMove={lead && slideCount > 1 ? showHoveredArrow : undefined}
         onPointerLeave={lead ? event => { delete event.currentTarget.dataset.hoverDirection; } : undefined}>
       <CarouselContent className="storefront-slide-track items-stretch">
+        {showJardin && <StorefrontSlide key="jardin-campaign" reelLabel="Jardin des Parfums">
+          <JardinHero active={selected === 0} ru={locale === "ru"} onInteract={stopSlideRotation} />
+        </StorefrontSlide>}
         {hasMobileReel && <StorefrontSlide key="storefront-brand-reel" isReel
           reelLabel={locale === "ru" ? "Видео EURO PERFUME" : "EURO PERFUME Video"}>
-          <StorefrontMobileReel active={selected === 0} ru={locale === "ru"} onManualControl={stopSlideRotation} />
+          <StorefrontMobileReel active={selected === videoStart} ru={locale === "ru"} onManualControl={stopSlideRotation} />
         </StorefrontSlide>}
         {lead && <StorefrontSlide key="storefront-ubuntu-unboxing"
           reelLabel={locale === "ru" ? "Распаковка Ubuntu" : "Ubuntu-Unboxing"}>
-          <StorefrontUbuntuVideo active={selected === Number(hasMobileReel)} ru={locale === "ru"} onManualControl={stopSlideRotation} />
+          <StorefrontUbuntuVideo active={selected === videoStart + Number(hasMobileReel)} ru={locale === "ru"} onManualControl={stopSlideRotation} />
         </StorefrontSlide>}
-        {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero active={selected === Number(lead) + Number(hasMobileReel)}/></StorefrontSlide>}
+        {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero active={selected === Number(lead) + videoStart + Number(hasMobileReel)}/></StorefrontSlide>}
         {showBlackFriday && <StorefrontSlide key="black-friday-2026"><BlackFridayHero/></StorefrontSlide>}
         {showDay && featured && <StorefrontSlide key="fragrance-week"><FragranceDayHero offer={featured}/></StorefrontSlide>}
         {promotions.map((promotion)=>(
