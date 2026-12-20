@@ -1,3 +1,4 @@
+import {claimJardinAward} from "@/src/shared/server-lib/jardin-campaign";
 import {prisma} from "@/prisma/prisma-client";
 import {sendWelcomeOfferIfConsented} from "@/src/shared/server-lib/welcome-offer-mail";
 import {NextRequest,NextResponse} from "next/server";
@@ -18,6 +19,7 @@ export async function GET(req:NextRequest){
   const record=await prisma.verificationCode.findFirst({where:{code},include:{user:{select:{verified:true}}}});
   if(!record)return result("invalid");
   // Do not delete a used token: subsequent clicks must show "already verified".
+  if(record.user.verified&&record.expiresAt>new Date())await claimJardinAward(record.userId,true,locale).catch(()=>false);
   if(record.user.verified)return result("already");
   if(record.expiresAt<=new Date())return result("expired",true);
   const verification=await prisma.$transaction(async tx=>{
@@ -38,9 +40,15 @@ export async function GET(req:NextRequest){
    return existing.userId;
   });
   if(verification==="invalid")return result("invalid");
-  if(verification==="already")return result("already");
+  if(verification==="already"){
+   if(record.expiresAt>new Date())await claimJardinAward(record.userId,true,locale).catch(()=>false);
+   return result("already");
+  }
   if(verification==="expired")return result("expired",true);
-  await sendWelcomeOfferIfConsented(verification).catch(e=>console.error("[WELCOME_EMAIL]",e));
+  await Promise.allSettled([
+   sendWelcomeOfferIfConsented(verification),
+   claimJardinAward(verification,true,locale),
+  ]);
   return result("verified");
  }catch(e){console.error("[VERIFY_EMAIL]",e);return result("unavailable");}
 }

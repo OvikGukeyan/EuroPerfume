@@ -1,5 +1,6 @@
 import { nameWithSecretBoxDirection, secretBoxDirectionFor, secretBoxDirections } from "./secret-box";
 import { isSubscriberOfferCode,newsletterPerfume } from "./subscriber-offer";
+import { isJardinCode } from "./jardin-coupon";
 import { couponQuote } from "./coupon-eligibility";
 import { couponDiscountCents } from "./black-friday";
 import { pointRedemptionQuote } from "./loyalty-arithmetic";
@@ -31,7 +32,7 @@ export function splitGross(grossCents: number, rateBasisPoints: number) {
 const policySchema = z.object({ mode: z.enum(["exempt", "vat", "review"]), rateBasisPoints: z.number().int().min(0).max(3000).nullable() });
 const amountSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 export const pricingSchema = z.object({
-  version: z.literal(1), country: z.string(), capturedAt: z.string().datetime(), policy: policySchema, subscriberOffer: z.literal(true).optional(),
+  version: z.literal(1), country: z.string(), capturedAt: z.string().datetime(), policy: policySchema, subscriberOffer: z.literal(true).optional(), jardinOffer: z.literal(true).optional(),
   manualDiscountPercent: z.number().int().min(1).max(100).optional(),
   subtotalGrossCents: amountSchema, shippingGrossCents: amountSchema, discountGrossCents: amountSchema, loyaltyDiscountCents: amountSchema.optional(), totalGrossCents: amountSchema,
   lines: z.array(z.object({ productId: z.number().int(), variationId: z.number().int().nullable(), title: z.string(), secretBoxDirection: z.enum(secretBoxDirections).optional(), quantity: z.number().int().positive(), packMl: z.number().int().positive().nullish(), onTap: z.boolean(), grossCents: amountSchema, regularGrossCents: amountSchema.optional(), dayOfferPercent: z.literal(10).optional(), couponExcluded: z.boolean().optional(), promotionExcluded:z.boolean().optional(), newsletterPerfume: z.boolean().optional() })),
@@ -85,7 +86,7 @@ export function capturePricing(
   const shippingGrossCents=cents(deliveryPrice);
   const discountGrossCents=couponQuote(lines.map(l=>({productId:l.productId,grossCents:l.grossCents,excluded:l.couponExcluded,newsletterPerfume:l.newsletterPerfume})),discount,couponCode,at.getTime()).discountCents;
   const totalGrossCents=subtotalGrossCents+shippingGrossCents-discountGrossCents;
-  return {version:1,country,capturedAt:at.toISOString(),policy,...(isSubscriberOfferCode(couponCode)?{subscriberOffer:true as const}:{}),lines,subtotalGrossCents,shippingGrossCents,discountGrossCents,totalGrossCents};
+  return {version:1,country,capturedAt:at.toISOString(),policy,...(isSubscriberOfferCode(couponCode)?{subscriberOffer:true as const}:{}),...(isJardinCode(couponCode)?{jardinOffer:true as const}:{}),lines,subtotalGrossCents,shippingGrossCents,discountGrossCents,totalGrossCents};
 }
 export function readPricing(value: unknown): PricingSnapshot | null {
   const result = pricingSchema.safeParse(value);
@@ -143,12 +144,12 @@ export function reviseOrderPricing(items: PriceableItem[], country: string, disc
   // Preserve saved historic exclusion flags; do not re-qualify old orders with today's rules.
   // Apply the price era of the original enquiry, not the time an admin opens it.
   const quotedAt = new Date(previous.capturedAt);
-  const revised = capturePricing(items,country,discount,quotedAt,previous.policy,false,new Set(),previous.subscriberOffer?"EPDEC10-SNAPSHOT":undefined);
+  const revised = capturePricing(items,country,discount,quotedAt,previous.policy,false,new Set(),previous.subscriberOffer?"EPDEC10-SNAPSHOT":previous.jardinOffer?"JARDIN-SNAPSHOT":undefined);
   const vatFactor = quotedAt.getTime() >= Date.parse(TAX_SETTINGS.VAT_START_AT)
     ? (10000 + TAX_SETTINGS.GERMAN_RATE_BASIS_POINTS) / 10000 : 1;
   revised.lines = revised.lines.map(line => {
     const old = findPricingLine(previous, line, isAromaBoxTitle(line.title));
-    if (!old) return previous.subscriberOffer?{...line,newsletterPerfume:false}:line;
+    if (!old) return previous.subscriberOffer?{...line,newsletterPerfume:false}:previous.jardinOffer?{...line,couponExcluded:true}:line;
     if (old.quantity === line.quantity) return old;
     if (old.packMl && line.quantity % old.packMl === 0) {
       const scale = (c: number) => Math.round(c * line.quantity / old.quantity);
@@ -171,7 +172,7 @@ export function reviseOrderPricing(items: PriceableItem[], country: string, disc
   if (previous.manualDiscountPercent) return priceManualOrderDiscount(revised, previous.manualDiscountPercent);
   const excluded=previous.lines.some(l=>l.couponExcluded!==undefined);
   // Keep the historical offer marker, but never reapply a released promotion.
-  const subscriberOfferReleased = previous.subscriberOffer && (discount <= 0 || previous.discountGrossCents <= 0);
+  const subscriberOfferReleased = (previous.subscriberOffer || previous.jardinOffer) && (discount <= 0 || previous.discountGrossCents <= 0);
   revised.discountGrossCents=subscriberOfferReleased ? 0 : couponQuote(revised.lines.map(l=>({
     productId:l.productId,grossCents:l.grossCents,
     excluded:excluded ? Boolean(l.couponExcluded) : false,newsletterPerfume:l.newsletterPerfume

@@ -1,4 +1,5 @@
 import "server-only";
+import {isJardinCode} from "@/src/shared/lib/jardin-coupon";
 import {isSubscriberOfferCode} from "@/src/shared/lib/subscriber-offer";
 import {Prisma} from "@prisma/client";
 import {legacyRewardUsable} from "@/src/shared/lib/legacy-newsletter-offer";
@@ -25,6 +26,16 @@ export async function checkCouponPolicy(db:Db,policy:NonNullable<Awaited<ReturnT
   if(userId===null || policy.kind!==`SUBSCRIBER:${userId}` || policy.globalLimit!==1 || policy.perUserLimit!==1)return "ACCOUNT_REQUIRED";
   const consent=await db.accountConsent.findUnique({where:{userId},select:{marketingConfirmedAt:true,marketingWithdrawnAt:true}});
   return consent?.marketingConfirmedAt&&!consent.marketingWithdrawnAt?null:"DISABLED";
+ }
+ if(isJardinCode(policy.code)){
+   if(userId===null || policy.kind!==`JARDIN:${userId}` || policy.globalLimit!==1 || policy.perUserLimit!==1)return "ACCOUNT_REQUIRED";
+   const [award]=await db.$queryRaw<{percentage:number;discount:number;redeemed_at:Date|null}[]>`
+     SELECT a.percentage,p.discount,a.redeemed_at
+     FROM europerfume_internal.jardin_award a JOIN public."PromoCode" p ON p.code=a.code
+     WHERE a.code=${policy.code} AND a.user_id=${userId} AND p."isActive" AND (p."expiresAt" IS NULL OR p."expiresAt">${now})`;
+   if(!award || award.percentage!==award.discount)return "DISABLED";
+   if(award.redeemed_at)return "USED";
+   return null;
  }
  const personal=await db.legacyNewsletterReward.findUnique({where:{code:policy.code}});
  if(personal && (userId===null || !legacyRewardUsable(userId,personal.userId,personal.grantedAt,personal.expiresAt,now)))return "ACCOUNT_REQUIRED";

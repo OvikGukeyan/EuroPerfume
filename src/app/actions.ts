@@ -1,6 +1,8 @@
 "use server";
 import { isArchivedBrand, isArchivedCatalogProduct } from "@/src/shared/lib/catalog-archive";
 import { productDeletionBlocker, type ProductDeleteResult } from "@/src/shared/lib/admin-product";
+import { isJardinCode } from "@/src/shared/lib/jardin-coupon";
+import { saveJardinSignupIntent } from "@/src/shared/server-lib/jardin-campaign";
 import { isSubscriberOfferCode } from "@/src/shared/lib/subscriber-offer";
 import { cartPackMl } from "@/src/shared/lib/decant-pack";
 import { canOrderQuantity } from "@/src/shared/lib/orderability";
@@ -491,6 +493,8 @@ export async function createOrder(data: CheckoutFormValues) {
       const couponPolicy = submittedCode && !blackFriday && promo
         ? await findCouponPolicy(tx,promo.code) : null;
       const subscriber=isSubscriberOfferCode(submittedCode);
+      const jardin=isJardinCode(submittedCode);
+      if(jardin&&(!couponPolicy||validPromotions.length>0||data.persianGoldGiftExpected))throw new Error("PROMOCODE_INVALID");
       if(subscriber&&(!couponPolicy||promo?.discount!==10||!promotionTablesReady))throw new Error("PROMOCODE_INVALID");
       if(couponPolicy){
         await tx.$queryRaw`SELECT "code" FROM "CouponPolicy" WHERE "code"=${couponPolicy.code} FOR UPDATE`;
@@ -510,7 +514,7 @@ export async function createOrder(data: CheckoutFormValues) {
       // Lock wallet so two concurrent checkouts cannot spend the same points.
       const requestedPoints=data.redeemPoints||0;
       if(!Number.isSafeInteger(requestedPoints)||requestedPoints<0)throw new Error("LOYALTY_INVALID");
-      if(requestedPoints&&subscriber)throw new Error("LOYALTY_INVALID");
+      if(requestedPoints&&(subscriber||jardin))throw new Error("LOYALTY_INVALID");
       if(requestedPoints){
         if(process.env.EUROPERFUME_CLUB_REDEMPTION_ENABLED!=="true")throw new Error("LOYALTY_DISABLED");
         if(!accountSession)throw new Error("LOYALTY_INVALID");
@@ -530,7 +534,7 @@ export async function createOrder(data: CheckoutFormValues) {
       // Do not let protected low-margin bottles unlock gift campaigns by themselves.
       const promotionalSubtotal=pricing.lines.filter(line=>!line.promotionExcluded).reduce((sum,line)=>sum+line.grossCents,0);
       const giftQuote={...pricing,subtotalGrossCents:promotionalSubtotal};
-      const persianGoldGift = giftEnabled ? await reservePersianGoldGift(tx, giftQuote) : null;
+      const persianGoldGift = giftEnabled && !jardin ? await reservePersianGoldGift(tx, giftQuote) : null;
       if (data.persianGoldGiftExpected && !persianGoldGift) throw new Error("PERSIAN_GOLD_GIFT_CHANGED");
       if (persianGoldGift) snapshots.push({promotionId:persianGoldGift.promotionId,snapshot:{
         slug:PERSIAN_GOLD_GIFT.slug,titleRu:"Подарок к заказу",titleDe:"Geschenk zur Bestellung",
@@ -609,6 +613,11 @@ export async function createOrder(data: CheckoutFormValues) {
         if(debit.count!==1)throw new Error("LOYALTY_CHANGED");
         await tx.loyaltyEntry.create({data:{userId:uid,orderId:order.id,kind:"RESERVE",points:-requestedPoints,
           idempotencyKey:`order:${order.id}:reserve:v1`,note:"Enquiry reservation; finalized only after agreed Invoice"}});
+      }
+      if(jardin&&couponPolicy&&accountSession&&pricing.discountGrossCents>0){
+        const consumed=await tx.$executeRaw`UPDATE europerfume_internal.jardin_award SET redeemed_at=now()
+          WHERE code=${couponPolicy.code} AND user_id=${Number(accountSession.id)} AND redeemed_at IS NULL`;
+        if(consumed!==1)throw new Error("PROMOCODE_INVALID");
       }
       if(couponPolicy && accountSession && pricing.discountGrossCents>0){
         await tx.couponRedemption.create({data:{
@@ -711,7 +720,7 @@ export async function updateUserInfo(body: Prisma.UserUpdateInput) {
   await prisma.user.update({where:{id:Number(currentUser.id)},data:{fullName}});
 }
 
-export async function registerUser(input: import("@/src/shared/lib/registration-consent").RegistrationInput) {
+export async function registerUser(input: import("@/src/shared/lib/registration-consent").RegistrationInput, options?: {jardinIntent?: boolean}) {
   try {
     const body = registrationSchema(input.locale).parse(input);
     const findUser = await prisma.user.findFirst({
@@ -729,24 +738,16 @@ export async function registerUser(input: import("@/src/shared/lib/registration-
     const saltRounds = 12;
     const hashedPassword = hashSync(body.password, saltRounds);
 
-    const createdUser = await prisma.user.create({
-      data: {
-        email: body.email,
-        fullName: body.fullName,
-        password: hashedPassword,
-        accountConsent:{create:legalConsentData(body.locale,body.marketingOptIn)},
-      },
-    });
-
     // Versioned token: legacy two-email registrations must not silently opt in.
     const code = "v2_" + randomBytes(32).toString("hex");
-
-    await prisma.verificationCode.create({
-      data: {
-        code,
-        userId: createdUser.id,
-        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-      },
+    const createdUser = await prisma.$transaction(async tx => {
+      const user = await tx.user.create({data:{
+        email:body.email,fullName:body.fullName,password:hashedPassword,
+        accountConsent:{create:legalConsentData(body.locale,body.marketingOptIn)},
+      }});
+      await tx.verificationCode.create({data:{code,userId:user.id,expiresAt:new Date(Date.now()+24*60*60*1000)}});
+      if(options?.jardinIntent===true)await saveJardinSignupIntent(tx,user.id);
+      return user;
     });
 
     // One verification message for account and optional newsletter opt-in.

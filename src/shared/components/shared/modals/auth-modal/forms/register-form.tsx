@@ -9,13 +9,13 @@ import {registerUser} from '@/src/app/actions';
 import {Button} from '@/src/shared/components/ui';
 import {Link} from '@/src/i18n/navigation';
 import {registrationSchema,consentCopy,type RegistrationInput} from '@/src/shared/lib/registration-consent';
-interface Props{onClose:VoidFunction;onCompleted:VoidFunction;className?:string}
-export const RegisterForm:FC<Props>=({onClose,onCompleted})=>{
+interface Props{onClose:VoidFunction;onCompleted:VoidFunction;className?:string;jardinIntent?:boolean}
+export const RegisterForm:FC<Props>=({onClose,onCompleted,jardinIntent=false})=>{
  const locale=useLocale()==='ru'?'ru':'de';const ru=locale==='ru';const copy=consentCopy[locale];
  const form=useForm<RegistrationInput>({resolver:zodResolver(registrationSchema(locale)),defaultValues:{email:'',fullName:'',password:'',confirmPassword:'',acceptPolicy:false,marketingOptIn:false,locale}});
  const [completion,setCompletion]=useState<{mailSent:boolean;marketing:boolean}|null>(null);
  async function onSubmit(data:RegistrationInput){try{
- const result=await registerUser({...data,locale});
+ const result=await registerUser({...data,locale},jardinIntent?{jardinIntent:true}:undefined);
  // The account has been created even when automatic sign-in is not yet possible.
  setCompletion({mailSent:result.accountEmailSent,marketing:data.marketingOptIn});
  onCompleted();
@@ -30,6 +30,7 @@ export const RegisterForm:FC<Props>=({onClose,onCompleted})=>{
     <p className="mt-2">{completion.marketing
      ?(ru?'Нажмите «Подтвердить email и подписку». Одно письмо подтверждает и аккаунт, и выбранную вами подписку.':'Klicke auf „E-Mail und Newsletter bestätigen“. Diese eine E-Mail bestätigt dein Konto und dein freiwillig ausgewähltes Newsletter-Abo.')
      :(ru?'Нажмите «Подтвердить email». Рекламная подписка не оформляется.':'Klicke auf „E-Mail-Adresse bestätigen“. Damit meldest du dich nicht zum Newsletter an.')}</p>
+   {jardinIntent&&<p className="mt-2">{ru?"После подтверждения почты система закрепит вашу скидку и отправит отдельное письмо.":"Nach der Bestätigung deiner E-Mail-Adresse wird dein Rabatt ermittelt und separat per E-Mail verschickt."}</p>}
    </>:<p className="mt-2">{ru?'Письмо подтверждения не удалось отправить. Обратитесь в поддержку. Создавать аккаунт заново не нужно.':'Die Bestätigungs-E-Mail konnte nicht versendet werden. Bitte kontaktiere unseren Kundenservice. Du musst kein neues Konto erstellen.'}</p>}
   </section>
   <Button type="button" className="h-12 w-full" onClick={onClose}>{ru?'Понятно':'Verstanden'}</Button>
