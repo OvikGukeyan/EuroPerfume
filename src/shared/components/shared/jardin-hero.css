@@ -22,3 +22,13 @@
 .jardin-keyboard-pause:not(:focus-visible){width:1px;height:1px;padding:0;white-space:nowrap;overflow:hidden;clip-path:inset(50%);pointer-events:none}
 @media(max-width:720px){.jardin-fly{width:clamp(44px,calc(var(--wing-size)*.66),105px);height:clamp(44px,calc(var(--wing-size)*.66),105px)}.jardin-copy{inset:auto 17px 72px}}
 @media(prefers-reduced-motion:reduce){.jardin-fly img{animation:none!important}}
+
+.jardin-reveal{width:min(420px,calc(100vw - 28px));border:1px solid #6c856a;background:radial-gradient(ellipse at 50% 0%,#3b5f48 0%,#233729 70%);box-shadow:0 10px 52px #0e201ccc}
+.jardin-reveal-butterfly{width:88px;height:66px;object-fit:contain;justify-self:center;filter:drop-shadow(0 5px 10px #101c13)}
+.jardin-reveal-kicker{color:#ebd9b3;text-align:center;letter-spacing:.13em;font-size:10px;font-weight:650}
+.jardin-reveal-title{font-size:clamp(26px,7vw,34px);line-height:1.13;text-align:center;font-weight:650}
+.jardin-reveal:has(.jardin-reveal-title) [id^="radix-"]{text-align:center}
+.jardin-reveal-cta{justify-self:stretch;padding:10px 12px;min-height:44px;border-radius:8px;background:#e8d6a9;color:#233729;font-weight:650}
+.jardin-reveal-cta:hover{background:#f5e5bb}
+.jardin-reveal-cta:focus-visible{outline:2px solid #fff4d1;outline-offset:3px}
+.jardin-reveal-terms{color:#efe1c5;font-size:11px;text-align:center}

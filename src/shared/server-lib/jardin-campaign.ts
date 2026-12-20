@@ -3,12 +3,13 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/prisma/prisma-client";
 import { buildJardinMail } from "../lib/jardin-mail";
+import {bindJardinGuestHold,lockAndExpireJardinGuestHolds,takeJardinGuestHold} from "./jardin-guest-hold";
 import { marketingOptOutToken } from "./marketing-optout";
 
 type Percentage = 5 | 10 | 15;
 type Settings = { mode: "staging" | "live"; origin: string };
 type Award = { status: "awarded"; percent: Percentage; delivery: "queued" | "sent" };
-export type ClaimResult = Award | { status: "verify-email" | "sold-out" | "disabled" | "no-intent" };
+export type ClaimResult = Award | { status: "verify-email" | "sold-out" | "disabled" | "no-intent" | "expired" | "limited" };
 const productionOrigin = "https://euro-perfume-inky.vercel.app";
 const sender = "Euro Perfume <info@euro-perfume.com>";
 
@@ -30,13 +31,13 @@ export function jardinSettings(): Settings | null {
 }
 
 type Db = Prisma.TransactionClient;
-export async function saveJardinSignupIntent(tx: Db,userId: number) {
-  if (!jardinSettings()) return;
+export async function saveJardinSignupIntent(tx: Db,userId: number,ticket?:string) {
+  if (!jardinSettings() || !await bindJardinGuestHold(tx,userId,ticket)) return;
   await tx.$executeRaw`INSERT INTO europerfume_internal.jardin_intent (user_id)
     VALUES (${userId}) ON CONFLICT (user_id) DO NOTHING`;
 }
 
-export async function claimJardinAward(userId: number, viaSignup: boolean, _requestedLocale: string | null = null): Promise<ClaimResult> {
+export async function claimJardinAward(userId: number, viaSignup: boolean, _requestedLocale: string | null = null, guestTicket?:string|null): Promise<ClaimResult> {
   const cfg = jardinSettings();
   if (!cfg) return {status:"disabled"};
   if (!Number.isSafeInteger(userId) || userId < 1) return {status:"verify-email"};
@@ -62,30 +63,42 @@ export async function claimJardinAward(userId: number, viaSignup: boolean, _requ
 
     // Single deterministic pool lock order, acquired after the canonical account lock.
     phase = "pool-lock";
-    const pool = await tx.$queryRaw<{percentage:Percentage;remaining:number}[]>`
-      SELECT percentage,remaining FROM europerfume_internal.jardin_pool ORDER BY percentage FOR UPDATE`;
-    const total = pool.reduce((sum,tier)=>sum+tier.remaining,0);
-    if (!total) return {status:"sold-out"} as const;
-    let slot = randomInt(total);
-    const tier = pool.find(item => { if(slot<item.remaining)return true; slot-=item.remaining; return false; });
-    if (!tier) throw Error("JARDIN_INVENTORY");
-    phase = "pool-reserve";
-    const reserved = await tx.$queryRaw<{percentage:number}[]>`UPDATE europerfume_internal.jardin_pool SET remaining=remaining-1
-      WHERE percentage=${tier.percentage} AND remaining>0 RETURNING percentage`;
-    if (reserved.length !== 1 || Number(reserved[0].percentage) !== Number(tier.percentage)) throw Error("JARDIN_INVENTORY");
+    await lockAndExpireJardinGuestHolds(tx);
+    const hold=await takeJardinGuestHold(tx,userId,guestTicket,!viaSignup);
+    if(hold==="expired"||hold==="unavailable")return {status:"expired"} as const;
+    let percentage:Percentage;
+    if(hold!==null)percentage=hold;
+    else {
+      const pool = await tx.$queryRaw<{percentage:Percentage;remaining:number}[]>`
+        SELECT percentage,remaining FROM europerfume_internal.jardin_pool ORDER BY percentage FOR UPDATE`;
+      const total = pool.reduce((sum,tier)=>sum+Number(tier.remaining),0);
+      if (!total) {
+        const [inventory]=await tx.$queryRaw<{held:boolean}[]>`SELECT
+          EXISTS(SELECT 1 FROM europerfume_internal.jardin_guest_hold WHERE state='held') AS held`;
+        return {status:inventory.held?"limited":"sold-out"} as const;
+      }
+      let slot = randomInt(total);
+      const tier = pool.find(item => { if(slot<Number(item.remaining))return true; slot-=Number(item.remaining); return false; });
+      if (!tier) throw Error("JARDIN_INVENTORY");
+      percentage=Number(tier.percentage) as Percentage;
+      phase = "pool-reserve";
+      const reserved = await tx.$queryRaw<{percentage:number}[]>`UPDATE europerfume_internal.jardin_pool SET remaining=remaining-1
+        WHERE percentage=${percentage} AND remaining>0 RETURNING percentage`;
+      if (reserved.length !== 1 || Number(reserved[0].percentage) !== percentage) throw Error("JARDIN_INVENTORY");
+    }
 
     phase = "code-generation";
     const code = "JARDIN-" + randomBytes(10).toString("hex").toUpperCase();
 
     phase = "promo-code";
-    await tx.promoCode.create({data:{code,discount:tier.percentage,isActive:true,disposable:false,expiresAt:null}});
+    await tx.promoCode.create({data:{code,discount:percentage,isActive:true,disposable:false,expiresAt:null}});
     phase = "coupon-policy";
     await tx.couponPolicy.create({data:{code,kind:`JARDIN:${userId}`,perUserLimit:1,globalLimit:1,endsAt:null}});
     phase = "award-record";
     await tx.$executeRaw`INSERT INTO europerfume_internal.jardin_award (user_id,percentage,code)
-      VALUES (${userId},${tier.percentage},${code})`;
+      VALUES (${userId},${percentage},${code})`;
     phase = "email-render";
-    const message = buildJardinMail({percentage:tier.percentage,code,origin:cfg.origin});
+    const message = buildJardinMail({percentage:percentage,code,origin:cfg.origin});
     let enriched = null;
     if (user.opted_in) {
       let unsubscribeUrl: string | null = null;
@@ -104,14 +117,14 @@ export async function claimJardinAward(userId: number, viaSignup: boolean, _requ
           AND (p."dayOfferEndsAt" IS NULL OR p."dayOfferEndsAt"<=now())
           AND COALESCE(p."imageUrl"[1],'')<>''
           ORDER BY p.id`;
-        if (products.length) enriched = buildJardinMail({percentage:tier.percentage,code,origin:cfg.origin,products,unsubscribeUrl});
+        if (products.length) enriched = buildJardinMail({percentage:percentage,code,origin:cfg.origin,products,unsubscribeUrl});
       }
     }
     phase = "outbox-record";
     await tx.$executeRaw`INSERT INTO europerfume_internal.jardin_outbox (user_id,recipient,locale,subject,body,html,promotional_body,promotional_html)
       VALUES (${userId},${user.email},'de',${message.subject},${message.text},${message.html},${enriched?.text??null},${enriched?.html??null})`;
     phase = "transaction-commit";
-    return {status:"awarded",percent:tier.percentage,delivery:"queued"} as const;
+    return {status:"awarded",percent:percentage,delivery:"queued"} as const;
   },{maxWait:5000,timeout:12000}).catch(error=>{
     console.error("[jardin] award stage:",phase,jardinSafeError(error));
     throw error;
@@ -175,13 +188,16 @@ async function dispatchJardinMail(userId:number,cfg:Settings):Promise<boolean> {
 export async function runJardinOutbox() {
   const cfg=jardinSettings();
   if (!cfg) return {status:"disabled",accepted:0};
+  await prisma.$transaction(tx=>lockAndExpireJardinGuestHolds(tx),{maxWait:5000,timeout:12000});
   // Recover verified signup intents if the verification request died before allocation.
   const pendingSignup=await prisma.$queryRaw<{user_id:number}[]>`
     SELECT i.user_id FROM europerfume_internal.jardin_intent i
      JOIN public."User" u ON u.id=i.user_id
      LEFT JOIN europerfume_internal.jardin_award a ON a.user_id=i.user_id
     WHERE a.user_id IS NULL AND u.verified IS NOT NULL
-       AND EXISTS(SELECT 1 FROM europerfume_internal.jardin_pool WHERE remaining>0)
+       AND NOT EXISTS(SELECT 1 FROM europerfume_internal.jardin_guest_hold h WHERE h.user_id=i.user_id AND h.state='released')
+       AND (EXISTS(SELECT 1 FROM europerfume_internal.jardin_pool WHERE remaining>0)
+         OR EXISTS(SELECT 1 FROM europerfume_internal.jardin_guest_hold h WHERE h.user_id=i.user_id AND h.state='held'))
     ORDER BY u.verified,i.user_id LIMIT 4`;
   const recovered=await Promise.all(pendingSignup.map(x=>claimJardinAward(x.user_id,true).catch(()=>null)));
   const jobs=await prisma.$queryRaw<{user_id:number}[]>`

@@ -30,7 +30,7 @@ export const RegisterForm:FC<Props>=({onClose,onCompleted,jardinIntent=false})=>
     <p className="mt-2">{completion.marketing
      ?(ru?'Нажмите «Подтвердить email и подписку». Одно письмо подтверждает и аккаунт, и выбранную вами подписку.':'Klicke auf „E-Mail und Newsletter bestätigen“. Diese eine E-Mail bestätigt dein Konto und dein freiwillig ausgewähltes Newsletter-Abo.')
      :(ru?'Нажмите «Подтвердить email». Рекламная подписка не оформляется.':'Klicke auf „E-Mail-Adresse bestätigen“. Damit meldest du dich nicht zum Newsletter an.')}</p>
-   {jardinIntent&&<p className="mt-2">{ru?"После подтверждения почты система закрепит вашу скидку и отправит отдельное письмо.":"Nach der Bestätigung deiner E-Mail-Adresse wird dein Rabatt ermittelt und separat per E-Mail verschickt."}</p>}
+   {jardinIntent&&<p className="mt-2">{ru?"Подтвердите почту до истечения резерва, чтобы получить промокод отдельным письмом.":"Bestätige deine E-Mail-Adresse vor Ablauf der Reservierung. Dein Rabattcode folgt separat per E-Mail."}</p>}
    </>:<p className="mt-2">{ru?'Письмо подтверждения не удалось отправить. Обратитесь в поддержку. Создавать аккаунт заново не нужно.':'Die Bestätigungs-E-Mail konnte nicht versendet werden. Bitte kontaktiere unseren Kundenservice. Du musst kein neues Konto erstellen.'}</p>}
   </section>
   <Button type="button" className="h-12 w-full" onClick={onClose}>{ru?'Понятно':'Verstanden'}</Button>

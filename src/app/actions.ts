@@ -2,6 +2,7 @@
 import { isArchivedBrand, isArchivedCatalogProduct } from "@/src/shared/lib/catalog-archive";
 import { productDeletionBlocker, type ProductDeleteResult } from "@/src/shared/lib/admin-product";
 import { isJardinCode } from "@/src/shared/lib/jardin-coupon";
+import { jardinGuestCookie } from "@/src/shared/server-lib/jardin-guest-hold";
 import { saveJardinSignupIntent } from "@/src/shared/server-lib/jardin-campaign";
 import { isSubscriberOfferCode } from "@/src/shared/lib/subscriber-offer";
 import { cartPackMl } from "@/src/shared/lib/decant-pack";
@@ -740,13 +741,14 @@ export async function registerUser(input: import("@/src/shared/lib/registration-
 
     // Versioned token: legacy two-email registrations must not silently opt in.
     const code = "v2_" + randomBytes(32).toString("hex");
+    const jardinTicket=options?.jardinIntent===true?(await cookies()).get(jardinGuestCookie)?.value:undefined;
     const createdUser = await prisma.$transaction(async tx => {
       const user = await tx.user.create({data:{
         email:body.email,fullName:body.fullName,password:hashedPassword,
         accountConsent:{create:legalConsentData(body.locale,body.marketingOptIn)},
       }});
       await tx.verificationCode.create({data:{code,userId:user.id,expiresAt:new Date(Date.now()+24*60*60*1000)}});
-      if(options?.jardinIntent===true)await saveJardinSignupIntent(tx,user.id);
+      if(jardinTicket)await saveJardinSignupIntent(tx,user.id,jardinTicket);
       return user;
     });
 
