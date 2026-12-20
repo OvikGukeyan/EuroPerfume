@@ -12,10 +12,17 @@ export function FragranceDayHero({offer}:{offer:FeaturedDayFragrance}){
  const ru=useLocale()==="ru";
  const now=useDayOfferClock({dayOfferStartsAt:offer.startsAt,dayOfferEndsAt:offer.endsAt});
  if(!dayOfferActive({dayOfferStartsAt:offer.startsAt,dayOfferEndsAt:offer.endsAt},now))return null;
+ return <WeeklyOfferPresentation offer={offer} now={now} ru={ru}/>;
+}
+
+/** Shared storefront composition; the caller decides whether an offer can be shown. */
+export function WeeklyOfferPresentation({offer,now,ru,openNewTab=false}:{
+ offer:FeaturedDayFragrance;now:number;ru:boolean;openNewTab?:boolean
+}){
  const showPriceComparison=!hasPreVatPriceHistory(now);
  const until=new Intl.DateTimeFormat(ru?"ru-RU":"de-DE",{day:"numeric",month:"long",timeZone:"Europe/Berlin"}).format(new Date(new Date(offer.endsAt).getTime()-1000));
  return <section aria-label={ru?"Аромат недели":"Duft der Woche"} className="weekly-luxury-hero w-full overflow-hidden rounded-[22px] md:rounded-[32px]">
-  <Link href={offer.href} className="weekly-luxury-link block w-full" aria-label={`${offer.brand} ${offer.name}${showPriceComparison ? ` — ${ru?"скидка":"Rabatt"} 10%` : ""}`}>
+  <Link href={offer.href} target={openNewTab?"_blank":undefined} rel={openNewTab?"noopener noreferrer":undefined} className="weekly-luxury-link block w-full" aria-label={`${offer.brand} ${offer.name}${showPriceComparison ? ` — ${ru?"скидка":"Rabatt"} 10%` : ""}`}>
    <WeeklyLuxuryArtwork
     name={offer.name} brand={offer.brand} image={offer.image} productId={offer.id}
     salePrice={catalogGrossPrice(offer.salePriceBasis,now)} regularPrice={catalogGrossPrice(offer.regularPriceBasis,now)} volume={offer.volume}

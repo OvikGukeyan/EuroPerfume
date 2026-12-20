@@ -1,6 +1,7 @@
 "use client";
 import { useId, useMemo, useRef, useState } from "react";
 import { Search, X, Check, ChevronDown } from "lucide-react";
+import {DayOfferPreviewPanel} from "./day-offer-preview-panel";
 import {WeeklyLuxuryArtwork} from "@/src/shared/components/shared/weekly-luxury-artwork";
 import { saveDayOffer, cancelDayOffer } from "@/src/app/day-offer-actions";
 
@@ -118,6 +119,7 @@ export function DayOfferAdmin({products,current,next,currentWeek,nextWeek}:{
   </header>
   <WeekEditor slot="current" products={products} entry={current} otherId={next?.id} week={currentWeek}/>
   <WeekEditor slot="next" products={products} entry={next} otherId={current?.id} week={nextWeek}/>
+  {next&&<DayOfferPreviewPanel title={`${next.brand} · ${next.name}`}/>}
   <p className="text-xs leading-relaxed text-stone-600">Если на следующую неделю ничего не назначено, после окончания текущей акции слайд исчезнет до выбора нового аромата. Скидки не суммируются. Полные флаконы не участвуют: акция действует на отливанты выбранного аромата.</p>
  </main>;
 }
