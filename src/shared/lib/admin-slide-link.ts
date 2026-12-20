@@ -1,6 +1,7 @@
 export const BRAND_REEL_SLOT = "[storefront-brand-video-link]";
 export const BRAND_REEL_ASSET = "/videos/euro-perfume-DgpjrwqtuPX-mobile.mp4";
 export const UBUNTU_DEFAULT_LINK = "/product/713";
+export const videoOfferLabel = (ru: boolean) => ru ? "Открыть предложение" : "Angebot entdecken";
 export const UBUNTU_POSTER = "/images/promotions/ubuntu-unboxing-poster.webp";
 
 export function normalizeSlideLink(value:unknown){

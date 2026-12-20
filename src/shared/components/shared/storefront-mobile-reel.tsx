@@ -4,7 +4,7 @@ import { Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Link } from "@/src/i18n/navigation";
-import { BRAND_REEL_ASSET } from "@/src/shared/lib/admin-slide-link";
+import { BRAND_REEL_ASSET, videoOfferLabel } from "@/src/shared/lib/admin-slide-link";
 export const MOBILE_STOREFRONT_REEL = "(max-width: 767px)";
 
 export function StorefrontMobileReel({
@@ -125,7 +125,7 @@ export function StorefrontMobileReel({
         )}
       </div>
       {mobile && href && <Link href={href} prefetch={false} tabIndex={active ? undefined : -1} className="storefront-ubuntu-link">
-        <span>{ru ? "Открыть предложение" : "Angebot entdecken"}</span>
+        <span>{videoOfferLabel(ru)}</span>
       </Link>}
       {mobile && active && (
         <button type="button" className="storefront-reel-toggle" onClick={toggle}
