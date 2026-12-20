@@ -1,5 +1,5 @@
 "use client";
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {useLocale} from "next-intl";
 import {useRouter} from "@/src/i18n/navigation";
 import {changeSlideVideo,discardSlideVideo,finishSlideVideo,prepareSlideVideo,publishVideoSlide,uploadSlideVideoPart} from "@/src/app/slide-video-actions";
@@ -27,11 +27,13 @@ async function upload(file:File) {
 export function CreateVideoSlideForm({location}:{location:string}) {
   const ru=useLocale()==="ru";
   const router=useRouter();
+  const [ready,setReady]=useState(false);
+  useEffect(()=>setReady(true),[]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   return <form className="flex flex-col items-start gap-4 py-4" onSubmit={async e=>{
     e.preventDefault();
-    if(busy)return;
+    if(!ready||busy)return;
     const form=new FormData(e.currentTarget);
     setBusy(true);setError("");
     let desktop: string|undefined, mobile: string|undefined;
@@ -56,17 +58,19 @@ export function CreateVideoSlideForm({location}:{location:string}) {
     <label className="flex flex-col gap-1">{ru?"Ссылка магазина":"Shop-Link"}<input required name="href" placeholder="/product/713" className="border rounded p-2"/></label>
     <p className="text-sm text-neutral-500">{ru?"MP4, до 20 МБ на файл. Видео запустится без звука.":"MP4, bis zu 20 MB je Datei. Das Video startet stumm."}</p>
     {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
-    <button type="submit" className="rounded bg-black p-2 text-white disabled:opacity-50" disabled={busy}>{busy?(ru?"Загрузка…":"Upload…"):(ru?"Опубликовать видеослайд":"Videofolie veröffentlichen")}</button>
+    <button type="submit" className="rounded bg-black p-2 text-white disabled:opacity-50" disabled={!ready||busy}>{busy?(ru?"Загрузка…":"Upload…"):(ru?"Опубликовать видеослайд":"Videofolie veröffentlichen")}</button>
   </form>;
 }
 
 export function VideoDeviceSettings({target,desktop,mobile}:{target:number|"ubuntu";desktop:string;mobile:string}) {
   const ru=useLocale()==="ru";
   const router=useRouter();
+  const [ready,setReady]=useState(false);
+  useEffect(()=>setReady(true),[]);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   const change=async (device:"desktop"|"mobile", file:File|null|"original-ubuntu") => {
-    if(busy)return;
+    if(!ready||busy)return;
     setBusy(true);setNotice("");
     let staged:string|null=null;
     try {
@@ -92,10 +96,10 @@ export function VideoDeviceSettings({target,desktop,mobile}:{target:number|"ubun
           const file=new FormData(form).get("video");
           if(file instanceof File && file.size) void change(device,file).then(()=>form.reset());
         }}>
-          <input required disabled={busy} type="file" accept=".mp4,video/mp4" name="video" aria-label={label} />
-          <button type="submit" disabled={busy} className="underline">{source?(ru?"Заменить":"Ersetzen"):(ru?"Добавить":"Hinzufügen")}</button>
-          {target==="ubuntu" && device==="mobile" && !source && <button type="button" disabled={busy} className="underline" onClick={()=>void change(device,"original-ubuntu")}>{ru?"Вернуть исходное видео":"Originalvideo wiederherstellen"}</button>}
-          {source && <button type="button" disabled={busy} className="underline text-red-700" onClick={()=>void change(device,null)}>{ru?"Убрать":"Entfernen"}</button>}
+          <input required disabled={!ready||busy} type="file" accept=".mp4,video/mp4" name="video" aria-label={label} />
+          <button type="submit" disabled={!ready||busy} className="underline">{source?(ru?"Заменить":"Ersetzen"):(ru?"Добавить":"Hinzufügen")}</button>
+          {target==="ubuntu" && device==="mobile" && !source && <button type="button" disabled={!ready||busy} className="underline" onClick={()=>void change(device,"original-ubuntu")}>{ru?"Вернуть исходное видео":"Originalvideo wiederherstellen"}</button>}
+          {source && <button type="button" disabled={!ready||busy} className="underline text-red-700" onClick={()=>void change(device,null)}>{ru?"Убрать":"Entfernen"}</button>}
         </form>
       </div>;
     })}
