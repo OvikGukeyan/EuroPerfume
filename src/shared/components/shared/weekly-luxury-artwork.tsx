@@ -1,5 +1,6 @@
 "use client";
 
+import {DEFAULT_WEEK_SCENE,type WeekArtwork} from "@/src/shared/lib/week-artwork";
 import {ArrowUpRight} from "lucide-react";
 
 const money=(value:number)=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(value);
@@ -10,19 +11,23 @@ const money=(value:number)=>new Intl.NumberFormat("de-DE",{style:"currency",curr
  * Dynamic bottle images are composited as multiply to eliminate ordinary white packshot backgrounds.
  */
 export function WeeklyLuxuryArtwork({
- name,brand,image,productId,salePrice,regularPrice,volume,ru,until,preview=false,showPriceComparison=true
+ name,brand,image,productId,salePrice,regularPrice,volume,ru,until,preview=false,showPriceComparison=true,artwork
 }:{
  name:string;brand:string;image:string;productId:number;salePrice:number;regularPrice:number;
- volume:number;ru:boolean;until?:string;preview?:boolean;showPriceComparison?:boolean
+ volume:number;ru:boolean;until?:string;preview?:boolean;showPriceComparison?:boolean;artwork?:WeekArtwork
 }){
- return <div className={`weekly-luxury-artwork storefront-desktop-hero relative isolate w-full overflow-hidden text-[#fff5e9] ${preview?"weekly-luxury-preview":""}`}>
-  <img src="/assets/day-offers/initio-desktop-wide-scene.webp" alt="" aria-hidden="true"
-   className="weekly-luxury-scene pointer-events-none absolute inset-0 h-full w-full object-cover"/>
+ return <div className={`weekly-luxury-artwork storefront-desktop-hero relative isolate w-full overflow-hidden text-[#fff5e9] ${preview?"weekly-luxury-preview":""} ${artwork?"weekly-luxury-custom":""}`}>
+  <picture>
+   {artwork&&<source media="(max-width:767px)" srcSet={artwork.mobile}/>}
+   <img src={artwork?.desktop??DEFAULT_WEEK_SCENE} alt="" aria-hidden="true"
+    className="weekly-luxury-scene pointer-events-none absolute inset-0 h-full w-full object-cover"/>
+  </picture>
   <div aria-hidden="true" className="weekly-luxury-vignette pointer-events-none absolute inset-0"/>
   <div className="weekly-luxury-copy relative z-20 flex min-w-0 flex-col items-start justify-center">
    <p className="weekly-luxury-eyebrow">EURO PERFUME <span aria-hidden="true">·</span> {ru?"АРОМАТ НЕДЕЛИ":"DUFT DER WOCHE"}</p>
    <h2 className="weekly-luxury-title font-serif" title={name}>{name}</h2>
    <p className="weekly-luxury-brand">{brand}</p>
+   {artwork&&<p className="weekly-luxury-description">{ru?artwork.copyRu:artwork.copyDe}</p>}
    <div className="weekly-luxury-price">
     {showPriceComparison&&<p className="weekly-luxury-discount font-serif">−10%</p>}
     <div className="weekly-luxury-amount">

@@ -536,3 +536,10 @@
 @media (min-width:768px){
  .storefront-ubuntu[data-managed=true] .storefront-ubuntu-link span{width:auto;height:auto;clip:auto;margin:0;padding:10px 18px;bottom:72px;left:50%;transform:translateX(-50%);border-radius:999px;background:#fbf5eb;color:#27221f;font-size:14px;font-weight:600}
 }
+
+.weekly-luxury-description{max-width:30ch;margin-top:8px;font-size:clamp(11px,1.35vw,15px);line-height:1.28;color:#fff4e8}
+@media(max-width:767px){.weekly-luxury-description{font-size:clamp(10px,2.7vw,12px);max-width:23ch;margin-top:5px}}
+.weekly-luxury-custom .weekly-luxury-price{border-top:1px solid #e6c6a665;padding-top:7px}
+.storefront-carousel .weekly-luxury-custom:not(.weekly-luxury-preview) .weekly-luxury-discount{font-size:clamp(17px,3vw,26px)}
+.storefront-carousel .weekly-luxury-custom:not(.weekly-luxury-preview) .weekly-luxury-amount strong{font-size:clamp(14px,2.4vw,19px)}
+@media(max-width:767px){.weekly-luxury-custom .weekly-luxury-scene{object-position:center}}

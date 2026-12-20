@@ -20,7 +20,7 @@ export function FragranceDayHero({offer}:{offer:FeaturedDayFragrance}){
     name={offer.name} brand={offer.brand} image={offer.image} productId={offer.id}
     salePrice={catalogGrossPrice(offer.salePriceBasis,now)} regularPrice={catalogGrossPrice(offer.regularPriceBasis,now)} volume={offer.volume}
     showPriceComparison={showPriceComparison}
-    ru={ru} until={until}/>
+    ru={ru} until={until} artwork={offer.artwork}/>
   </Link>
  </section>;
 }
