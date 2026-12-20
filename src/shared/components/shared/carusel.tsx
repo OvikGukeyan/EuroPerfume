@@ -2,7 +2,7 @@
 import "./storefront-hero.css";
 import { MOBILE_STOREFRONT_REEL, StorefrontMobileReel } from "./storefront-mobile-reel";
 import { BRAND_REEL_SLOT, UBUNTU_DEFAULT_LINK } from "@/src/shared/lib/admin-slide-link";
-import { StorefrontUbuntuVideo } from "./storefront-ubuntu-video";
+import { StorefrontUbuntuVideo, type VideoSlideControl } from "./storefront-ubuntu-video";
 import { isManagedVideoSlide, slideVideoForDevice, ubuntuVideoForDevice, UBUNTU_VIDEO_SLOT, VIDEO_SLIDE_PREFIX } from "@/src/shared/lib/slide-video";
 import { JardinHero } from "./jardin-hero";
 import { PersianGoldHero } from "./persian-gold-hero";
@@ -167,6 +167,8 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   }), []);
   const [motionAllowed, setMotionAllowed] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const activeVideoControl = useRef<VideoSlideControl | null>(null);
   const [requestedPlayback, setRequestedPlayback] = useState<boolean | null>(null);
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -177,6 +179,8 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   }, []);
   const [api,setApi] = useState<CarouselApi>();
   const [selected,setSelected] = useState(0);
+  const videoSelected = (hasUbuntu && selected === ubuntuIndex) || managedTimingKey.split(",").some(index => index !== "" && Number(index) === selected);
+  const controlsPlaying = playing || (videoSelected && videoPlaying);
   const layout = useRef<{ hasReel: boolean; hasUbuntu: boolean; index: number; timingKey:string } | null>(null);
   const timingKey=[Number(showJardin),Number(hasMobileReel),Number(hasUbuntu),managedTimingKey].join(":");
   useLayoutEffect(() => {
@@ -259,7 +263,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
         </StorefrontSlide>}
         {hasUbuntu && ubuntuSource && <StorefrontSlide key="storefront-ubuntu-unboxing"
           reelLabel={locale === "ru" ? "Распаковка Ubuntu" : "Ubuntu-Unboxing"}>
-          <StorefrontUbuntuVideo key={ubuntuSource} source={ubuntuSource} active={selected === ubuntuIndex} href={ubuntuSlot?.href || UBUNTU_DEFAULT_LINK} ru={locale === "ru"} onManualControl={stopSlideRotation} />
+          <StorefrontUbuntuVideo key={ubuntuSource} source={ubuntuSource} active={selected === ubuntuIndex} href={ubuntuSlot?.href || UBUNTU_DEFAULT_LINK} ru={locale === "ru"} controlRef={activeVideoControl} onPlaybackChange={setVideoPlaying} />
         </StorefrontSlide>}
         {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero active={selected === Number(hasUbuntu) + videoStart + Number(hasMobileReel)}/></StorefrontSlide>}
         {showBlackFriday && <StorefrontSlide key="black-friday-2026"><BlackFridayHero/></StorefrontSlide>}
@@ -276,7 +280,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
             const name=slide.name.slice(VIDEO_SLIDE_PREFIX.length);
             return source ? <StorefrontSlide key={slide.id} reelLabel={name}>
               <StorefrontUbuntuVideo key={source} source={source} active={selected === featuredCount + Number(hasMobileReel) + index}
-                ru={locale === "ru"} href={slide.href} title={name} onManualControl={stopSlideRotation} />
+                ru={locale === "ru"} href={slide.href} controlRef={activeVideoControl} onPlaybackChange={setVideoPlaying} />
             </StorefrontSlide> : null;
           }
           const mobile = image?.mobileImg || image?.desctopImg;
@@ -311,7 +315,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
           <ChevronRight aria-hidden="true" />
         </button>
       </>}
-      {slideCount > 1 && (
+      {(slideCount > 1 || videoSelected) && (
         <nav aria-label={locale === "ru" ? "Выбор слайда" : "Folienauswahl"} className="storefront-slide-controls">
           {Array.from({ length: slideCount }, (_, index) => (
             <button key={index} type="button" onClick={() => goTo(index)} aria-label={`${locale === "ru" ? "Слайд" : "Folie"} ${index + 1} ${locale === "ru" ? "из" : "von"} ${slideCount}`} aria-current={selected === index ? "true" : undefined} className="storefront-slide-dot">
@@ -320,14 +324,17 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
           ))}
           <button type="button" className="storefront-slide-autoplay"
             onClick={() => {
-              setRequestedPlayback(!playing);
-              if (playing) autoplayPlugin.stop();
-              else autoplayPlugin.play();
+              if (videoSelected) activeVideoControl.current?.(!controlsPlaying);
+              setRequestedPlayback(!controlsPlaying);
+              if (controlsPlaying) autoplayPlugin.stop();
+              else if (slideCount > 1) autoplayPlugin.play();
             }}
-            aria-label={playing
-              ? (locale === "ru" ? "Приостановить слайды" : "Diashow pausieren")
-              : (locale === "ru" ? "Запустить слайды" : "Diashow starten")}>
-            {playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
+            aria-label={videoSelected
+              ? (controlsPlaying ? (locale === "ru" ? "Приостановить видео и слайды" : "Video und Diashow pausieren")
+                : (locale === "ru" ? "Воспроизвести видео" : "Video abspielen"))
+              : (controlsPlaying ? (locale === "ru" ? "Приостановить слайды" : "Diashow pausieren")
+                : (locale === "ru" ? "Запустить слайды" : "Diashow starten"))}>
+            {controlsPlaying ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
           </button>
         </nav>
       )}

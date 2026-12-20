@@ -1,19 +1,20 @@
 "use client";
 
-import { Pause, Play } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "@/src/i18n/navigation";
 
 import { UBUNTU_VIDEO_ASSET } from "@/src/shared/lib/slide-video";
-import { UBUNTU_POSTER } from "@/src/shared/lib/admin-slide-link";
+import { UBUNTU_POSTER, videoOfferLabel } from "@/src/shared/lib/admin-slide-link";
 
-export function StorefrontUbuntuVideo({active, ru, onManualControl, source, href = "/product/713", title}: {
+export type VideoSlideControl = (play: boolean) => void;
+
+export function StorefrontUbuntuVideo({active, ru, controlRef, onPlaybackChange, source, href = "/product/713"}: {
   active: boolean;
   ru: boolean;
-  onManualControl: () => void;
+  controlRef: RefObject<VideoSlideControl | null>;
+  onPlaybackChange: (playing: boolean) => void;
   source: string;
   href?: string;
-  title?: string;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -21,10 +22,9 @@ export function StorefrontUbuntuVideo({active, ru, onManualControl, source, href
   const [visible, setVisible] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
   const [allowAutoplay, setAllowAutoplay] = useState(false);
-  const [playing, setPlaying] = useState(false);
   const [hasFrame, setHasFrame] = useState(false);
   const [failed, setFailed] = useState(false);
-  const cta = title || (ru ? "Попробовать Ubuntu" : "Ubuntu entdecken");
+  const cta = videoOfferLabel(ru);
   const custom = source !== UBUNTU_VIDEO_ASSET;
 
   const start = useCallback((autoplay: boolean) => {
@@ -41,8 +41,8 @@ export function StorefrontUbuntuVideo({active, ru, onManualControl, source, href
       media.preload = "auto";
       media.src = source;
     }
-    void media.play().catch(() => setPlaying(!media.paused));
-  }, [source]);
+    void media.play().catch(() => { if (active) onPlaybackChange(!media.paused); });
+  }, [source, active, onPlaybackChange]);
 
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -97,36 +97,36 @@ export function StorefrontUbuntuVideo({active, ru, onManualControl, source, href
     };
   }, []);
 
-  const toggle = () => {
-    const media = video.current;
-    if (!media || !active) return;
-    onManualControl();
-    if (media.paused) {
-      wanted.current = true;
-      start(false);
-    } else {
-      wanted.current = false;
-      media.autoplay = false;
-      media.pause();
-    }
-  };
+  useEffect(() => {
+    if (!active) return;
+    const playOrPause: VideoSlideControl = (play) => {
+      const media = video.current;
+      if (!media || failed) return;
+      wanted.current = play;
+      if (play) start(false);
+      else {
+        media.autoplay = false;
+        media.pause();
+      }
+    };
+    controlRef.current = playOrPause;
+    return () => {
+      if (controlRef.current === playOrPause) {
+        controlRef.current = null;
+        onPlaybackChange(false);
+      }
+    };
+  }, [active, controlRef, failed, onPlaybackChange, start]);
 
   return <div ref={host} className="storefront-ubuntu" data-active={active} data-managed={custom}>
     <video ref={video} muted playsInline loop tabIndex={-1} preload="none" poster={custom ? undefined : UBUNTU_POSTER}
       aria-hidden="true" data-frame={hasFrame}
-      onPlay={() => setPlaying(true)}
-      onPlaying={() => setHasFrame(true)}
-      onPause={() => setPlaying(false)}
-      onError={() => {setHasFrame(false);setPlaying(false);setFailed(true);}} />
+      onPlaying={() => {setHasFrame(true); if(active)onPlaybackChange(true);}}
+      onPause={() => {if(active)onPlaybackChange(false);}}
+      onError={() => {setHasFrame(false);if(active)onPlaybackChange(false);setFailed(true);}} />
     <Link href={href} prefetch={false} tabIndex={active ? undefined : -1}
       aria-label={cta} className="storefront-ubuntu-link">
       <span>{cta}</span>
     </Link>
-    {active && !failed && <button type="button" className="storefront-ubuntu-toggle" onClick={toggle}
-      aria-label={playing
-        ? (ru ? "Приостановить видео" : "Video pausieren")
-        : (ru ? "Воспроизвести видео" : "Video abspielen")}>
-      {playing ? <Pause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
-    </button>}
   </div>;
 }
