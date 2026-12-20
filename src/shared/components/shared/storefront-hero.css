@@ -537,9 +537,94 @@
  .storefront-ubuntu[data-managed=true] .storefront-ubuntu-link span{width:auto;height:auto;clip:auto;margin:0;padding:10px 18px;bottom:72px;left:50%;transform:translateX(-50%);border-radius:999px;background:#fbf5eb;color:#27221f;font-size:14px;font-weight:600}
 }
 
-.weekly-luxury-description{max-width:30ch;margin-top:8px;font-size:clamp(11px,1.35vw,15px);line-height:1.28;color:#fff4e8}
-@media(max-width:767px){.weekly-luxury-description{font-size:clamp(10px,2.7vw,12px);max-width:23ch;margin-top:5px}}
-.weekly-luxury-custom .weekly-luxury-price{border-top:1px solid #e6c6a665;padding-top:7px}
-.storefront-carousel .weekly-luxury-custom:not(.weekly-luxury-preview) .weekly-luxury-discount{font-size:clamp(17px,3vw,26px)}
-.storefront-carousel .weekly-luxury-custom:not(.weekly-luxury-preview) .weekly-luxury-amount strong{font-size:clamp(14px,2.4vw,19px)}
-@media(max-width:767px){.weekly-luxury-custom .weekly-luxury-scene{object-position:center}}
+/* Art-directed weekly episodes. Do not apply these rules to default artwork. */
+.weekly-editorial-artwork{
+ --weekly-paper:#f2f4f8;--weekly-soft:#d9e0eb;--weekly-accent:#e8c298;
+ position:relative;isolation:isolate;color:var(--weekly-paper);background:#151d2b;
+ font-family:Manrope,system-ui,sans-serif;
+ height:max(var(--storefront-hero-height,620px),420px);
+}
+.weekly-editorial-background,.weekly-editorial-background img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.weekly-editorial-background img{object-fit:cover;object-position:center}
+.weekly-editorial-artwork::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(90deg,rgba(8,15,28,.76),rgba(8,15,28,.27) 46%,transparent 68%);
+}
+.weekly-editorial-layout{
+ position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,39%) minmax(0,61%);
+ grid-template-areas:"intro bottle" "offer bottle";grid-template-rows:minmax(0,1.15fr) minmax(0,.85fr);
+ height:100%;padding:calc(var(--storefront-hero-clearance,0px) + 10px) clamp(36px,7vw,136px) 68px;
+}
+.weekly-editorial-intro{grid-area:intro;align-self:end;min-width:0}
+.weekly-editorial-kicker{
+ display:flex;align-items:center;gap:10px;font-size:clamp(10px,1vw,12px);font-weight:700;
+ letter-spacing:.14em;color:var(--weekly-soft);line-height:1.35;
+}
+.weekly-editorial-kicker span{color:var(--weekly-accent);font-weight:800}
+.weekly-editorial-brand{
+ margin-top:clamp(14px,2.4vh,24px);font-size:clamp(11px,1.1vw,14px);
+ font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--weekly-soft);line-height:1.2;
+}
+.weekly-editorial-title{
+ margin-top:5px;font:650 clamp(38px,6.1vw,98px)/.98 Manrope,system-ui,sans-serif;
+ letter-spacing:-.08em;overflow-wrap:anywhere;text-wrap:balance;
+}
+.weekly-editorial-description{
+ margin-top:clamp(8px,2.1vh,18px);max-width:32ch;font-size:clamp(14px,1.35vw,19px);
+ line-height:1.45;font-weight:550;color:var(--weekly-soft);text-wrap:pretty;
+}
+.weekly-editorial-stage{grid-area:bottle;position:relative;min-width:0;min-height:0;pointer-events:none}
+.weekly-editorial-bottle{
+ position:absolute;display:block;object-fit:contain;object-position:center;
+ width:min(73%,530px);height:89%;top:6%;left:56%;transform:translateX(-50%);
+ filter:drop-shadow(0 18px 22px rgba(2,7,17,.4));pointer-events:none;
+}
+.weekly-editorial-offer{grid-area:offer;align-self:start;margin-top:clamp(14px,3.8vh,35px);min-width:0}
+.weekly-editorial-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;color:var(--weekly-soft);font-size:13px;font-weight:600;line-height:1.25}
+.weekly-editorial-price strong{color:var(--weekly-paper);font-size:clamp(16px,1.65vw,22px);font-weight:750;white-space:nowrap}
+.weekly-editorial-price del{color:var(--weekly-soft);white-space:nowrap}
+.weekly-editorial-savings{
+ color:var(--weekly-accent);border:1px solid #e8c29871;border-radius:4px;
+ padding:2px 6px;font-size:11px;letter-spacing:.02em;white-space:nowrap;
+}
+.weekly-editorial-action{
+ display:inline-flex;align-items:center;justify-content:center;gap:12px;
+ margin-top:clamp(10px,2vh,18px);min-height:44px;padding:8px 15px;border:1px solid #ecf1f89c;
+ background:#10203988;color:var(--weekly-paper);font-size:13px;font-weight:750;white-space:nowrap;
+}
+.weekly-luxury-link:hover .weekly-editorial-action,.weekly-luxury-link:focus-visible .weekly-editorial-action{background:#32415a}
+.weekly-editorial-until{margin-top:7px;line-height:1.25;font-size:12px;font-weight:600;color:var(--weekly-soft)}
+.weekly-editorial-preview{height:410px}
+@media(max-width:767px){
+ .weekly-editorial-artwork{height:max(var(--storefront-hero-height,570px),520px)}
+ .weekly-editorial-artwork::after{
+  background:linear-gradient(180deg,rgba(8,15,28,.78),rgba(8,15,28,.35) 28%,transparent 52%,rgba(8,15,28,.72) 78%,rgba(8,15,28,.91));
+ }
+ .weekly-editorial-layout{
+  padding:calc(var(--storefront-hero-clearance,52px) + 5px) 18px 68px;
+  grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "bottle" "offer";
+  grid-template-rows:auto minmax(146px,1fr) auto;
+ }
+ .weekly-editorial-intro{align-self:start}
+ .weekly-editorial-kicker{font-size:10px;gap:7px;letter-spacing:.11em}
+ .weekly-editorial-brand{margin-top:8px;font-size:11px;letter-spacing:.11em}
+ .weekly-editorial-title{margin-top:3px;font-size:clamp(33px,10.7vw,52px);letter-spacing:-.07em;line-height:1.03}
+ .weekly-editorial-description{margin-top:5px;font-size:clamp(13px,3.45vw,15px);line-height:1.3;max-width:38ch}
+ .weekly-editorial-stage{align-self:stretch}
+ .weekly-editorial-bottle{width:63%;height:97%;top:1%;left:50%;filter:drop-shadow(0 12px 13px rgba(2,7,17,.37))}
+ .weekly-editorial-offer{align-self:end;margin-top:4px;text-align:center}
+ .weekly-editorial-price{justify-content:center;gap:4px 8px;font-size:12px}
+ .weekly-editorial-price strong{font-size:18px}
+ .weekly-editorial-action{min-height:44px;margin-top:6px;padding:6px 13px}
+ .weekly-editorial-until{margin-top:5px;font-size:11px}
+}
+@media(max-width:389px),(max-width:767px) and (max-height:700px){
+ .weekly-editorial-layout{padding-inline:13px;padding-bottom:61px}
+ .weekly-editorial-title{font-size:clamp(30px,10vw,40px)}
+ .weekly-editorial-description{font-size:13px}
+ .weekly-editorial-kicker{font-size:9px}
+}
+@media(min-width:768px) and (max-height:650px){
+ .weekly-editorial-title{font-size:clamp(33px,4.7vw,66px)}
+ .weekly-editorial-layout{padding-bottom:54px}
+}
