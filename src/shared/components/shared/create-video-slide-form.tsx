@@ -1,4 +1,6 @@
 "use client";
+import {ChosenSlidePreview} from "./slide-media-preview";
+import {normalizeSlideLink} from "@/src/shared/lib/admin-slide-link";
 import {useEffect,useState} from "react";
 import {useLocale} from "next-intl";
 import {useRouter} from "@/src/i18n/navigation";
@@ -31,10 +33,13 @@ export function CreateVideoSlideForm({location}:{location:string}) {
   useEffect(()=>setReady(true),[]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
+  const [files,setFiles]=useState<Partial<Record<"desktop"|"mobile",File>>>({});
   return <form className="flex flex-col items-start gap-4 py-4" onSubmit={async e=>{
     e.preventDefault();
     if(!ready||busy)return;
     const form=new FormData(e.currentTarget);
+    const href=normalizeSlideLink(form.get("href"));
+    if(!href){setError(ru?"Укажите внутреннюю ссылку магазина.":"Bitte einen internen Shop-Link eingeben.");return;}
     setBusy(true);setError("");
     let desktop: string|undefined, mobile: string|undefined;
     try{
@@ -43,7 +48,7 @@ export function CreateVideoSlideForm({location}:{location:string}) {
       if(!landscape.size && !portrait.size) throw new Error("FORMAT");
       desktop=landscape.size ? await upload(landscape) : undefined;
       mobile=portrait.size ? await upload(portrait) : undefined;
-      await publishVideoSlide({name:String(form.get("name")),href:String(form.get("href")),location:Number(location),desktop,mobile});
+      await publishVideoSlide({name:String(form.get("name")),href,location:Number(location),desktop,mobile});
       router.push("/slides");router.refresh();
     }catch(cause){
       await Promise.all([desktop,mobile].filter(id=>id!==undefined).map(id=>discardSlideVideo(id).catch(()=>{})));
@@ -53,8 +58,8 @@ export function CreateVideoSlideForm({location}:{location:string}) {
     }finally{setBusy(false);}
   }}>
     <label className="flex flex-col gap-1">{ru?"Название":"Name"}<input name="name" required maxLength={140} className="border rounded p-2"/></label>
-    <label className="flex flex-col gap-1">{ru?"Видео для компьютера (широкое 16:9)":"Desktopvideo (quer, 16:9)"}<input type="file" accept=".mp4,video/mp4" name="desktop"/></label>
-    <label className="flex flex-col gap-1">{ru?"Видео для телефона (вертикальное 9:16)":"Mobilvideo (hochkant, 9:16)"}<input type="file" accept=".mp4,video/mp4" name="mobile"/></label>
+    <label className="flex flex-col gap-1">{ru?"Видео для компьютера (широкое 16:9)":"Desktopvideo (quer, 16:9)"}<input type="file" accept=".mp4,video/mp4" name="desktop" onChange={event=>setFiles(current=>({...current,desktop:event.target.files?.[0]}))}/><ChosenSlidePreview label={ru?"Предпросмотр для компьютера":"Desktop-Vorschau"} file={files.desktop} video/></label>
+    <label className="flex flex-col gap-1">{ru?"Видео для телефона (вертикальное 9:16)":"Mobilvideo (hochkant, 9:16)"}<input type="file" accept=".mp4,video/mp4" name="mobile" onChange={event=>setFiles(current=>({...current,mobile:event.target.files?.[0]}))}/><ChosenSlidePreview label={ru?"Предпросмотр для телефона":"Mobilvorschau"} file={files.mobile} video/></label>
     <label className="flex flex-col gap-1">{ru?"Ссылка магазина":"Shop-Link"}<input required name="href" placeholder="/product/713" className="border rounded p-2"/></label>
     <p className="text-sm text-neutral-500">{ru?"MP4, до 20 МБ на файл. Видео запустится без звука.":"MP4, bis zu 20 MB je Datei. Das Video startet stumm."}</p>
     {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}

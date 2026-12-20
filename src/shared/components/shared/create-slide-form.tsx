@@ -1,5 +1,8 @@
 "use client";
-import React, { FC, useState } from "react";
+import {ChosenSlidePreview} from "./slide-media-preview";
+import {normalizeSlideLink} from "@/src/shared/lib/admin-slide-link";
+import {useLocale} from "next-intl";
+import React, { FC, useEffect, useState } from "react";
 import { cn } from "../../lib/utils";
 import { Title } from ".";
 import { Label } from "../ui/label";
@@ -14,13 +17,21 @@ type Props = {
 };
 
 export const CreateSlideForm: FC<Props> = ({ className, id }) => {
+  const ru=useLocale()==="ru";
+  const [files,setFiles]=useState<Partial<Record<string,File>>>({});
+  const [error,setError]=useState("");
+  const [ready,setReady]=useState(false);
+  useEffect(()=>setReady(true),[]);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     try {
       e.preventDefault();
-      setLoading(true);
       const form = new FormData(e.currentTarget);
+      const link=normalizeSlideLink(form.get("link"));
+      if(!link){setError(ru?"Укажите внутреннюю ссылку магазина.":"Bitte einen internen Shop-Link eingeben.");return;}
+      setError("");
+      setLoading(true);
       const desctopImgRu = form.get("desctopImgRu") as File;
       const mobileImgRu = form.get("mobileImgRu") as File;
       const desctopImgDe = form.get("desctopImgDe") as File;
@@ -45,7 +56,7 @@ export const CreateSlideForm: FC<Props> = ({ className, id }) => {
 
       const newFormData = new FormData();
       newFormData.append("name", form.get("name") as string);
-      newFormData.append("link", form.get("link") as string);
+      newFormData.append("link", link);
       newFormData.append("desctopImgRu", compressedDesctopImgRu);
       newFormData.append("mobileImgRu", compressedMobileImgRu);
       newFormData.append("desctopImgDe", compressedDesctopImgDe);
@@ -53,61 +64,66 @@ export const CreateSlideForm: FC<Props> = ({ className, id }) => {
       newFormData.append("location", id);
 
       await createSlide(newFormData);
-    } catch (error) {
-      console.error(error);
+    } catch {
+      setError(ru?"Не удалось загрузить изображения. Слайд не сохранён.":"Bilder konnten nicht geladen werden. Die Folie wurde nicht gespeichert.");
     } finally {
       setLoading(false);
     }
   };
   return (
     <div className={cn("px-10 mb-10", className)}>
-      <Title className="mb-5" text="Create new Slide" />
+      <Title className="mb-5" text={ru?"Новый слайд":"Neue Folie"} />
       <details className="mb-6 rounded border p-4"><summary className="cursor-pointer">Видео / Video</summary><CreateVideoSlideForm location={id}/></details>
 
       <form className="flex flex-col items-start gap-5" onSubmit={handleSubmit}>
         <div>
           <Label className=" text-lg" htmlFor="name">
-            Name
+            {ru?"Название":"Name"}
           </Label>
-          <Input required name="name" className="mt-2" placeholder="Name" />
+          <Input required id="name" name="name" className="mt-2" placeholder="Name" />
         </div>
 
         <div>
           <Label className=" text-lg" htmlFor="desctopImgRu">
             Desctop Image Ru
           </Label>
-          <Input className="mt-2" required type="file" accept="image/*" name="desctopImgRu" />
+          <Input className="mt-2" required type="file" accept="image/*" id="desctopImgRu" name="desctopImgRu" onChange={event=>setFiles(current=>({...current,desctopImgRu:event.target.files?.[0]}))} />
+          <ChosenSlidePreview file={files.desctopImgRu} label="RU · Desktop"/>
         </div>
 
         <div>
           <Label className=" text-lg" htmlFor="mobileImgRu">
             Mobile Image Ru
           </Label>
-          <Input className="mt-2" required type="file" accept="image/*" name="mobileImgRu" />
+          <Input className="mt-2" required type="file" accept="image/*" id="mobileImgRu" name="mobileImgRu" onChange={event=>setFiles(current=>({...current,mobileImgRu:event.target.files?.[0]}))} />
+          <ChosenSlidePreview file={files.mobileImgRu} label="RU · Mobil"/>
         </div>
 
          <div>
           <Label  className=" text-lg" htmlFor="desctopImgDe">
             Desctop Image De
           </Label>
-          <Input className="mt-2" required type="file" accept="image/*" name="desctopImgDe" />
+          <Input className="mt-2" required type="file" accept="image/*" id="desctopImgDe" name="desctopImgDe" onChange={event=>setFiles(current=>({...current,desctopImgDe:event.target.files?.[0]}))} />
+          <ChosenSlidePreview file={files.desctopImgDe} label="DE · Desktop"/>
         </div>
 
         <div>
           <Label className=" text-lg" htmlFor="mobileImgDe">
             Mobile Image De
           </Label>
-          <Input className="mt-2" required type="file" accept="image/*" name="mobileImgDe" />
+          <Input className="mt-2" required type="file" accept="image/*" id="mobileImgDe" name="mobileImgDe" onChange={event=>setFiles(current=>({...current,mobileImgDe:event.target.files?.[0]}))} />
+          <ChosenSlidePreview file={files.mobileImgDe} label="DE · Mobil"/>
         </div>
 
         <div>
-          <Label className=" text-lg" htmlFor="name">
-            Link
+          <Label className=" text-lg" htmlFor="link">
+            {ru?"Ссылка магазина":"Shop-Link"}
           </Label>
-          <Input required name="link" className="mt-2" placeholder="link" />
+          <Input required id="link" name="link" className="mt-2" placeholder="link" />
         </div>
-        <Button loading={loading} type="submit">
-          Submit
+        {error && <p role="alert">{error}</p>}
+        <Button disabled={!ready||loading} loading={loading} type="submit">
+          {ru?"Сохранить слайд":"Folie speichern"}
         </Button>
       </form>
     </div>

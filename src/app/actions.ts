@@ -1,6 +1,7 @@
 "use server";
 import { isArchivedBrand, isArchivedCatalogProduct } from "@/src/shared/lib/catalog-archive";
 import { productDeletionBlocker, type ProductDeleteResult } from "@/src/shared/lib/admin-product";
+import { normalizeSlideLink } from "@/src/shared/lib/admin-slide-link";
 import { isJardinCode } from "@/src/shared/lib/jardin-coupon";
 import { jardinGuestCookie } from "@/src/shared/server-lib/jardin-guest-hold";
 import { saveJardinSignupIntent } from "@/src/shared/server-lib/jardin-campaign";
@@ -1664,7 +1665,8 @@ export async function createSlide(formData: FormData) {
     }
 
     const name = formData.get("name") as string;
-    const link = formData.get("link") as string;
+    const link = normalizeSlideLink(formData.get("link"));
+    if(!link) throw new Error("Invalid slide link");
     const location = formData.get("location") as string;
     const desctopImgRu = formData.get("desctopImgRu") as File;
     const mobileImgRu = formData.get("mobileImgRu") as File;
@@ -1685,16 +1687,9 @@ export async function createSlide(formData: FormData) {
     });
 
     const uploadResults = await Promise.all(uploadPromises);
-    uploadResults.forEach((result, index) => {
-      if (result.error) {
-        console.error(`Error uploading ${images[index].name}:`, result.error);
-      } else {
-        console.log(
-          `File ${images[index].name} uploaded successfully :`,
-          result.data?.path,
-        );
-      }
-    });
+    const paths=uploadResults.map(result=>result.error ? null : result.data?.path);
+    if(paths.some(path=>!path)) throw new Error("Slide image upload failed");
+    const urls=paths.map(path=>supabase.storage.from("slides").getPublicUrl(path!).data.publicUrl);
 
     await prisma.slide.create({
       data: {
@@ -1704,13 +1699,13 @@ export async function createSlide(formData: FormData) {
           create: [
             {
               language: Languages.RU,
-              desctopImg: `${process.env.NEXT_PUBLIC_SUPABASE_URL}slides/${uploadResults[0].data?.path}`,
-              mobileImg: `${process.env.NEXT_PUBLIC_SUPABASE_URL}slides/${uploadResults[1].data?.path}`,
+              desctopImg: urls[0],
+              mobileImg: urls[1],
             },
             {
               language: Languages.DE,
-              desctopImg: `${process.env.NEXT_PUBLIC_SUPABASE_URL}slides/${uploadResults[2].data?.path}`,
-              mobileImg: `${process.env.NEXT_PUBLIC_SUPABASE_URL}slides/${uploadResults[3].data?.path}`,
+              desctopImg: urls[2],
+              mobileImg: urls[3],
             },
           ],
         },
@@ -1720,9 +1715,8 @@ export async function createSlide(formData: FormData) {
   } catch (error) {
     console.error("Error [CREATE_SLIDER]", error);
     throw error;
-  } finally {
-    redirect("/slides");
   }
+  redirect("/slides");
 }
 
 export async function deleteSlide(id: number) {

@@ -3,15 +3,18 @@
 import { Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const VIDEO = "/videos/euro-perfume-DgpjrwqtuPX-mobile.mp4";
+import { Link } from "@/src/i18n/navigation";
+import { BRAND_REEL_ASSET } from "@/src/shared/lib/admin-slide-link";
 export const MOBILE_STOREFRONT_REEL = "(max-width: 767px)";
 
 export function StorefrontMobileReel({
   active,
+  href,
   ru,
   onManualControl,
 }: {
   active: boolean;
+  href?: string;
   ru: boolean;
   onManualControl: () => void;
 }) {
@@ -37,7 +40,7 @@ export function StorefrontMobileReel({
     media.autoplay = autoplay;
     if (!media.getAttribute("src")) {
       media.preload = "auto";
-      media.src = VIDEO;
+      media.src = BRAND_REEL_ASSET;
     }
     void media.play().catch(() => setPlaying(!media.paused));
   }, []);
@@ -121,6 +124,9 @@ export function StorefrontMobileReel({
             onError={() => { setPlaying(false); setShowFrame(false); }} />
         )}
       </div>
+      {mobile && href && <Link href={href} prefetch={false} tabIndex={active ? undefined : -1} className="storefront-ubuntu-link">
+        <span>{ru ? "Открыть предложение" : "Angebot entdecken"}</span>
+      </Link>}
       {mobile && active && (
         <button type="button" className="storefront-reel-toggle" onClick={toggle}
           aria-label={playing

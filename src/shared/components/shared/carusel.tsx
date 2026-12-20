@@ -1,6 +1,7 @@
 "use client";
 import "./storefront-hero.css";
 import { MOBILE_STOREFRONT_REEL, StorefrontMobileReel } from "./storefront-mobile-reel";
+import { BRAND_REEL_SLOT, UBUNTU_DEFAULT_LINK } from "@/src/shared/lib/admin-slide-link";
 import { StorefrontUbuntuVideo } from "./storefront-ubuntu-video";
 import { isManagedVideoSlide, slideVideoForDevice, ubuntuVideoForDevice, UBUNTU_VIDEO_SLOT, VIDEO_SLIDE_PREFIX } from "@/src/shared/lib/slide-video";
 import { JardinHero } from "./jardin-hero";
@@ -123,6 +124,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   const hasMobileReel = lead && isMobile;
   const locale = useLocale();
   const language = locale === "de" ? Languages.DE : Languages.RU;
+  const brandLink=slides.find(slide=>slide.name===BRAND_REEL_SLOT && slide.location===1)?.href;
   const ubuntuSlot = slides.find(slide => slide.name === UBUNTU_VIDEO_SLOT && slide.location === 1);
   const ubuntuImage = ubuntuSlot?.images.find(image => image.language === language);
   const ubuntuSource = ubuntuVideoForDevice(viewport,ubuntuSlot ? ubuntuImage ?? null : undefined);
@@ -130,7 +132,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   const ubuntuIndex = videoStart + Number(hasMobileReel);
   const now = useDayOfferClock([{dayOfferStartsAt:BLACK_FRIDAY.bannerStartsAt,dayOfferEndsAt:BLACK_FRIDAY.endsAt},...slides.map(s=>({dayOfferStartsAt:s.visibleFrom,dayOfferEndsAt:s.visibleUntil})),...dayFragrances.map(f=>({dayOfferStartsAt:f.startsAt,dayOfferEndsAt:f.endsAt}))]);
   const visibleSlides = slides.filter(slide =>
-    slide.name !== UBUNTU_VIDEO_SLOT &&
+    slide.name !== UBUNTU_VIDEO_SLOT && slide.name !== BRAND_REEL_SLOT &&
     (!slide.visibleFrom || new Date(slide.visibleFrom).getTime() <= now) &&
     (!slide.visibleUntil || new Date(slide.visibleUntil).getTime() > now) &&
     slide.images.some(image => image.language === language && (isManagedVideoSlide(slide.name)
@@ -253,11 +255,11 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
         </StorefrontSlide>}
         {hasMobileReel && <StorefrontSlide key="storefront-brand-reel" isReel
           reelLabel={locale === "ru" ? "Видео EURO PERFUME" : "EURO PERFUME Video"}>
-          <StorefrontMobileReel active={selected === videoStart} ru={locale === "ru"} onManualControl={stopSlideRotation} />
+          <StorefrontMobileReel href={brandLink} active={selected === videoStart} ru={locale === "ru"} onManualControl={stopSlideRotation} />
         </StorefrontSlide>}
         {hasUbuntu && ubuntuSource && <StorefrontSlide key="storefront-ubuntu-unboxing"
           reelLabel={locale === "ru" ? "Распаковка Ubuntu" : "Ubuntu-Unboxing"}>
-          <StorefrontUbuntuVideo key={ubuntuSource} source={ubuntuSource} active={selected === ubuntuIndex} ru={locale === "ru"} onManualControl={stopSlideRotation} />
+          <StorefrontUbuntuVideo key={ubuntuSource} source={ubuntuSource} active={selected === ubuntuIndex} href={ubuntuSlot?.href || UBUNTU_DEFAULT_LINK} ru={locale === "ru"} onManualControl={stopSlideRotation} />
         </StorefrontSlide>}
         {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero active={selected === Number(hasUbuntu) + videoStart + Number(hasMobileReel)}/></StorefrontSlide>}
         {showBlackFriday && <StorefrontSlide key="black-friday-2026"><BlackFridayHero/></StorefrontSlide>}
