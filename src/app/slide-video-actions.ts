@@ -1,5 +1,6 @@
 "use server";
 
+import { normalizeSlideLink, UBUNTU_DEFAULT_LINK } from "../shared/lib/admin-slide-link";
 import { randomUUID } from "node:crypto";
 import { Languages, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
@@ -51,8 +52,8 @@ function localizedImages(desktop: string, mobile: string) {
 export async function publishVideoSlide(input:{name:string; href:string; location:number; desktop?:string; mobile?:string}) {
   const owner=await requireAdmin();
   const name = input.name?.trim();
-  const href = input.href?.trim();
-  if (!name || name.length>140 || !/^\/(?!\/)[^\\\s]*$/.test(href) ||
+  const href = normalizeSlideLink(input.href);
+  if (!name || name.length>140 || !href ||
       ![1,2].includes(input.location) || (!input.desktop && !input.mobile)) throw new Error("INVALID_SLIDE");
   const ids=[input.desktop,input.mobile].filter((value):value is string=>Boolean(value));
   if(!ids.every(isSlideVideoAssetId)) throw new Error("INVALID_SLIDE");
@@ -91,7 +92,7 @@ export async function changeSlideVideo(target: number | "ubuntu", device: "deskt
     const images = localizedImages(desktop,mobile);
     if(file!==null && !restoreOriginal) await publishVideoAssets(tx,owner,[file]);
     if (slide) await tx.slide.update({where:{id:slide.id},data:{images:{deleteMany:{},create:images}}});
-    else if (target === "ubuntu") await tx.slide.create({data:{name:UBUNTU_VIDEO_SLOT,href:"/product/713",location:1,images:{create:images}}});
+    else if (target === "ubuntu") await tx.slide.create({data:{name:UBUNTU_VIDEO_SLOT,href:UBUNTU_DEFAULT_LINK,location:1,images:{create:images}}});
     const previous=device==="desktop" ? old?.desctopImg : old?.mobileImg;
     if(previous && previous!==next) await markDetachedVideo(tx,previous);
   });

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@/src/i18n/navigation";
 
 import { UBUNTU_VIDEO_ASSET } from "@/src/shared/lib/slide-video";
-const POSTER = "/images/promotions/ubuntu-unboxing-poster.webp";
+import { UBUNTU_POSTER } from "@/src/shared/lib/admin-slide-link";
 
 export function StorefrontUbuntuVideo({active, ru, onManualControl, source, href = "/product/713", title}: {
   active: boolean;
@@ -112,7 +112,7 @@ export function StorefrontUbuntuVideo({active, ru, onManualControl, source, href
   };
 
   return <div ref={host} className="storefront-ubuntu" data-active={active} data-managed={custom}>
-    <video ref={video} muted playsInline loop tabIndex={-1} preload="none" poster={custom ? undefined : POSTER}
+    <video ref={video} muted playsInline loop tabIndex={-1} preload="none" poster={custom ? undefined : UBUNTU_POSTER}
       aria-hidden="true" data-frame={hasFrame}
       onPlay={() => setPlaying(true)}
       onPlaying={() => setHasFrame(true)}
