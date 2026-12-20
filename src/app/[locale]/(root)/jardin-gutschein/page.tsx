@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {prisma} from "@/prisma/prisma-client";
 import {getUserSession} from "@/src/shared/server-lib/get-user-session";
 import {jardinSettings} from "@/src/shared/server-lib/jardin-campaign";
@@ -28,6 +29,6 @@ export default async function JardinVoucherPage(){
     <p className="text-sm tracking-widest">EURO PERFUME · JARDIN DES PARFUMS</p>
     <h1 className="text-3xl font-semibold">Dein Gutscheincode</h1>
     <CopyJardinCode code={code} preview={preview}/>
-    <a className="inline-block underline" href="/de">Zum Shop</a>
+    <Link className="inline-block underline" href="/de">Zum Shop</Link>
   </main>;
 }
