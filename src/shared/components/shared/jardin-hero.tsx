@@ -29,6 +29,7 @@ export function JardinHero({active,ru,onInteract}: {active:boolean;ru:boolean;on
  const scene=useRef<HTMLDivElement>(null);
  const nodes=useRef<Array<HTMLButtonElement|null>>([]);
  const busy=useRef(false);
+ const requestVersion=useRef(0);
  const [pause,setPause]=useState(false),[auth,setAuth]=useState(false),[modal,setModal]=useState<Stage|null>(null);
  useEffect(()=>{
   if(!active||!scene.current)return;
@@ -61,19 +62,25 @@ export function JardinHero({active,ru,onInteract}: {active:boolean;ru:boolean;on
   id=requestAnimationFrame(frame);
   return ()=>{cancelAnimationFrame(id);observer?.disconnect()};
  },[active,pause,modal,auth]);
+ function dismissClaim() {
+  requestVersion.current++;
+  setModal(null);
+ }
  async function claim(showLogin=true) {
   if(busy.current || !active)return;
   onInteract();
   busy.current=true;
+  const version=++requestVersion.current;
   if(showLogin)setModal({status:"loading"});
   try{
-   const response=await fetch("/api/jardin-campaign",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json","x-jardin-locale":ru?"ru":"de"}});
+   const response=await fetch("/api/jardin-campaign",{method:"POST",cache:"no-store",credentials:"same-origin",referrerPolicy:"same-origin",body:"{}",headers:{Accept:"application/json","Content-Type":"application/json","x-jardin-locale":ru?"ru":"de"}});
    const result=replyShape(await response.json().catch(()=>null));
+   if(requestVersion.current!==version)return;
    if(result.status==="sign-in"){
     setModal(null);
     if(showLogin)setAuth(true);
    }else setModal(result);
-  }catch{if(showLogin)setModal({status:"unavailable"});}
+  }catch{if(showLogin&&requestVersion.current===version)setModal({status:"unavailable"});}
   finally{busy.current=false;}
  }
  let title=ru?"Сад ароматов":"Jardin des Parfums",description="";
@@ -104,12 +111,12 @@ export function JardinHero({active,ru,onInteract}: {active:boolean;ru:boolean;on
    {pause?(ru?"Возобновить полёт":"Flug fortsetzen"):(ru?"Приостановить полёт":"Flug pausieren")}
   </button>
  </section>
- <Dialog open={!!modal} onOpenChange={open=>{if(!open)setModal(null)}}>
+ <Dialog open={!!modal} onOpenChange={open=>{if(!open)dismissClaim()}}>
   <DialogContent className="max-w-[420px] rounded-xl bg-[#233729] p-7 text-white">
    <DialogTitle className="text-xl">{title}</DialogTitle>
    <DialogDescription className="text-[#f6eedb]">{description}</DialogDescription>
    {modal?.status==="verify-email"&&<button type="button" className="rounded border border-white/40 p-2" onClick={()=>{setModal(null);setAuth(true)}}>{ru?"К аккаунту":"Zum Konto"}</button>}
-   {modal?.status==="unavailable"&&<button type="button" className="rounded border border-white/40 p-2" onClick={()=>void claim()}>{ru?"Повторить":"Erneut versuchen"}</button>}
+   {modal?.status==="unavailable"&&<div className="flex flex-wrap gap-2"><button type="button" className="rounded border border-white/40 p-2" onClick={()=>void claim()}>{ru?"Повторить":"Erneut versuchen"}</button><button type="button" className="rounded border border-white/40 p-2" onClick={dismissClaim}>{ru?"Закрыть":"Schließen"}</button></div>}
   </DialogContent>
  </Dialog>
  <AuthModal open={auth} initialMode="register" jardinIntent onClose={()=>{setAuth(false);void claim(false)}} />
