@@ -1,0 +1,61 @@
+export type JardinMailProduct = { id: number; brand: string; name: string; image: string };
+export type JardinMailOptions = {
+  code: string;
+  percentage: 5 | 10 | 15;
+  origin: string;
+  products?: JardinMailProduct[];
+  unsubscribeUrl?: string;
+  test?: boolean;
+  testCopyUrl?: string;
+};
+
+const esc = (s: string) => s.replace(/[&<>"']/g, c => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+})[c]!);
+const productImage = (image: string) => {
+  try {
+    const url = new URL(image);
+    return url.protocol === "https:" && url.hostname === "thgjecpmxhqwfoknvjiu.supabase.co" && !url.port && !url.username && !url.password
+      && url.pathname.startsWith("/storage/v1/object/public/images/") ? url.href : null;
+  } catch { return null; }
+};
+
+export function buildJardinMail({code, percentage, origin, products=[], unsubscribeUrl, test=false, testCopyUrl}: JardinMailOptions) {
+  const de = new URL("/de", origin).href;
+  const logo = new URL("/newsletter/dec-2026/logo.png", origin).href;
+  const copy = test ? testCopyUrl ?? de : `${de}/jardin-gutschein`;
+  const selected = (test || unsubscribeUrl ? products : [])
+    .filter(p=>Number.isSafeInteger(p.id) && p.id>0 && productImage(p.image)).slice(0,4);
+  const subject = `${test ? "EURO PERFUME – Test: " : "EURO PERFUME – "}Dein ${percentage} %-Gutschein`;
+  const terms = "Einmalig in deinem Kundenkonto einlösbar. Ohne Ablaufdatum. Nur für regulär bepreiste Artikel, nicht für Versand, reduzierte Artikel oder Angebote mit Zugabe. Nicht mit anderen Gutscheinen oder Punkten kombinierbar.";
+  const notice = test ? "Testmail · Der Beispielcode ist nicht einlösbar." : "";
+  const tile = (p: JardinMailProduct) => `<td class="tile" width="50%" valign="top" style="width:50%;padding:0 6px 20px;text-align:center">
+    <a href="${de}/product/${p.id}" style="color:#272925;text-decoration:none;display:block">
+    <img src="${esc(productImage(p.image)!)}" alt="${esc(p.name.trim())}" width="248" style="display:block;width:100%;max-width:248px;height:auto;aspect-ratio:1/1;object-fit:contain;background:#fff;border:0;margin:0 auto 12px;color:#272925">
+    <span style="display:block;font:10px/1.4 Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;color:#565951">${esc(p.brand.trim())}</span>
+    <span style="display:block;padding-top:4px;font:17px/1.2 Georgia,serif;color:#272925">${esc(p.name.trim())}</span></a></td>`;
+  const rows = Array.from({length:Math.ceil(selected.length/2)}, (_, i)=>
+    `<tr>${tile(selected[i*2])}${selected[i*2+1] ? tile(selected[i*2+1]) : '<td width="50%"></td>'}</tr>`).join("");
+  const picks = rows ? `<tr><td class="picks" style="padding:24px 24px 8px;text-align:center;background:#f6f3eb" bgcolor="#f6f3eb"><p style="font:10px/1.4 Arial,sans-serif;letter-spacing:2px;color:#606557;margin:0 0 7px">EURO PERFUME EDIT</p><h2 style="margin:0 0 18px;font:30px/1.12 Georgia,serif;color:#272925">Beliebte Düfte</h2><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;table-layout:fixed;margin:0 auto">${rows}</table></td></tr>` : "";
+  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title><style>@media(max-width:480px){.hero{padding:26px 15px!important}.picks{padding-left:12px!important;padding-right:12px!important}.tile{padding-left:4px!important;padding-right:4px!important}.amount{font-size:73px!important}}a:focus-visible{outline:2px solid #b49b69;outline-offset:3px}</style></head>
+<body style="margin:0;padding:0;background:#ebe8e1"><table role="presentation" bgcolor="#ebe8e1" cellspacing="0" cellpadding="0" width="100%"><tr><td align="center" style="padding:12px 8px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#f6f3eb;border:1px solid #dcd7c9">
+<tr><td style="padding:20px;text-align:center;background:#f6f3eb" bgcolor="#f6f3eb"><a href="${de}" style="color:#272925;text-decoration:none"><img src="${esc(logo)}" alt="EURO PERFUME" width="204" height="41" style="border:0;display:block;width:204px;max-width:100%;height:auto;margin:auto;color:#272925;letter-spacing:3px"></a></td></tr>
+<tr><td class="hero" style="padding:33px 30px 34px;text-align:center;background:#192a23;color:#f9f4e7" bgcolor="#192a23">
+<p style="margin:0 0 7px;font:11px/1.4 Arial,sans-serif;letter-spacing:3px;color:#e3cda4">JARDIN DES PARFUMS</p>
+<h1 class="amount" style="margin:0;font:84px/1 Georgia,serif;color:#f9f4e7">${percentage}<span style="font-size:.64em"> %</span></h1>
+<p style="margin:7px 0 18px;font:19px/1.25 Georgia,serif;color:#f9f4e7">Dein persönlicher Duftvorteil</p>
+<table role="presentation" cellspacing="0" cellpadding="0" align="center" style="margin:0 auto"><tr><td align="center" bgcolor="#f9f4e7" style="background-color:#f9f4e7;padding:10px 14px;color:#192a23;border:1px solid #e3cda4;font-family:Courier New,monospace;font-size:14px;line-height:20px;font-weight:bold;letter-spacing:.3px;white-space:nowrap">${esc(code)}</td></tr></table>
+<p style="margin:10px 0 0"><a href="${esc(copy)}" style="color:#f9f4e7;font:14px/1.4 Arial,sans-serif;text-decoration:underline">Code kopieren</a></p>
+</td></tr>
+<tr><td style="padding:19px 21px 17px;text-align:center;background:#f6f3eb;color:#272925" bgcolor="#f6f3eb"><p style="margin:0 auto 14px;max-width:390px;font:15px/1.5 Arial,sans-serif">Du hast einen Schmetterling gefangen. Gib deinen Code im Warenkorb ein, wenn du deinen nächsten Duft gefunden hast.</p>
+<table role="presentation" align="center" cellspacing="0" cellpadding="0" style="margin:0 auto"><tr><td bgcolor="#232a24" style="background:#232a24;text-align:center"><a href="${de}" style="font:600 14px/20px Arial,sans-serif;color:#fff;text-decoration:none;display:inline-block;padding:11px 26px">Jetzt shoppen</a></td></tr></table>
+<p style="max-width:420px;margin:12px auto 0;font:12px/1.45 Arial,sans-serif;color:#51564e">${terms}</p>${notice ? `<p style="margin:8px 0 0;font:12px/1.4 Arial,sans-serif;color:#51564e">${notice}</p>` : ""}</td></tr>
+${picks}
+<tr><td style="padding:17px 18px 22px;text-align:center;border-top:1px solid #dcd7c9;color:#51564e;font:12px/1.5 Arial,sans-serif;background:#f6f3eb" bgcolor="#f6f3eb"><p style="margin:0 0 7px;letter-spacing:2px;font-weight:bold;color:#272925">EURO PERFUME</p><a style="color:#51564e" href="${de}/impressum">Impressum</a> &nbsp;·&nbsp; <a style="color:#51564e" href="${de}/data-protection">Datenschutz</a>${unsubscribeUrl && selected.length ? ` &nbsp;·&nbsp; <a style="color:#51564e" href="${esc(unsubscribeUrl)}">Newsletter abbestellen</a>` : ""}</td></tr></table></td></tr></table></body></html>`;
+  const text = [`Jardin des Parfums · ${percentage} % Rabatt`, `Dein Code: ${code}`, `Code kopieren: ${copy}`, `Jetzt shoppen: ${de}`, terms, notice,
+    ...(selected.length ? ["Beliebte Düfte:", ...selected.map(p=>`${p.brand.trim()} · ${p.name.trim()} — ${de}/product/${p.id}`)] : []),
+    `Impressum: ${de}/impressum`, `Datenschutz: ${de}/data-protection`,
+    ...(unsubscribeUrl && selected.length ? [`Newsletter abbestellen: ${unsubscribeUrl}`] : []),
+  ].filter(Boolean).join("\n");
+  return {subject, html, text};
+}

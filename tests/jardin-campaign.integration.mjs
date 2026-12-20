@@ -4,17 +4,18 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import { createRequire } from "node:module";
 import { PGlite } from "@electric-sql/pglite";
 import ts from "typescript";
+import {buildJardinMail} from "../src/shared/lib/jardin-mail.ts";
 
 const requireLocal=createRequire(import.meta.url);
 const sql=await PGlite.create();
 await sql.exec(`
   CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
   CREATE TABLE public."User" (id int PRIMARY KEY,email text NOT NULL, verified timestamptz);
-  CREATE TABLE public."AccountConsent" ("userId" int PRIMARY KEY,locale text);
+  CREATE TABLE public."AccountConsent" ("userId" int PRIMARY KEY,locale text,"marketingConfirmedAt" timestamptz,"marketingWithdrawnAt" timestamptz);
   CREATE TABLE public."PromoCode" (code text PRIMARY KEY,discount int,"isActive" bool,disposable bool,"expiresAt" timestamptz);
   CREATE TABLE public."CouponPolicy" (code text PRIMARY KEY,kind text,"perUserLimit" int,"globalLimit" int,"endsAt" timestamptz);
   INSERT INTO public."User" SELECT i,'u'||i||'@example.test',CASE WHEN i IN (1,68) THEN NULL ELSE now() END FROM generate_series(1,70) i;
-  INSERT INTO public."AccountConsent" VALUES(1,'ru');
+  INSERT INTO public."AccountConsent" ("userId",locale) VALUES(1,'ru');
 `);
 await sql.exec(fs.readFileSync("supabase/migrations/20261220130500_jardin_campaign.sql","utf8"));
 const sqlTag=(chunks)=>chunks.map((s,i)=>i===0?s:`$${i}${s}`).join("");
@@ -30,6 +31,8 @@ const source=fs.readFileSync("src/shared/server-lib/jardin-campaign.ts","utf8");
 const out=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 new Function("require","module","exports",out)(name=>{
   if(name==="server-only")return {};
+  if(name==="../lib/jardin-mail")return {buildJardinMail};
+  if(name==="./marketing-optout")return {marketingOptOutToken:()=>{throw new Error("No campaign marketing signer in isolated fixture");}};
   if(name==="@/prisma/prisma-client")return {prisma};
   if(name==="node:crypto")return {createHash,randomBytes,randomInt};
   return requireLocal(name);
@@ -60,6 +63,7 @@ const provider=new Map();
 globalThis.fetch=async (url,options)=>{
   assert.equal(url,"https://api.resend.com/emails");
   const key=options.headers["Idempotency-Key"];
+  assert(JSON.parse(options.body).html.includes("Code kopieren"));
   const previous=provider.get(key);
   if(!previous){
     provider.set(key,options.body);
@@ -84,11 +88,12 @@ try{
 }
 for(let i=2;i<=65;i++)assert.equal((await claim(i,false)).status,"awarded");
 assert.deepEqual(await claim(66,false),{status:"sold-out"});
-const {rows}=await sql.query('SELECT a.user_id,a.percentage,a.code,p."expiresAt" AS expires,c."endsAt" AS ends,m.body,m.subject,m.captured_at,m.accepted_at,m.provider_id FROM europerfume_internal.jardin_award a JOIN europerfume_internal.jardin_outbox m USING(user_id) JOIN public."PromoCode" p ON p.code=a.code JOIN public."CouponPolicy" c ON c.code=a.code');
+const {rows}=await sql.query('SELECT a.user_id,a.percentage,a.code,p."expiresAt" AS expires,c."endsAt" AS ends,m.body,m.html,m.subject,m.captured_at,m.accepted_at,m.provider_id FROM europerfume_internal.jardin_award a JOIN europerfume_internal.jardin_outbox m USING(user_id) JOIN public."PromoCode" p ON p.code=a.code JOIN public."CouponPolicy" c ON c.code=a.code');
 const counts={5:0,10:0,15:0};
 for(const r of rows){
   counts[r.percentage]++;
-  assert(r.body.includes(r.code));
+  if(r.user_id===2){ assert.equal(r.body,""); assert.equal(r.html,""); }
+  else {assert(r.body.includes(r.code)); assert(r.html.includes(r.code));}
   assert(new RegExp(r.percentage+" ?%").test(r.subject));
   if(r.user_id===2){
     assert.equal(r.captured_at,null);

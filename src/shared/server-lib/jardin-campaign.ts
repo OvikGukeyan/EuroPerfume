@@ -2,6 +2,8 @@ import "server-only";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/prisma/prisma-client";
+import { buildJardinMail } from "../lib/jardin-mail";
+import { marketingOptOutToken } from "./marketing-optout";
 
 type Percentage = 5 | 10 | 15;
 type Settings = { mode: "staging" | "live"; origin: string };
@@ -34,13 +36,13 @@ export async function saveJardinSignupIntent(tx: Db,userId: number) {
     VALUES (${userId}) ON CONFLICT (user_id) DO NOTHING`;
 }
 
-export async function claimJardinAward(userId: number, viaSignup: boolean, requestedLocale: string | null = null): Promise<ClaimResult> {
+export async function claimJardinAward(userId: number, viaSignup: boolean, _requestedLocale: string | null = null): Promise<ClaimResult> {
   const cfg = jardinSettings();
   if (!cfg) return {status:"disabled"};
   if (!Number.isSafeInteger(userId) || userId < 1) return {status:"verify-email"};
   const result = await prisma.$transaction(async tx => {
-    const [user] = await tx.$queryRaw<{email:string; verified: Date|null; locale: string|null}[]>`
-      SELECT u.email, u.verified, c.locale FROM public."User" u
+    const [user] = await tx.$queryRaw<{email:string; verified: Date|null; opted_in:boolean}[]>`
+      SELECT u.email, u.verified, (c."marketingConfirmedAt" IS NOT NULL AND c."marketingWithdrawnAt" IS NULL) AS opted_in FROM public."User" u
       LEFT JOIN public."AccountConsent" c ON c."userId"=u.id WHERE u.id=${userId} FOR UPDATE OF u`;
     if (!user?.verified) return {status:"verify-email"} as const;
     if (viaSignup) {
@@ -72,26 +74,36 @@ export async function claimJardinAward(userId: number, viaSignup: boolean, reque
     await tx.couponPolicy.create({data:{code,kind:`JARDIN:${userId}`,perUserLimit:1,globalLimit:1,endsAt:null}});
     await tx.$executeRaw`INSERT INTO europerfume_internal.jardin_award (user_id,percentage,code)
       VALUES (${userId},${tier.percentage},${code})`;
-    const locale = (user.locale ?? requestedLocale)==="ru"?"ru":"de";
-    const message = buildJardinMessage({locale,percentage:tier.percentage,code},cfg.origin);
-    await tx.$executeRaw`INSERT INTO europerfume_internal.jardin_outbox (user_id,recipient,locale,subject,body)
-      VALUES (${userId},${user.email},${locale},${message.subject},${message.text})`;
+    const message = buildJardinMail({percentage:tier.percentage,code,origin:cfg.origin});
+    let enriched = null;
+    if (user.opted_in) {
+      let unsubscribeUrl: string | null = null;
+      try {
+        unsubscribeUrl = `${cfg.origin}/de/newsletter/leave?token=${encodeURIComponent(marketingOptOutToken(userId))}`;
+      } catch { /* No valid opt-out link: still deliver the earned code without recommendations. */ }
+      if (unsubscribeUrl) {
+        const products = await tx.$queryRaw<{id:number;name:string;brand:string;image:string}[]>`
+          SELECT p.id,p.name,b.name AS brand,p."imageUrl"[1] AS image
+          FROM public."Product" p JOIN public."Brand" b ON b.id=p."brandId"
+          JOIN public."ProductGroup" g ON g.id=p."productGroupId"
+          WHERE p.id IN (92,184,369,389)
+          AND p.available AND p."isBestseller" AND p."bottleParentId" IS NULL AND g."onTap"
+          AND (p."discountPrice" IS NULL OR p."discountPrice"=0) AND NOT p."promotionExcluded"
+          AND (p."dayOfferEndsAt" IS NULL OR p."dayOfferEndsAt"<=now())
+          AND COALESCE(p."imageUrl"[1],'')<>''
+          ORDER BY p.id`;
+        if (products.length) enriched = buildJardinMail({percentage:tier.percentage,code,origin:cfg.origin,products,unsubscribeUrl});
+      }
+    }
+    await tx.$executeRaw`INSERT INTO europerfume_internal.jardin_outbox (user_id,recipient,locale,subject,body,html,promotional_body,promotional_html)
+      VALUES (${userId},${user.email},'de',${message.subject},${message.text},${message.html},${enriched?.text??null},${enriched?.html??null})`;
     return {status:"awarded",percent:tier.percentage,delivery:"queued"} as const;
   },{maxWait:5000,timeout:12000});
   if (result.status !== "awarded" || result.delivery==="sent") return result;
   return { ...result, delivery:(await dispatchJardinMail(userId,cfg).catch(()=>false)) ? "sent" : "queued" };
 }
 
-type Job = {recipient:string;subject:string;body:string};
-function buildJardinMessage(job:{locale:"de"|"ru";percentage:Percentage;code:string},origin:string) {
-  return {
-    subject:job.locale==="ru"?`EURO PERFUME — твой код на ${job.percentage}%`:`EURO PERFUME — Dein ${job.percentage} %-Gutschein`,
-    text:job.locale==="ru"
-      ? `Твоя бабочка принесла скидку ${job.percentage}%. Код: ${job.code}\nБез срока действия, на один заказ с того же аккаунта. Только на товары по полной цене; не суммируется с другими промокодами и баллами. Доставка не включена.\n${origin}/ru`
-      : `Dein Schmetterling bringt dir ${job.percentage} % Rabatt. Dein Code: ${job.code}\nOhne Ablaufdatum, einmalig im selben Konto. Nur für regulär bepreiste Artikel; nicht mit anderen Gutscheinen oder Punkten kombinierbar. Kein Rabatt auf den Versand.\n${origin}/de`
-  };
-}
-
+type Job = {recipient:string;subject:string;body:string;html:string};
 async function dispatchJardinMail(userId:number,cfg:Settings):Promise<boolean> {
   const [job] = await prisma.$queryRaw<Job[]>`
     WITH leased AS (
@@ -99,12 +111,15 @@ async function dispatchJardinMail(userId:number,cfg:Settings):Promise<boolean> {
       SET lease_until=now()+interval '2 minutes',first_attempt_at=coalesce(m.first_attempt_at,now())
       FROM europerfume_internal.jardin_award a JOIN public."PromoCode" p ON p.code=a.code
       JOIN public."User" u ON u.id=a.user_id
+      LEFT JOIN public."AccountConsent" c ON c."userId"=u.id
       WHERE m.user_id=${userId} AND m.user_id=a.user_id AND m.recipient=u.email
         AND u.verified IS NOT NULL AND p."isActive" AND (p."expiresAt" IS NULL OR p."expiresAt">now())
         AND m.accepted_at IS NULL AND m.captured_at IS NULL
         AND (m.lease_until IS NULL OR m.lease_until<now())
         AND (m.first_attempt_at IS NULL OR m.first_attempt_at>now()-interval '23 hours')
-      RETURNING m.recipient,m.subject,m.body
+      RETURNING m.recipient,m.subject,
+        CASE WHEN c."marketingConfirmedAt" IS NOT NULL AND c."marketingWithdrawnAt" IS NULL THEN coalesce(m.promotional_body,m.body) ELSE m.body END AS body,
+        CASE WHEN c."marketingConfirmedAt" IS NOT NULL AND c."marketingWithdrawnAt" IS NULL THEN coalesce(m.promotional_html,m.html) ELSE m.html END AS html
     ) SELECT * FROM leased`;
   if (!job) return false;
   if (cfg.mode==="staging") {
@@ -118,12 +133,12 @@ async function dispatchJardinMail(userId:number,cfg:Settings):Promise<boolean> {
     method:"POST",headers:{
       Authorization:`Bearer ${process.env.RESEND_API_KEY}`,"Content-Type":"application/json",
       "Idempotency-Key":`ep-jardin-${userId}-v1`
-    },body:JSON.stringify({from:sender,to:[job.recipient],subject:job.subject,text:job.body}),signal:AbortSignal.timeout(6000),
+    },body:JSON.stringify({from:sender,to:[job.recipient],subject:job.subject,text:job.body,html:job.html}),signal:AbortSignal.timeout(6000),
   });
   if(!response.ok)return false;
   const receipt:unknown=await response.json();
   if(!receipt || typeof receipt!=="object" || !("id" in receipt) || typeof receipt.id!=="string" || !receipt.id)return false;
-  await prisma.$executeRaw`UPDATE europerfume_internal.jardin_outbox SET accepted_at=now(),provider_id=${receipt.id},lease_until=NULL,recipient='',body=''
+  await prisma.$executeRaw`UPDATE europerfume_internal.jardin_outbox SET accepted_at=now(),provider_id=${receipt.id},lease_until=NULL,recipient='',body='',html='',promotional_body=NULL,promotional_html=NULL
     WHERE user_id=${userId} AND accepted_at IS NULL`;
   return true;
 }
