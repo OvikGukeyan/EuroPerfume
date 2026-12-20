@@ -56,7 +56,7 @@ export function CreateVideoSlideForm({location}:{location:string}) {
     <label className="flex flex-col gap-1">{ru?"Ссылка магазина":"Shop-Link"}<input required name="href" placeholder="/product/713" className="border rounded p-2"/></label>
     <p className="text-sm text-neutral-500">{ru?"MP4, до 20 МБ на файл. Видео запустится без звука.":"MP4, bis zu 20 MB je Datei. Das Video startet stumm."}</p>
     {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
-    <button className="rounded bg-black p-2 text-white disabled:opacity-50" disabled={busy}>{busy?(ru?"Загрузка…":"Upload…"):(ru?"Опубликовать видеослайд":"Videofolie veröffentlichen")}</button>
+    <button type="submit" className="rounded bg-black p-2 text-white disabled:opacity-50" disabled={busy}>{busy?(ru?"Загрузка…":"Upload…"):(ru?"Опубликовать видеослайд":"Videofolie veröffentlichen")}</button>
   </form>;
 }
 
