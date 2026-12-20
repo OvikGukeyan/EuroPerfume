@@ -1,7 +1,7 @@
 "use client";
 
-import { Pause, Play } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import type { VideoSlideControl } from "./storefront-ubuntu-video";
 
 import { Link } from "@/src/i18n/navigation";
 import { BRAND_REEL_ASSET, videoOfferLabel } from "@/src/shared/lib/admin-slide-link";
@@ -11,12 +11,14 @@ export function StorefrontMobileReel({
   active,
   href,
   ru,
-  onManualControl,
+  controlRef,
+  onPlaybackChange,
 }: {
   active: boolean;
   href?: string;
   ru: boolean;
-  onManualControl: () => void;
+  controlRef: MutableRefObject<VideoSlideControl | null>;
+  onPlaybackChange: (playing: boolean) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -25,7 +27,6 @@ export function StorefrontMobileReel({
   const [onScreen, setOnScreen] = useState(false);
   const [pageVisible, setPageVisible] = useState(false);
   const [reduced, setReduced] = useState(false);
-  const [playing, setPlaying] = useState(false);
   const [showFrame, setShowFrame] = useState(false);
 
   const play = useCallback((autoplay: boolean) => {
@@ -42,8 +43,8 @@ export function StorefrontMobileReel({
       media.preload = "auto";
       media.src = BRAND_REEL_ASSET;
     }
-    void media.play().catch(() => setPlaying(!media.paused));
-  }, []);
+    void media.play().catch(() => { if (active) onPlaybackChange(!media.paused); });
+  }, [active, onPlaybackChange]);
 
   useEffect(() => {
     const phone = window.matchMedia(MOBILE_STOREFRONT_REEL);
@@ -98,19 +99,26 @@ export function StorefrontMobileReel({
     };
   }, [mobile]);
 
-  const toggle = () => {
-    const media = video.current;
-    if (!media) return;
-    onManualControl();
-    if (media.paused) {
-      wantsPlayback.current = true;
-      play(false);
-    } else {
-      wantsPlayback.current = false;
-      media.autoplay = false;
-      media.pause();
-    }
-  };
+  useEffect(() => {
+    if (!active || !mobile) return;
+    const playOrPause: VideoSlideControl = (shouldPlay) => {
+      const media = video.current;
+      if (!media) return;
+      wantsPlayback.current = shouldPlay;
+      if (shouldPlay) play(false);
+      else {
+        media.autoplay = false;
+        media.pause();
+      }
+    };
+    controlRef.current = playOrPause;
+    return () => {
+      if (controlRef.current === playOrPause) {
+        controlRef.current = null;
+        onPlaybackChange(false);
+      }
+    };
+  }, [active, mobile, controlRef, onPlaybackChange, play]);
 
   return (
     <>
@@ -118,23 +126,14 @@ export function StorefrontMobileReel({
         {mobile && (
           <video ref={video} muted playsInline loop preload="none" tabIndex={-1}
             data-frame={showFrame}
-            onPlay={() => setPlaying(true)}
-            onPlaying={() => setShowFrame(true)}
-            onPause={() => setPlaying(false)}
-            onError={() => { setPlaying(false); setShowFrame(false); }} />
+            onPlaying={() => { setShowFrame(true); if (active) onPlaybackChange(true); }}
+            onPause={() => { if (active) onPlaybackChange(false); }}
+            onError={() => { setShowFrame(false); if (active) onPlaybackChange(false); }} />
         )}
       </div>
       {mobile && href && <Link href={href} prefetch={false} tabIndex={active ? undefined : -1} className="storefront-ubuntu-link">
         <span>{videoOfferLabel(ru)}</span>
       </Link>}
-      {mobile && active && (
-        <button type="button" className="storefront-reel-toggle" onClick={toggle}
-          aria-label={playing
-            ? (ru ? "Поставить видео на паузу" : "Video pausieren")
-            : (ru ? "Воспроизвести видео" : "Video abspielen")}>
-          {playing ? <Pause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
-        </button>
-      )}
     </>
   );
 }

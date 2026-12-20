@@ -179,7 +179,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   }, []);
   const [api,setApi] = useState<CarouselApi>();
   const [selected,setSelected] = useState(0);
-  const videoSelected = (hasUbuntu && selected === ubuntuIndex) || managedTimingKey.split(",").some(index => index !== "" && Number(index) === selected);
+  const videoSelected = (hasMobileReel && selected === videoStart) || (hasUbuntu && selected === ubuntuIndex) || managedTimingKey.split(",").some(index => index !== "" && Number(index) === selected);
   const controlsPlaying = playing || (videoSelected && videoPlaying);
   const layout = useRef<{ hasReel: boolean; hasUbuntu: boolean; index: number; timingKey:string } | null>(null);
   const timingKey=[Number(showJardin),Number(hasMobileReel),Number(hasUbuntu),managedTimingKey].join(":");
@@ -259,7 +259,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
         </StorefrontSlide>}
         {hasMobileReel && <StorefrontSlide key="storefront-brand-reel" isReel
           reelLabel={locale === "ru" ? "Видео EURO PERFUME" : "EURO PERFUME Video"}>
-          <StorefrontMobileReel href={brandLink} active={selected === videoStart} ru={locale === "ru"} onManualControl={stopSlideRotation} />
+          <StorefrontMobileReel href={brandLink} active={selected === videoStart} ru={locale === "ru"} controlRef={activeVideoControl} onPlaybackChange={setVideoPlaying} />
         </StorefrontSlide>}
         {hasUbuntu && ubuntuSource && <StorefrontSlide key="storefront-ubuntu-unboxing"
           reelLabel={locale === "ru" ? "Распаковка Ubuntu" : "Ubuntu-Unboxing"}>
