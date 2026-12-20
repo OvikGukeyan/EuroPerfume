@@ -367,7 +367,7 @@
 @media(prefers-reduced-motion:reduce){.storefront-slide-dot span{transition:none}}
 
 /* The owned portrait reel has its own first slide on phones. */
-.storefront-mobile-reel,.storefront-reel-toggle{display:none}
+.storefront-mobile-reel{display:none}
 @media(min-width:768px){.storefront-carousel .storefront-slide--mobile-reel{display:none}}
 @media(max-width:767px){
   .storefront-mobile-reel{
@@ -383,13 +383,6 @@
     content:"";position:absolute;inset:0;
     background:linear-gradient(180deg,#110e1755,transparent 26%,transparent 74%,#130d1780);
   }
-  .storefront-reel-toggle{
-    display:grid;place-items:center;position:absolute;z-index:10;right:12px;bottom:10px;
-    width:44px;height:44px;border:1px solid #ffffffb3;border-radius:50%;
-    color:#fff;background:#161616b3;touch-action:manipulation;
-  }
-  .storefront-reel-toggle:focus-visible{outline:2px solid #fff;outline-offset:3px}
-  .storefront-carousel--lead:has(.storefront-reel-toggle) .storefront-slide-autoplay{display:none}
 }
 
 /* Shared mobile composition for every PromotionHero campaign. */
