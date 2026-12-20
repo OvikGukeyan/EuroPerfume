@@ -14,8 +14,10 @@ assert.equal((carusel.match(/<CarouselItem\b/g) ?? []).length, 1, "Only the shar
 assert.equal((carusel.match(/<StorefrontSlide\b/g) ?? []).length, 8, "All current slide types including Jardin and Ubuntu use the shared frame");
 assert.doesNotMatch(carusel, /ResizeObserver|viewport\.style\.height|storefront-mobile-promo-height/);
 assert.doesNotMatch(gift, /aspect-ratio|height:var\(--storefront-hero-height\)/);
-assert.match(carusel, /<PersianGoldHero active=\{selected === Number\(lead\) \+ videoStart \+ Number\(hasMobileReel\)\}/);
-assert.match(carusel, /<StorefrontSlide key="storefront-ubuntu-unboxing"/);
+assert.match(carusel, /<PersianGoldHero active=\{selected === Number\(showUbuntu\) \+ videoStart \+ Number\(hasMobileReel\)\}/);
+assert.match(carusel, /showUbuntu && <StorefrontSlide key="storefront-ubuntu-unboxing"/);
+assert.match(carusel, /const showUbuntu = hasMobileReel/);
+assert.match(carusel, /return phone && index === videoStart \+ 1 \? 50000 : 6000/);
 assert.match(carusel, /showJardin && <StorefrontSlide key="jardin-campaign"/);
 assert.match(carusel, /const videoStart = Number\(showJardin\)/);
 assert.ok(carusel.indexOf('key="jardin-campaign"') < carusel.indexOf('key="storefront-ubuntu-unboxing"'));

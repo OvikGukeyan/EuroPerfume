@@ -124,7 +124,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
       return snaps.map((_, index) => {
         if (showJardin && index === 0) return 16000;
         if (phone && index === videoStart) return 12000;
-        return index === videoStart + Number(phone) ? 50000 : 6000;
+        return phone && index === videoStart + 1 ? 50000 : 6000;
       });
     },
     playOnInit: false, stopOnInteraction: true, stopOnFocusIn: true, stopOnMouseEnter: true,
@@ -144,6 +144,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   const layout = useRef<{ hasReel: boolean; index: number } | null>(null);
   const viewport = useSyncExternalStore(watchPhone, readViewport, () => initialMobile ? "mobile" : "unknown");
   const hasMobileReel = lead && viewport === "mobile";
+  const showUbuntu = hasMobileReel;
   const locale = useLocale();
   const language = locale === "de" ? Languages.DE : Languages.RU;
   
@@ -156,22 +157,23 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   const featured=dayFragrances.find(f=>dayOfferActive({dayOfferStartsAt:f.startsAt,dayOfferEndsAt:f.endsAt},now));
   const showDay=Boolean(featured);
   const showBlackFriday = blackFriday && blackFridayBannerVisible(now);
-  const featuredCount=Number(lead)+Number(showJardin)+promotions.length+(showDay?1:0)+(showBlackFriday?1:0)+(showGift?1:0);
+  const featuredCount=Number(showUbuntu)+Number(showJardin)+promotions.length+(showDay?1:0)+(showBlackFriday?1:0)+(showGift?1:0);
   const slideCount = featuredCount + visibleSlides.length + Number(hasMobileReel);
   useLayoutEffect(() => {
     if (!lead || !api || viewport === "unknown" || slideCount === 0) return;
     const previous = layout.current;
     if (previous?.hasReel === hasMobileReel) return;
-    // Start a fresh phone at the reel; if resizing, keep the same product
-    // under the new index, with the first offer replacing a removed reel.
-    const productIndex = previous ? previous.index - Number(previous.hasReel) : 0;
-    const nextIndex = previous
-      ? Math.min(slideCount - 1, Math.max(0, productIndex) + (productIndex >= 0 ? Number(hasMobileReel) : 0))
-      : 0;
+    // Both videos are phone-only. Keep Jardin or the equivalent offer
+    // across a resize, and move to the first offer if a video disappears.
+    let nextIndex = previous?.index ?? 0;
+    if (previous && previous.index >= videoStart) {
+      nextIndex = videoStart + Math.max(0, previous.index - videoStart - 2 * Number(previous.hasReel)) + 2 * Number(hasMobileReel);
+    }
+    nextIndex = Math.min(slideCount - 1, nextIndex);
     layout.current = { hasReel: hasMobileReel, index: nextIndex };
     api.reInit({ startIndex: nextIndex });
     setSelected(nextIndex);
-  }, [api, hasMobileReel, lead, slideCount, viewport]);
+  }, [api, hasMobileReel, lead, slideCount, videoStart, viewport]);
   useEffect(()=>{
     if(!api) return;
     const update = () => {
@@ -229,11 +231,11 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
           reelLabel={locale === "ru" ? "Видео EURO PERFUME" : "EURO PERFUME Video"}>
           <StorefrontMobileReel active={selected === videoStart} ru={locale === "ru"} onManualControl={stopSlideRotation} />
         </StorefrontSlide>}
-        {lead && <StorefrontSlide key="storefront-ubuntu-unboxing"
+        {showUbuntu && <StorefrontSlide key="storefront-ubuntu-unboxing"
           reelLabel={locale === "ru" ? "Распаковка Ubuntu" : "Ubuntu-Unboxing"}>
           <StorefrontUbuntuVideo active={selected === videoStart + Number(hasMobileReel)} ru={locale === "ru"} onManualControl={stopSlideRotation} />
         </StorefrontSlide>}
-        {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero active={selected === Number(lead) + videoStart + Number(hasMobileReel)}/></StorefrontSlide>}
+        {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero active={selected === Number(showUbuntu) + videoStart + Number(hasMobileReel)}/></StorefrontSlide>}
         {showBlackFriday && <StorefrontSlide key="black-friday-2026"><BlackFridayHero/></StorefrontSlide>}
         {showDay && featured && <StorefrontSlide key="fragrance-week"><FragranceDayHero offer={featured}/></StorefrontSlide>}
         {promotions.map((promotion)=>(
