@@ -13,17 +13,25 @@ await sql.exec(`
   CREATE TABLE public."User" (id int PRIMARY KEY,email text NOT NULL, verified timestamptz);
   CREATE TABLE public."AccountConsent" ("userId" int PRIMARY KEY,locale text,"marketingConfirmedAt" timestamptz,"marketingWithdrawnAt" timestamptz);
   CREATE TABLE public."PromoCode" (code text PRIMARY KEY,discount int,"isActive" bool,disposable bool,"expiresAt" timestamptz);
-  CREATE TABLE public."CouponPolicy" (code text PRIMARY KEY,kind text,"perUserLimit" int,"globalLimit" int,"endsAt" timestamptz);
+  CREATE TABLE public."CouponPolicy" (
+    code text PRIMARY KEY,kind text NOT NULL,"perUserLimit" int NOT NULL,
+    "globalLimit" int,"endsAt" timestamptz,"validDaysAfterVerification" int,
+    CONSTRAINT "CouponPolicy_kind_check" CHECK (
+      kind IN ('WELCOME','PER_ACCOUNT','UNLIMITED') OR
+      (code ~ '^EPDEC10-[0-9A-F]{20}$' AND kind ~ '^SUBSCRIBER:[1-9][0-9]*$')
+    )
+  );
   INSERT INTO public."User" SELECT i,'u'||i||'@example.test',CASE WHEN i IN (1,68) THEN NULL ELSE now() END FROM generate_series(1,70) i;
   INSERT INTO public."AccountConsent" ("userId",locale) VALUES(1,'ru');
 `);
 await sql.exec(fs.readFileSync("supabase/migrations/20261220130500_jardin_campaign.sql","utf8"));
+await sql.exec(fs.readFileSync("supabase/migrations/20261220132000_jardin_coupon_policy_kind.sql","utf8"));
 const sqlTag=(chunks)=>chunks.map((s,i)=>i===0?s:`$${i}${s}`).join("");
 const adapter=(db)=>({
   $queryRaw:(q,...v)=>db.query(sqlTag(q),v).then(r=>r.rows),
   $executeRaw:(q,...v)=>db.query(sqlTag(q),v).then(r=>r.affectedRows),
   promoCode:{create:({data:d})=>db.query('INSERT INTO public."PromoCode" VALUES ($1,$2,$3,$4,$5)',[d.code,d.discount,d.isActive,d.disposable,d.expiresAt])},
-  couponPolicy:{create:({data:d})=>db.query('INSERT INTO public."CouponPolicy" VALUES ($1,$2,$3,$4,$5)',[d.code,d.kind,d.perUserLimit,d.globalLimit,d.endsAt])},
+  couponPolicy:{create:({data:d})=>db.query('INSERT INTO public."CouponPolicy" (code,kind,"perUserLimit","globalLimit","endsAt") VALUES ($1,$2,$3,$4,$5)',[d.code,d.kind,d.perUserLimit,d.globalLimit,d.endsAt])},
 });
 const prisma={...adapter(sql),$transaction:fn=>sql.transaction(tx=>fn(adapter(tx)))};
 const module={exports:{}};
