@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Link } from "@/src/i18n/navigation";
 
 import { UBUNTU_VIDEO_ASSET } from "@/src/shared/lib/slide-video";
@@ -11,7 +11,7 @@ export type VideoSlideControl = (play: boolean) => void;
 export function StorefrontUbuntuVideo({active, ru, controlRef, onPlaybackChange, source, href = "/product/713"}: {
   active: boolean;
   ru: boolean;
-  controlRef: RefObject<VideoSlideControl | null>;
+  controlRef: MutableRefObject<VideoSlideControl | null>;
   onPlaybackChange: (playing: boolean) => void;
   source: string;
   href?: string;
