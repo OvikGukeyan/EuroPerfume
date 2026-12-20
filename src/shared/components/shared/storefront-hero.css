@@ -542,3 +542,11 @@
  .storefront-carousel--offers .storefront-slide-frame > section.promo-editorial{padding-top:26px}
  .storefront-carousel--offers .promo-editorial-products{--stage-height:clamp(94px,31vw,156px)}
 }
+
+/* Admin videos are authored as two device-appropriate clips. */
+.storefront-ubuntu[data-managed=true]{background:#1b201a}
+.storefront-ubuntu[data-managed=true]::before{display:none}
+.storefront-ubuntu[data-managed=true] video{object-fit:cover}
+@media (min-width:768px){
+ .storefront-ubuntu[data-managed=true] .storefront-ubuntu-link span{width:auto;height:auto;clip:auto;margin:0;padding:10px 18px;bottom:72px;left:50%;transform:translateX(-50%);border-radius:999px;background:#fbf5eb;color:#27221f;font-size:14px;font-weight:600}
+}

@@ -2,6 +2,7 @@
 import "./storefront-hero.css";
 import { MOBILE_STOREFRONT_REEL, StorefrontMobileReel } from "./storefront-mobile-reel";
 import { StorefrontUbuntuVideo } from "./storefront-ubuntu-video";
+import { isManagedVideoSlide, slideVideoForDevice, ubuntuVideoForDevice, UBUNTU_VIDEO_SLOT, VIDEO_SLIDE_PREFIX } from "@/src/shared/lib/slide-video";
 import { JardinHero } from "./jardin-hero";
 import { PersianGoldHero } from "./persian-gold-hero";
 import { BlackFridayHero } from "./black-friday-hero";
@@ -117,18 +118,44 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
     };
   }, [persianGoldGift, giftExhausted]);
   const showGift = persianGoldGift && !giftExhausted;
+  const viewport = useSyncExternalStore(watchPhone, readViewport, () => initialMobile ? "mobile" : "unknown");
+  const isMobile = viewport === "mobile";
+  const hasMobileReel = lead && isMobile;
+  const locale = useLocale();
+  const language = locale === "de" ? Languages.DE : Languages.RU;
+  const ubuntuSlot = slides.find(slide => slide.name === UBUNTU_VIDEO_SLOT && slide.location === 1);
+  const ubuntuImage = ubuntuSlot?.images.find(image => image.language === language);
+  const ubuntuSource = ubuntuVideoForDevice(viewport,ubuntuSlot ? ubuntuImage ?? null : undefined);
+  const hasUbuntu = lead && Boolean(ubuntuSource);
+  const ubuntuIndex = videoStart + Number(hasMobileReel);
+  const now = useDayOfferClock([{dayOfferStartsAt:BLACK_FRIDAY.bannerStartsAt,dayOfferEndsAt:BLACK_FRIDAY.endsAt},...slides.map(s=>({dayOfferStartsAt:s.visibleFrom,dayOfferEndsAt:s.visibleUntil})),...dayFragrances.map(f=>({dayOfferStartsAt:f.startsAt,dayOfferEndsAt:f.endsAt}))]);
+  const visibleSlides = slides.filter(slide =>
+    slide.name !== UBUNTU_VIDEO_SLOT &&
+    (!slide.visibleFrom || new Date(slide.visibleFrom).getTime() <= now) &&
+    (!slide.visibleUntil || new Date(slide.visibleUntil).getTime() > now) &&
+    slide.images.some(image => image.language === language && (isManagedVideoSlide(slide.name)
+      ? slideVideoForDevice(viewport,image)
+      : (image.mobileImg || image.desctopImg))),
+  );
+  const featured=dayFragrances.find(f=>dayOfferActive({dayOfferStartsAt:f.startsAt,dayOfferEndsAt:f.endsAt},now));
+  const showDay=Boolean(featured);
+  const showBlackFriday = blackFriday && blackFridayBannerVisible(now);
+  const featuredCount=Number(hasUbuntu)+Number(showJardin)+promotions.length+(showDay?1:0)+(showBlackFriday?1:0)+(showGift?1:0);
+  const slideCount = featuredCount + visibleSlides.length + Number(hasMobileReel);
+  const managedTimingKey=visibleSlides.flatMap((slide,index)=>isManagedVideoSlide(slide.name)
+    ? [featuredCount + Number(hasMobileReel) + index] : []).join(",");
   const autoplayPlugin = useMemo(() => Autoplay({
     delay: (snaps) => {
-      if (!lead) return snaps.map(() => 6000);
-      const phone = window.matchMedia(MOBILE_STOREFRONT_REEL).matches;
+      const managedTiming=new Set(managedTimingKey ? managedTimingKey.split(",").map(Number) : []);
       return snaps.map((_, index) => {
         if (showJardin && index === 0) return 16000;
-        if (phone && index === videoStart) return 12000;
-        return phone && index === videoStart + 1 ? 50000 : 6000;
+        if (hasMobileReel && index === videoStart) return 12000;
+        if (hasUbuntu && index === ubuntuIndex) return 50000;
+        return managedTiming.has(index) ? 24000 : 6000;
       });
     },
     playOnInit: false, stopOnInteraction: true, stopOnFocusIn: true, stopOnMouseEnter: true,
-  }), [lead, showJardin, videoStart]);
+  }), [showJardin, videoStart, hasMobileReel, hasUbuntu, ubuntuIndex, managedTimingKey]);
   const [motionAllowed, setMotionAllowed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [requestedPlayback, setRequestedPlayback] = useState<boolean | null>(null);
@@ -141,39 +168,28 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   }, []);
   const [api,setApi] = useState<CarouselApi>();
   const [selected,setSelected] = useState(0);
-  const layout = useRef<{ hasReel: boolean; index: number } | null>(null);
-  const viewport = useSyncExternalStore(watchPhone, readViewport, () => initialMobile ? "mobile" : "unknown");
-  const hasMobileReel = lead && viewport === "mobile";
-  const showUbuntu = hasMobileReel;
-  const locale = useLocale();
-  const language = locale === "de" ? Languages.DE : Languages.RU;
-  
-  const now = useDayOfferClock([{dayOfferStartsAt:BLACK_FRIDAY.bannerStartsAt,dayOfferEndsAt:BLACK_FRIDAY.endsAt},...slides.map(s=>({dayOfferStartsAt:s.visibleFrom,dayOfferEndsAt:s.visibleUntil})),...dayFragrances.map(f=>({dayOfferStartsAt:f.startsAt,dayOfferEndsAt:f.endsAt}))]);
-  const visibleSlides = slides.filter(slide =>
-    (!slide.visibleFrom || new Date(slide.visibleFrom).getTime() <= now) &&
-    (!slide.visibleUntil || new Date(slide.visibleUntil).getTime() > now) &&
-    slide.images.some(image => image.language === language && (image.mobileImg || image.desctopImg)),
-  );
-  const featured=dayFragrances.find(f=>dayOfferActive({dayOfferStartsAt:f.startsAt,dayOfferEndsAt:f.endsAt},now));
-  const showDay=Boolean(featured);
-  const showBlackFriday = blackFriday && blackFridayBannerVisible(now);
-  const featuredCount=Number(showUbuntu)+Number(showJardin)+promotions.length+(showDay?1:0)+(showBlackFriday?1:0)+(showGift?1:0);
-  const slideCount = featuredCount + visibleSlides.length + Number(hasMobileReel);
+  const layout = useRef<{ hasReel: boolean; hasUbuntu: boolean; index: number } | null>(null);
   useLayoutEffect(() => {
     if (!lead || !api || viewport === "unknown" || slideCount === 0) return;
     const previous = layout.current;
-    if (previous?.hasReel === hasMobileReel) return;
-    // Both videos are phone-only. Keep Jardin or the equivalent offer
-    // across a resize, and move to the first offer if a video disappears.
+    if (previous?.hasReel === hasMobileReel && previous.hasUbuntu === hasUbuntu) return;
     let nextIndex = previous?.index ?? 0;
     if (previous && previous.index >= videoStart) {
-      nextIndex = videoStart + Math.max(0, previous.index - videoStart - 2 * Number(previous.hasReel)) + 2 * Number(hasMobileReel);
+      const wasReel = previous.hasReel && previous.index === videoStart;
+      const wasUbuntu = previous.hasUbuntu && previous.index === videoStart + Number(previous.hasReel);
+      if (wasReel && hasMobileReel) nextIndex = videoStart;
+      else if (wasUbuntu && hasUbuntu) nextIndex = ubuntuIndex;
+      else {
+        const previousOffers = videoStart + Number(previous.hasReel) + Number(previous.hasUbuntu);
+        const nextOffers = videoStart + Number(hasMobileReel) + Number(hasUbuntu);
+        nextIndex = nextOffers + Math.max(0, previous.index - previousOffers);
+      }
     }
     nextIndex = Math.min(slideCount - 1, nextIndex);
-    layout.current = { hasReel: hasMobileReel, index: nextIndex };
+    layout.current = { hasReel: hasMobileReel, hasUbuntu, index: nextIndex };
     api.reInit({ startIndex: nextIndex });
     setSelected(nextIndex);
-  }, [api, hasMobileReel, lead, slideCount, videoStart, viewport]);
+  }, [api, hasMobileReel, hasUbuntu, lead, slideCount, ubuntuIndex, videoStart, viewport]);
   useEffect(()=>{
     if(!api) return;
     const update = () => {
@@ -231,11 +247,11 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
           reelLabel={locale === "ru" ? "Видео EURO PERFUME" : "EURO PERFUME Video"}>
           <StorefrontMobileReel active={selected === videoStart} ru={locale === "ru"} onManualControl={stopSlideRotation} />
         </StorefrontSlide>}
-        {showUbuntu && <StorefrontSlide key="storefront-ubuntu-unboxing"
+        {hasUbuntu && ubuntuSource && <StorefrontSlide key="storefront-ubuntu-unboxing"
           reelLabel={locale === "ru" ? "Распаковка Ubuntu" : "Ubuntu-Unboxing"}>
-          <StorefrontUbuntuVideo active={selected === videoStart + Number(hasMobileReel)} ru={locale === "ru"} onManualControl={stopSlideRotation} />
+          <StorefrontUbuntuVideo key={ubuntuSource} source={ubuntuSource} active={selected === ubuntuIndex} ru={locale === "ru"} onManualControl={stopSlideRotation} />
         </StorefrontSlide>}
-        {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero active={selected === Number(showUbuntu) + videoStart + Number(hasMobileReel)}/></StorefrontSlide>}
+        {showGift && <StorefrontSlide key="persian-gold-gift"><PersianGoldHero active={selected === Number(hasUbuntu) + videoStart + Number(hasMobileReel)}/></StorefrontSlide>}
         {showBlackFriday && <StorefrontSlide key="black-friday-2026"><BlackFridayHero/></StorefrontSlide>}
         {showDay && featured && <StorefrontSlide key="fragrance-week"><FragranceDayHero offer={featured}/></StorefrontSlide>}
         {promotions.map((promotion)=>(
@@ -245,6 +261,14 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
         ))}
         {visibleSlides.map((slide, index) => {
           const image = slide.images.find((item) => item.language === language);
+          if (isManagedVideoSlide(slide.name)) {
+            const source=slideVideoForDevice(viewport,image);
+            const name=slide.name.slice(VIDEO_SLIDE_PREFIX.length);
+            return source ? <StorefrontSlide key={slide.id} reelLabel={name}>
+              <StorefrontUbuntuVideo key={source} source={source} active={selected === featuredCount + Number(hasMobileReel) + index}
+                ru={locale === "ru"} href={slide.href} title={name} onManualControl={stopSlideRotation} />
+            </StorefrontSlide> : null;
+          }
           const mobile = image?.mobileImg || image?.desctopImg;
           const desktop = image?.desctopImg || mobile;
           if (!mobile) return null;

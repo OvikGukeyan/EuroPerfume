@@ -5,6 +5,8 @@ import { Button } from "..";
 import { Trash2 } from "lucide-react";
 import { Slide, SlideImage } from "@prisma/client";
 import Image from "next/image";
+import {isSlideVideo, isManagedVideoSlide, VIDEO_SLIDE_PREFIX} from "@/src/shared/lib/slide-video";
+import { VideoDeviceSettings } from "./create-video-slide-form";
 import { deleteSlide } from "@/src/app/actions";
 import { cn } from "@/src/lib/utils";
 import { CSS } from "@dnd-kit/utilities";
@@ -27,6 +29,9 @@ export const DeshboardSlide: FC<Props> = ({ className, slide }) => {
   const onClickDelete = async () => {
     deleteSlide(slide.id);
   };
+  const managed=isManagedVideoSlide(slide.name);
+  const image=slide.images[0];
+  const name=managed ? slide.name.slice(VIDEO_SLIDE_PREFIX.length) : slide.name;
   return (
     <div
       ref={setNodeRef}
@@ -38,16 +43,24 @@ export const DeshboardSlide: FC<Props> = ({ className, slide }) => {
         className
       )}
     >
-      <Image width={300} height={300} src={slide.images[0].desctopImg} alt={slide.name} />
+      {managed
+        ? <div className="grow">
+            <Title text={name} size="lg" className="font-bold" />
+            <VideoDeviceSettings target={slide.id} desktop={image?.desctopImg ?? ""} mobile={image?.mobileImg ?? ""} />
+          </div>
+        : <>
+      {image?.desctopImg && (isSlideVideo(image.desctopImg)
+        ? <video width={300} height={180} src={image.desctopImg} aria-label={name} muted playsInline preload="metadata" />
+        : <Image width={300} height={300} src={image.desctopImg} alt={name} />)}
 
-      <Title text={slide.name} size="lg" className="font-bold" />
+      <Title text={name} size="lg" className="font-bold" />
 
       <Button
         onClick={onClickDelete}
         onPointerDown={(e) => e.stopPropagation()} 
       >
         <Trash2 size={20} />
-      </Button>
+      </Button></>}
     </div>
   );
 };
