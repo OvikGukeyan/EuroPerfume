@@ -33,7 +33,7 @@ export function SlideLinkEditor({target,href,suggested}:{target:number|"ubuntu"|
       <input type="text" value={value} onChange={event=>{setValue(event.target.value);setMessage("");}}
         placeholder="/product/713" className="w-full rounded border px-3 py-2" maxLength={1500}/>
     </label>
-    {suggested && !value && <button type="button" className="mr-3 underline text-sm" onClick={()=>setValue(suggested)}>{ru?"Подставить карточку Atkinsons":"Atkinsons-Produktlink einsetzen"}</button>}
+    {suggested && !value && <button type="button" disabled={!ready||busy} className="mr-3 underline text-sm disabled:opacity-50" onClick={()=>setValue(suggested)}>{ru?"Подставить карточку Atkinsons":"Atkinsons-Produktlink einsetzen"}</button>}
     <button type="submit" className="rounded border px-3 py-2 text-sm disabled:opacity-50" disabled={!ready||busy||value.trim()===href}>
       {ru?"Сохранить ссылку":"Link speichern"}
     </button>

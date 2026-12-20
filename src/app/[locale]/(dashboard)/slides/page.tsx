@@ -39,14 +39,14 @@ export default async function Slides() {
         <h2 className="text-lg font-bold">Ubuntu · Video</h2>
         <div className="grid max-w-xl grid-cols-2 gap-3">
           <SlideMediaPreview label={ru?"Компьютер":"Desktop"} src={desktop} video/>
-          <SlideMediaPreview label={ru?"Телефон":"Mobil"} src={mobile} poster={mobile===UBUNTU_VIDEO_ASSET ? UBUNTU_POSTER : undefined} video/>
+          <SlideMediaPreview label={ru?"Телефон":"Mobil"} src={mobile} portrait poster={mobile===UBUNTU_VIDEO_ASSET ? UBUNTU_POSTER : undefined} video/>
         </div>
         <SlideLinkEditor target="ubuntu" href={ubuntu?.href || UBUNTU_DEFAULT_LINK}/>
         <VideoDeviceSettings target="ubuntu" desktop={desktop} mobile={mobile} />
       </section>
       <section className="space-y-3 rounded border p-4">
         <h2 className="text-lg font-bold">Atkinsons · Shine Despite Everything</h2>
-        <div className="max-w-xs"><SlideMediaPreview label={ru?"Телефон":"Mobil"} src={BRAND_REEL_ASSET} poster="/images/promotions/atkinsons-shine-reel-poster.webp" video/></div>
+        <div className="max-w-xs"><SlideMediaPreview label={ru?"Телефон":"Mobil"} src={BRAND_REEL_ASSET} portrait poster="/images/promotions/atkinsons-shine-reel-poster.webp" video/></div>
         <SlideLinkEditor target="brand-reel" href={brand?.href ?? ""} suggested="/product/710"/>
       </section>
       <section className="space-y-2 rounded border p-4">

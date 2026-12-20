@@ -87,7 +87,7 @@ export const CreateSlideForm: FC<Props> = ({ className, id }) => {
           <Label className=" text-lg" htmlFor="desctopImgRu">
             Desctop Image Ru
           </Label>
-          <Input className="mt-2" required type="file" accept="image/*" id="desctopImgRu" name="desctopImgRu" onChange={event=>setFiles(current=>({...current,desctopImgRu:event.target.files?.[0]}))} />
+          <Input className="mt-2" required disabled={!ready||loading} type="file" accept="image/*" id="desctopImgRu" name="desctopImgRu" onChange={event=>setFiles(current=>({...current,desctopImgRu:event.target.files?.[0]}))} />
           <ChosenSlidePreview file={files.desctopImgRu} label="RU · Desktop"/>
         </div>
 
@@ -95,15 +95,15 @@ export const CreateSlideForm: FC<Props> = ({ className, id }) => {
           <Label className=" text-lg" htmlFor="mobileImgRu">
             Mobile Image Ru
           </Label>
-          <Input className="mt-2" required type="file" accept="image/*" id="mobileImgRu" name="mobileImgRu" onChange={event=>setFiles(current=>({...current,mobileImgRu:event.target.files?.[0]}))} />
-          <ChosenSlidePreview file={files.mobileImgRu} label="RU · Mobil"/>
+          <Input className="mt-2" required disabled={!ready||loading} type="file" accept="image/*" id="mobileImgRu" name="mobileImgRu" onChange={event=>setFiles(current=>({...current,mobileImgRu:event.target.files?.[0]}))} />
+          <ChosenSlidePreview file={files.mobileImgRu} label="RU · Mobil" portrait/>
         </div>
 
          <div>
           <Label  className=" text-lg" htmlFor="desctopImgDe">
             Desctop Image De
           </Label>
-          <Input className="mt-2" required type="file" accept="image/*" id="desctopImgDe" name="desctopImgDe" onChange={event=>setFiles(current=>({...current,desctopImgDe:event.target.files?.[0]}))} />
+          <Input className="mt-2" required disabled={!ready||loading} type="file" accept="image/*" id="desctopImgDe" name="desctopImgDe" onChange={event=>setFiles(current=>({...current,desctopImgDe:event.target.files?.[0]}))} />
           <ChosenSlidePreview file={files.desctopImgDe} label="DE · Desktop"/>
         </div>
 
@@ -111,8 +111,8 @@ export const CreateSlideForm: FC<Props> = ({ className, id }) => {
           <Label className=" text-lg" htmlFor="mobileImgDe">
             Mobile Image De
           </Label>
-          <Input className="mt-2" required type="file" accept="image/*" id="mobileImgDe" name="mobileImgDe" onChange={event=>setFiles(current=>({...current,mobileImgDe:event.target.files?.[0]}))} />
-          <ChosenSlidePreview file={files.mobileImgDe} label="DE · Mobil"/>
+          <Input className="mt-2" required disabled={!ready||loading} type="file" accept="image/*" id="mobileImgDe" name="mobileImgDe" onChange={event=>setFiles(current=>({...current,mobileImgDe:event.target.files?.[0]}))} />
+          <ChosenSlidePreview file={files.mobileImgDe} label="DE · Mobil" portrait/>
         </div>
 
         <div>

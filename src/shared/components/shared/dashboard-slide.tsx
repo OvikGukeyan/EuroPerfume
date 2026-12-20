@@ -57,7 +57,7 @@ export const DeshboardSlide: FC<Props> = ({ className, slide }) => {
       {(managed ? [{language,desctopImg:image?.desctopImg,mobileImg:image?.mobileImg}] : slide.images.length ? slide.images : [{language,desctopImg:"",mobileImg:""}]).map((entry,index)=>
         <div key={index} className="grid max-w-xl grid-cols-2 gap-3" onPointerDown={event=>event.stopPropagation()}>
           <SlideMediaPreview label={`${entry.language} · ${ru?"Компьютер":"Desktop"}`} src={entry.desctopImg}/>
-          <SlideMediaPreview label={`${entry.language} · ${ru?"Телефон":"Mobil"}`} src={entry.mobileImg}/>
+          <SlideMediaPreview label={`${entry.language} · ${ru?"Телефон":"Mobil"}`} src={entry.mobileImg} portrait/>
         </div>)}
       <SlideLinkEditor target={slide.id} href={slide.href}/>
       {managed ? <VideoDeviceSettings target={slide.id} desktop={image?.desctopImg ?? ""} mobile={image?.mobileImg ?? ""}/>
