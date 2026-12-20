@@ -144,18 +144,25 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   const slideCount = featuredCount + visibleSlides.length + Number(hasMobileReel);
   const managedTimingKey=visibleSlides.flatMap((slide,index)=>isManagedVideoSlide(slide.name)
     ? [featuredCount + Number(hasMobileReel) + index] : []).join(",");
+  const timing=useRef({showJardin,videoStart,hasMobileReel,hasUbuntu,ubuntuIndex,managedTimingKey});
+  useLayoutEffect(()=>{
+    timing.current={showJardin,videoStart,hasMobileReel,hasUbuntu,ubuntuIndex,managedTimingKey};
+  },[showJardin,videoStart,hasMobileReel,hasUbuntu,ubuntuIndex,managedTimingKey]);
+  // One instance for Embla's entire lifecycle. A freshly created autoplay
+  // plugin cannot be played before Embla initializes its internal engine.
   const autoplayPlugin = useMemo(() => Autoplay({
     delay: (snaps) => {
-      const managedTiming=new Set(managedTimingKey ? managedTimingKey.split(",").map(Number) : []);
+      const current=timing.current;
+      const managedTiming=new Set(current.managedTimingKey ? current.managedTimingKey.split(",").map(Number) : []);
       return snaps.map((_, index) => {
-        if (showJardin && index === 0) return 16000;
-        if (hasMobileReel && index === videoStart) return 12000;
-        if (hasUbuntu && index === ubuntuIndex) return 50000;
+        if (current.showJardin && index === 0) return 16000;
+        if (current.hasMobileReel && index === current.videoStart) return 12000;
+        if (current.hasUbuntu && index === current.ubuntuIndex) return 50000;
         return managedTiming.has(index) ? 24000 : 6000;
       });
     },
     playOnInit: false, stopOnInteraction: true, stopOnFocusIn: true, stopOnMouseEnter: true,
-  }), [showJardin, videoStart, hasMobileReel, hasUbuntu, ubuntuIndex, managedTimingKey]);
+  }), []);
   const [motionAllowed, setMotionAllowed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [requestedPlayback, setRequestedPlayback] = useState<boolean | null>(null);
@@ -168,11 +175,12 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   }, []);
   const [api,setApi] = useState<CarouselApi>();
   const [selected,setSelected] = useState(0);
-  const layout = useRef<{ hasReel: boolean; hasUbuntu: boolean; index: number } | null>(null);
+  const layout = useRef<{ hasReel: boolean; hasUbuntu: boolean; index: number; timingKey:string } | null>(null);
+  const timingKey=[Number(showJardin),Number(hasMobileReel),Number(hasUbuntu),managedTimingKey].join(":");
   useLayoutEffect(() => {
-    if (!lead || !api || viewport === "unknown" || slideCount === 0) return;
+    if (!api || viewport === "unknown" || slideCount === 0) return;
     const previous = layout.current;
-    if (previous?.hasReel === hasMobileReel && previous.hasUbuntu === hasUbuntu) return;
+    if (previous?.timingKey === timingKey || (!lead && !previous && !managedTimingKey)) return;
     let nextIndex = previous?.index ?? 0;
     if (previous && previous.index >= videoStart) {
       const wasReel = previous.hasReel && previous.index === videoStart;
@@ -186,10 +194,10 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
       }
     }
     nextIndex = Math.min(slideCount - 1, nextIndex);
-    layout.current = { hasReel: hasMobileReel, hasUbuntu, index: nextIndex };
+    layout.current = { hasReel: hasMobileReel, hasUbuntu, index: nextIndex, timingKey };
     api.reInit({ startIndex: nextIndex });
     setSelected(nextIndex);
-  }, [api, hasMobileReel, hasUbuntu, lead, slideCount, ubuntuIndex, videoStart, viewport]);
+  }, [api, hasMobileReel, hasUbuntu, lead, managedTimingKey, slideCount, timingKey, ubuntuIndex, videoStart, viewport]);
   useEffect(()=>{
     if(!api) return;
     const update = () => {
@@ -217,7 +225,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
     if (!api) return;
     if (slideCount > 1 && (!sectionPromotions || offersVisible) && (requestedPlayback ?? motionAllowed)) autoplayPlugin.play();
     else autoplayPlugin.stop();
-  }, [api, autoplayPlugin, motionAllowed, requestedPlayback, slideCount, sectionPromotions, offersVisible]);
+  }, [api, autoplayPlugin, motionAllowed, requestedPlayback, slideCount, sectionPromotions, offersVisible, timingKey]);
   const stopSlideRotation = () => {
     setRequestedPlayback(false);
     autoplayPlugin.stop();

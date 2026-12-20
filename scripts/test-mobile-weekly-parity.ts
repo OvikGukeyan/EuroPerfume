@@ -32,7 +32,7 @@ assert.deepEqual(videoByteRange("bytes=-99",5),{start:0,end:4});
 for (const malformed of ["bytes=-0","bytes=5-6","bytes=4-1","bytes=0-1,2-3","bytes=9999999999999999-"]) {
   assert.equal(videoByteRange(malformed,5),null);
 }
-assert.match(carusel, /if \(hasUbuntu && index === ubuntuIndex\) return 50000/);
+assert.match(carusel, /if \(current.hasUbuntu && index === current.ubuntuIndex\) return 50000/);
 assert.match(carusel, /return managedTiming.has\(index\) \? 24000 : 6000/);
 assert.match(carusel, /showJardin && <StorefrontSlide key="jardin-campaign"/);
 assert.match(carusel, /const videoStart = Number\(showJardin\)/);
