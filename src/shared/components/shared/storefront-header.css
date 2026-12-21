@@ -101,3 +101,9 @@
 @media(min-width:1200px) and (max-width:1499px){
   .storefront-header--home:has(~ div .storefront-carousel--lead) .storefront-header-wordmark{font-size:12px;letter-spacing:.05em}
 }
+@media(max-width:767px){
+  /* Scale only the painted overlay wordmark; logo and action hit areas stay unchanged. */
+  .storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-wordmark{
+    background-size:min(9.5em, 100%) auto;
+  }
+}
