@@ -1,3 +1,4 @@
+import { escapeEditorialMail, renderEditorialMail } from "./editorial-email";
 import { z } from "zod";
 import { business, businessAddress } from "@/src/shared/constants/business";
 
@@ -23,6 +24,7 @@ export type ConfirmationEmail = {
   replyTo: string;
   subject: string;
   text: string;
+  html: string;
 };
 
 export function makeWithdrawalReceipt(input: WithdrawalInput, now: Date, reference: string): WithdrawalReceipt {
@@ -104,11 +106,19 @@ export function createWithdrawalHandler({ store, send, now = () => new Date() }:
     let emailSent = Boolean(record.confirmationSentAt);
     if (!emailSent) {
       try {
+        const subject = `${business.name}: Eingangsbestätigung Ihres Widerrufs`;
+        const confirmation = receipt.text.split("\n\n").map(paragraph =>
+          `<p style="font-size:15px;line-height:1.6;margin:0 0 16px;overflow-wrap:anywhere;word-break:break-word">${escapeEditorialMail(paragraph).replace(/\n/g, "<br>")}</p>`
+        ).join("");
         const emailId = await send({
           from: "Euro Perfume <info@euro-perfume.com>", to: input.email,
           bcc: input.email.toLowerCase() === business.email.toLowerCase() ? undefined : business.email,
           replyTo: business.email,
-          subject: `${business.name}: Eingangsbestätigung Ihres Widerrufs`, text: receipt.text,
+          subject, text: receipt.text,
+          html: renderEditorialMail({
+            lang: input.locale, subject, homeUrl: `https://euro-perfume-inky.vercel.app/${input.locale}`,
+            bodyHtml: confirmation, bodyAlign: "left",
+          }),
         }, `withdrawal-${record.id}`);
         emailSent = true;
         try { await store.markSent(record.id, emailId, now()); } catch { /* Provider idempotency protects an identical retry. */ }

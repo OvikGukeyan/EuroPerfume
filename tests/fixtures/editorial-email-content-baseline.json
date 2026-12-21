@@ -1,0 +1,111 @@
+{
+  "jardinRequested": {
+    "subject": "EURO PERFUME – Dein 10 %-Gutschein",
+    "textSha256": "5e62d854f53f9809e7c074924130ab02260dcf32dee9a63a5c21d5c1e41dc760",
+    "links": [
+      "https://euro-perfume-inky.vercel.app/de",
+      "https://euro-perfume-inky.vercel.app/de/data-protection",
+      "https://euro-perfume-inky.vercel.app/de/impressum",
+      "https://euro-perfume-inky.vercel.app/de/jardin-gutschein"
+    ]
+  },
+  "jardinSubscribed": {
+    "subject": "EURO PERFUME – Dein 10 %-Gutschein",
+    "textSha256": "a3d2ebffaf0e96e6cd14dcfb214fb6879a44a5cefaa04050c9ba086331293715",
+    "links": [
+      "https://euro-perfume-inky.vercel.app/de",
+      "https://euro-perfume-inky.vercel.app/de/data-protection",
+      "https://euro-perfume-inky.vercel.app/de/impressum",
+      "https://euro-perfume-inky.vercel.app/de/jardin-gutschein",
+      "https://euro-perfume-inky.vercel.app/de/newsletter/leave?token=fictional",
+      "https://euro-perfume-inky.vercel.app/de/product/57"
+    ]
+  },
+  "jardinTest": {
+    "subject": "EURO PERFUME – Test: Dein 10 %-Gutschein",
+    "textSha256": "f6ae12732f968762b9183e8e916389c4a2c29b18f33e2b36ffaa8f87430ddb61",
+    "links": [
+      "https://euro-perfume-inky.vercel.app/de",
+      "https://euro-perfume-inky.vercel.app/de/data-protection",
+      "https://euro-perfume-inky.vercel.app/de/impressum",
+      "https://euro-perfume-inky.vercel.app/de/jardin-gutschein?fixture=offline",
+      "https://euro-perfume-inky.vercel.app/de/product/57"
+    ]
+  },
+  "cart_de": {
+    "subject": "EURO PERFUME — Deine Auswahl wartet auf dich",
+    "textSha256": "8be38e498938f9ddaf5a69a44257e853f4e52031a3eed9f8b9a0826324754ceb",
+    "links": [
+      "https://euro-perfume-inky.vercel.app/de",
+      "https://euro-perfume-inky.vercel.app/de/checkout",
+      "https://euro-perfume-inky.vercel.app/de/data-protection",
+      "https://euro-perfume-inky.vercel.app/de/impressum",
+      "https://euro-perfume-inky.vercel.app/de/product/514",
+      "https://euro-perfume-inky.vercel.app/de/product/57"
+    ]
+  },
+  "restock_de": {
+    "subject": "EURO PERFUME — Dein Wunschprodukt ist wieder da",
+    "textSha256": "fa7fe8c56183a194550b54a7dde086b6cf0a99778b3368f53c110b56d492d52d",
+    "links": [
+      "https://euro-perfume-inky.vercel.app/de",
+      "https://euro-perfume-inky.vercel.app/de/data-protection",
+      "https://euro-perfume-inky.vercel.app/de/impressum",
+      "https://euro-perfume-inky.vercel.app/de/product/514",
+      "https://www.facebook.com/share/17ZDJDchGX/",
+      "https://www.instagram.com/europerfumedeutschland/",
+      "https://www.tiktok.com/@europerfumede"
+    ]
+  },
+  "bottle_de": {
+    "subject": "EURO PERFUME — Dein Wunschprodukt ist wieder da",
+    "textSha256": "81fc2aff4a35b92d7c780aa522affe4b05c89faab206e5ddb0feba0b192a1aa2",
+    "links": [
+      "https://euro-perfume-inky.vercel.app/de",
+      "https://euro-perfume-inky.vercel.app/de/data-protection",
+      "https://euro-perfume-inky.vercel.app/de/impressum",
+      "https://euro-perfume-inky.vercel.app/de/product/514?bottle=123",
+      "https://www.facebook.com/share/17ZDJDchGX/",
+      "https://www.instagram.com/europerfumedeutschland/",
+      "https://www.tiktok.com/@europerfumede"
+    ]
+  },
+  "cart_ru": {
+    "subject": "EURO PERFUME — Ваша подборка ждёт вас",
+    "textSha256": "50da036b16bd2cd7c16d857466ee49d57b511c0fdce03fbc1346d4ca9204c997",
+    "links": [
+      "https://euro-perfume-inky.vercel.app/ru",
+      "https://euro-perfume-inky.vercel.app/ru/checkout",
+      "https://euro-perfume-inky.vercel.app/ru/data-protection",
+      "https://euro-perfume-inky.vercel.app/ru/impressum",
+      "https://euro-perfume-inky.vercel.app/ru/product/514",
+      "https://euro-perfume-inky.vercel.app/ru/product/57"
+    ]
+  },
+  "restock_ru": {
+    "subject": "EURO PERFUME — Товар снова в наличии",
+    "textSha256": "b83b86b8afe32e96f6eb314ae85f35eed8726ed442a3f71b923a15522415b9cc",
+    "links": [
+      "https://euro-perfume-inky.vercel.app/ru",
+      "https://euro-perfume-inky.vercel.app/ru/data-protection",
+      "https://euro-perfume-inky.vercel.app/ru/impressum",
+      "https://euro-perfume-inky.vercel.app/ru/product/514",
+      "https://www.facebook.com/share/17ZDJDchGX/",
+      "https://www.instagram.com/europerfumedeutschland/",
+      "https://www.tiktok.com/@europerfumede"
+    ]
+  },
+  "bottle_ru": {
+    "subject": "EURO PERFUME — Товар снова в наличии",
+    "textSha256": "d16b53b7e339eae5173665d061a76281296732c69a8b784243151fccafbc252f",
+    "links": [
+      "https://euro-perfume-inky.vercel.app/ru",
+      "https://euro-perfume-inky.vercel.app/ru/data-protection",
+      "https://euro-perfume-inky.vercel.app/ru/impressum",
+      "https://euro-perfume-inky.vercel.app/ru/product/514?bottle=123",
+      "https://www.facebook.com/share/17ZDJDchGX/",
+      "https://www.instagram.com/europerfumedeutschland/",
+      "https://www.tiktok.com/@europerfumede"
+    ]
+  }
+}

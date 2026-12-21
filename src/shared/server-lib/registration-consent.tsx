@@ -2,6 +2,7 @@ import 'server-only';
 import {createHash,randomBytes} from 'node:crypto';
 import {prisma} from '@/prisma/prisma-client';
 import {sendEmail} from '@/src/shared/lib/send-email';
+import {NewsletterConsentTemplate} from '@/src/shared/components/shared/email-templates/newsletter-consent';
 import {consentCopy,CONSENT_REVISION} from '@/src/shared/lib/registration-consent';
 import policies from '@/src/shared/content/legal-policies.json';
 export function tokenHash(value:string){return createHash('sha256').update(value).digest('hex');}
@@ -20,7 +21,9 @@ export async function sendNewsletterConfirmation(userId:number) {
  const base='https://euro-perfume-inky.vercel.app';
  const confirmUrl=`${base}/${locale}/newsletter?token=${token}`;
  const unsubscribeUrl=`${base}/${locale}/newsletter?unsubscribe=${unsubscribeToken}`;
- const result=await sendEmail(user.email,ru?'EURO PERFUME — подтвердите подписку':'EURO PERFUME — Newsletter-Anmeldung bestätigen',<div style={{fontFamily:'Arial,sans-serif',maxWidth:580,margin:'auto',color:'#252624',lineHeight:1.7}}><p style={{letterSpacing:3}}>EURO PERFUME</p><h1 style={{fontSize:25,fontWeight:400}}>{ru?'Подтвердите подписку':'Bitte bestätige deine Anmeldung'}</h1><p>{consentCopy[locale].marketing}</p><p><a href={confirmUrl}>{ru?'Открыть подтверждение подписки':'Newsletter-Anmeldung bestätigen'}</a></p><p>{ru?'Ссылка действует 48 часов. Подписка активируется только после подтверждения на открывшейся странице. Если вы не запрашивали подписку, проигнорируйте письмо.':'Der Link ist 48 Stunden gültig. Die Anmeldung wird erst nach deiner Bestätigung auf der geöffneten Seite aktiviert. Wenn du diese Anmeldung nicht angefordert hast, ignoriere diese E-Mail.'}</p><p><a href={unsubscribeUrl}>{ru?'Отменить подписку':'Anmeldung widerrufen'}</a> · <a href={`${base}/${locale}/data-protection`}>{ru?'Конфиденциальность':'Datenschutz'}</a> · <a href={`${base}/${locale}/impressum`}>Impressum</a></p></div>);
+ const result=await sendEmail(user.email,ru?'EURO PERFUME — подтвердите подписку':'EURO PERFUME — Newsletter-Anmeldung bestätigen',
+  <NewsletterConsentTemplate locale={locale} marketingCopy={consentCopy[locale].marketing} confirmUrl={confirmUrl} unsubscribeUrl={unsubscribeUrl}
+    privacyUrl={`${base}/${locale}/data-protection`} impressumUrl={`${base}/${locale}/impressum`} />);
  await prisma.accountConsent.updateMany({where:{userId,confirmationTokenHash:tokenHash(token)},data:{confirmationSentAt:new Date(),confirmationEmailId:result?.id||null}});
  return true;
 }

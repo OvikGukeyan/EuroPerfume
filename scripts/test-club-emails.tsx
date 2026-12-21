@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
+import {render} from "@react-email/render";
 import {UserVerificationTemplate} from "../src/shared/components/shared/email-templates/user-verification";
 import {PasswordResetTemplate} from "../src/shared/components/shared/email-templates/password-reset";
 import {PayOrderTemplate} from "../src/shared/components/shared/email-templates/pay-order";
@@ -9,6 +10,8 @@ import {TrackingNotificationTemplate} from "../src/shared/components/shared/emai
 import {OrderSuccessTemplate} from "../src/shared/components/shared/email-templates/order-success";
 import {WelcomeEditorial} from "../src/shared/components/shared/email-templates/welcome-editorial";
 import {EditorialNewsletter} from "../src/shared/components/shared/email-templates/editorial-newsletter";
+import {PallasPromoNewsletter} from "../src/shared/components/shared/email-templates/pallas-promo-newsletter";
+import {LegacyNewsletterRewardTemplate, NewsletterConsentTemplate} from "../src/shared/components/shared/email-templates/newsletter-consent";
 import {buildJardinMail} from "../src/shared/lib/jardin-mail";
 function checkGerman(label:string,html:string,phrases:string[]){
  for(const phrase of phrases)assert.ok(html.includes(phrase),`${label} missing ${phrase}`);
@@ -29,17 +32,17 @@ const shipmentMarkup = (stage?: "prepared" | "in_transit" | "delivered") =>
   orderId:99,trackingNumber:"12345&x=1",stage,items:[{name:"Sample fragrance",quantity:2}]
  }));
 const preparedShipment=shipmentMarkup();
-assert.match(preparedShipment,/assets\/logo\.png/);
+assert.match(preparedShipment,/assets\/ep-lifecycle-editorial-masthead\.png/);
 assert.match(preparedShipment,/piececode=12345%26x%3D1/);
-assert.match(preparedShipment,/#FFF0BB/i);
+assert.equal((preparedShipment.match(/>✓<\/span>/g)||[]).length,1);
 assert.match(preparedShipment,/möglicherweise noch nicht übernommen/);
 assert.match(preparedShipment,/Sample fragrance/);
-assert.doesNotMatch(preparedShipment,/#DCF3DE|DHL hat die Zustellung bestätigt|DHL hat Ihre Sendung übernommen/i);
+assert.doesNotMatch(preparedShipment,/#FFF0BB|#FFE28A|#DCF3DE|DHL hat die Zustellung bestätigt|DHL hat Ihre Sendung übernommen/i);
 const transitShipment=shipmentMarkup("in_transit");
 assert.match(transitShipment,/DHL hat Ihre Sendung übernommen/);
-assert.doesNotMatch(transitShipment,/#DCF3DE/i);
+assert.equal((transitShipment.match(/>✓<\/span>/g)||[]).length,2);
 const deliveredShipment=shipmentMarkup("delivered");
-assert.match(deliveredShipment,/#DCF3DE/i);
+assert.equal((deliveredShipment.match(/>✓<\/span>/g)||[]).length,3);
 assert.match(deliveredShipment,/DHL hat die Zustellung bestätigt/);
 assert.doesNotMatch(deliveredShipment,/Zustelloptionen bei DHL prüfen/);
 const pricing={version:1 as const,country:"DEU",capturedAt:"2026-11-21T12:00:00.000Z",policy:{mode:"exempt" as const,rateBasisPoints:0},subtotalGrossCents:6000,shippingGrossCents:0,discountGrossCents:600,loyaltyDiscountCents:500,totalGrossCents:4900,lines:[{productId:1,variationId:null,title:"Test Parfum",quantity:1,onTap:false,grossCents:6000}]};
@@ -57,7 +60,44 @@ console.log("German customer email templates, campaign language and subjects: PA
 
 const exampleOptOut="https://euro-perfume-inky.vercel.app/de/newsletter/leave?token=TEST_ONLY";
 const welcome=renderToStaticMarkup(createElement(WelcomeEditorial,{code:"WELCOME10",expiry:new Date("2027-01-19T13:00:00Z"),unsubscribeUrl:exampleOptOut}));
-for(const s of ["editorial-noir","WELCOME10","Petit Matin","/de/product/356","Secret Parfum Box","/de/product/251","Newsletter abbestellen",exampleOptOut])assert.ok(welcome.includes(s),s);
+for(const s of ["data-ep-mail=\"editorial\"","WELCOME10","Petit Matin","/de/product/356","Secret Parfum Box","/de/product/251","Newsletter abbestellen",exampleOptOut])assert.ok(welcome.includes(s),s);
+const testBase="https://euro-perfume-inky.vercel.app";
+const syntheticToken="TEST+ONLY&NO_SEND";
+const encoded=encodeURIComponent(syntheticToken);
+const legal={privacyUrl:`${testBase}/de/data-protection`,impressumUrl:`${testBase}/de/impressum`};
+const confirmUrl=`${testBase}/de/newsletter?token=${encoded}`;
+const consentOptOut=`${testBase}/de/newsletter?unsubscribe=${encoded}`;
+const paymentUrl="https://example.invalid/pay?reference=fixture&token=not-real";
+const cases=[
+ ["verification",createElement(UserVerificationTemplate,{code:syntheticToken,locale:"de",marketingOptIn:false}),[`/api/auth/verify?code=${encoded}`,"&amp;locale=de","24 Stunden", "nicht zum Newsletter"]],
+ ["verification RU",createElement(UserVerificationTemplate,{code:syntheticToken,locale:"ru",marketingOptIn:true}),[`/api/auth/verify?code=${encoded}`,"&amp;locale=ru","добровольно выбрали"]],
+ ["password",createElement(PasswordResetTemplate,{code:syntheticToken}),[`${testBase}/de/reset/${encoded}`,"Neues Passwort festlegen"]],
+ ["payment",createElement(PayOrderTemplate,{orderId:99,totalAmount:40,paymentUrl}),[paymentUrl.replace("&","&amp;"),"Zur sicheren Zahlung"]],
+ ["consent",createElement(NewsletterConsentTemplate,{locale:"de",marketingCopy:"TEST Consent copy",confirmUrl,unsubscribeUrl:consentOptOut,...legal}),[confirmUrl,consentOptOut,"48 Stunden","TEST Consent copy"]],
+ ["reward",createElement(LegacyNewsletterRewardTemplate,{code:"EP15-TEST",expires:"24.12.2026",accountUrl:`${testBase}/de/profile`,unsubscribeUrl:exampleOptOut,...legal}),["EP15-TEST","24.12.2026","Newsletter abbestellen",exampleOptOut,`${testBase}/de/profile`]],
+ ["Pallas",createElement(PallasPromoNewsletter,{unsubscribeUrl:exampleOptOut}),["5 мл в подарок к заказу от 100 €","5 ml gratis ab 100 €","ARGOSPALLASATHENEPERFUMEBOTTLEFRONTVIEW100ML",exampleOptOut,`${testBase}/ru`,`${testBase}/de`]],
+ ["DHL",createElement(TrackingNotificationTemplate,{orderId:99,trackingNumber:"12345&x=1",stage:"in_transit",items:[{name:"Sample fragrance",quantity:2}]}),["piececode=12345%26x%3D1","Sample fragrance"]],
+ ["order",createElement(OrderSuccessTemplate,{orderId:99,orderDate:"21.11.2026",total:49,items:[],pricing}),["EP-000099","Test Parfum","49.00","mailto:europerfumeshop@gmail.com"]],
+ ["generic newsletter",createElement(EditorialNewsletter,{subject:"Neue Düfte",body:"TEST <img>",unsubscribeUrl:exampleOptOut}),["TEST &lt;img&gt;",exampleOptOut]],
+ ["welcome",createElement(WelcomeEditorial,{code:"WELCOME10",expiry:new Date("2027-01-19T13:00:00Z"),unsubscribeUrl:exampleOptOut}),["WELCOME10","/de/product/356","Newsletter abbestellen",exampleOptOut]],
+] as const;
+async function verifyReactEmailRender(){
+for(const [kind,element,values] of cases){
+ const html=await render(element);
+ const plain=await render(element,{plainText:true});
+ assert.match(html,/ep-lifecycle-editorial-masthead\.png/,`${kind}: missing hosted black-on-white masthead`);
+ assert.match(html,/#202124/i,`${kind}: charcoal surface`);
+ if(kind!=="order"&&kind!=="generic newsletter"){
+  assert.match(html,/<td[^>]*background-color:#(?:fff|ffffff)[^>]*border-radius:(?:26|999)px/i,`${kind}: white pill`);
+ }
+ assert.doesNotMatch(html,/<script\b|src="data:|#d4ad74|#61543f|#fff0bb|#ffe28a|#dcf3de/i,`${kind}: legacy colors or scripts`);
+ for(const value of values)assert.ok(html.includes(value),`${kind} missing ${value}`);
+ assert.ok(plain.trim(),`${kind}: missing plain-text fallback`);
+}
+console.log("React Email rendered monochrome transactional/marketing fixtures: PASS (static, no provider sends).");
+}
+void verifyReactEmailRender().catch(error=>{console.error(error);process.exitCode=1;});
+
 const changedPick=renderToStaticMarkup(createElement(WelcomeEditorial,{code:"WELCOME10",expiry:new Date("2027-01-19"),unsubscribeUrl:exampleOptOut,picks:[{id:7,title:"Replacement",alt:"Bottle",image:"https://example.invalid/bottle.png"}]}));
 assert.match(changedPick,/product\/7/);
 assert.match(changedPick,/WELCOME10/);
@@ -67,7 +107,7 @@ assert.match(editorialNews,/Zweite Zeile &lt;img&gt;/);
 assert.ok(editorialNews.includes(exampleOptOut));
 for(const percentage of [5,10,15] as const){
  const mail=buildJardinMail({code:"JARDIN-TEST-ONLY",percentage,origin:"https://euro-perfume-inky.vercel.app"});
- assert.match(mail.html,/#202123/);
+ assert.match(mail.html,/#202124/);
  assert.match(mail.html,/\/jardin\/email-butterfly-garden\.jpg/);
  assert.ok(mail.html.includes(`Dein Gutschein: ${percentage} % Rabatt`));
  assert.match(mail.html,/Du hast einen Schmetterling gefangen/);
