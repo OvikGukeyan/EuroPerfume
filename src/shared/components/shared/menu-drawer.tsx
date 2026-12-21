@@ -1,5 +1,6 @@
 "use client";
 import NativeLink from "next/link";
+import Image from "next/image";
 import React, { FC, Suspense, useEffect, useState } from "react";
 import { cn } from "@/src/lib/utils";
 import { LanguageSwitcher, MenuDrawerItem, SocialMediaBar } from ".";
@@ -30,7 +31,7 @@ export const MenuDrawer:FC<Props>=({className,accessoryCategories})=>{
   <Suspense>
    <Sheet open={open} onOpenChange={setOpen}>
     <SheetTrigger asChild>
-     <Button size="icon" variant="ghost" aria-label={locale==="ru"?"Открыть меню":"Menü öffnen"} className="flex flex-col items-center xl:hidden">
+     <Button data-storefront-menu-trigger size="icon" variant="ghost" aria-label={locale==="ru"?"Открыть меню":"Menü öffnen"} className="flex flex-col items-center xl:hidden">
       <Menu size={23}/><span className="text-xs">Menü</span>
      </Button>
     </SheetTrigger>
@@ -39,7 +40,7 @@ export const MenuDrawer:FC<Props>=({className,accessoryCategories})=>{
       <Suspense fallback={<div className="h-[50px] w-[94px]" aria-hidden="true"/>}>
        <LanguageSwitcher compact className="justify-self-start"/>
       </Suspense>
-      <SheetTitle asChild className="justify-self-center whitespace-nowrap font-sans text-[14px] font-semibold uppercase tracking-[.12em] text-[#202020] transition-opacity hover:opacity-65 min-[380px]:text-[16px] sm:text-[18px] sm:tracking-[.17em]"><Link href="/" onClick={()=>{setOpen(false);window.scrollTo({top:0,behavior:"auto"});}} aria-label={locale==="ru"?"EURO PERFUME — на главную":"EURO PERFUME – zur Startseite"}>EURO PERFUME</Link></SheetTitle>
+      <SheetTitle asChild className="min-w-0 justify-self-center transition-opacity hover:opacity-65"><Link href="/" onClick={()=>setOpen(false)} aria-label={locale==="ru"?"EURO PERFUME — на главную":"EURO PERFUME – zur Startseite"}><Image src="/assets/ep-black-wordmark-spaced.png" width={940} height={88} alt="" className="h-auto w-[120px] max-w-full min-[380px]:w-[150px] sm:w-[170px]" unoptimized/></Link></SheetTitle>
       <SheetClose asChild>
        <button type="button" aria-label={locale==="ru"?"Закрыть меню":"Menü schließen"} className="flex h-11 w-11 items-center justify-center justify-self-end rounded-full bg-white text-[#202020] transition-colors hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
         <X size={24} strokeWidth={1.8} aria-hidden="true"/>

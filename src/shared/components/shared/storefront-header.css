@@ -59,26 +59,31 @@
   min-height:var(--storefront-header-overlay);margin-bottom:calc(-1 * var(--storefront-header-overlay));
 }
 .storefront-header--home:has(~ div .storefront-carousel--lead) > [data-orientation]{display:none}
+/* An open sheet still uses the solid header behind it. When it closes, Radix
+   returns focus to the hamburger. That useful focus does not change the hero state. */
+.storefront-header--home [data-storefront-menu-trigger]:focus-visible{
+  outline:2px solid currentColor;outline-offset:2px;
+}
 /* Change both wordmarks and foreground as a single state, with no crossfade. */
-.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])){
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within:not(:where(:has([data-storefront-menu-trigger]:focus))),:has([aria-expanded="true"])){
   --storefront-overlaid-header:1;
   background:linear-gradient(180deg,rgba(0,0,0,.76),rgba(0,0,0,.30) 75%,transparent);
   color:#fff;
 }
-.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-logo-image{visibility:hidden}
-.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-wordmark{
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within:not(:where(:has([data-storefront-menu-trigger]:focus))),:has([aria-expanded="true"])) .storefront-header-logo-image{visibility:hidden}
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within:not(:where(:has([data-storefront-menu-trigger]:focus))),:has([aria-expanded="true"])) .storefront-header-wordmark{
   position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;
   color:#fff;font-size:clamp(12px,2.4vw,19px);font-weight:650;letter-spacing:.08em;white-space:nowrap;
   color:transparent;
   background:url("/assets/ep-white-wordmark-spaced.png") center / min(6.9em, 100%) auto no-repeat;
 }
-.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-navigation>nav>a:not(:last-child),
-.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-navigation>nav>[data-state]{
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within:not(:where(:has([data-storefront-menu-trigger]:focus))),:has([aria-expanded="true"])) .storefront-header-navigation>nav>a:not(:last-child),
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within:not(:where(:has([data-storefront-menu-trigger]:focus))),:has([aria-expanded="true"])) .storefront-header-navigation>nav>[data-state]{
   color:#fff;
 }
-.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-actions>button,
-.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-row>div:not(.storefront-header-search) > div > button,
-.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-row>div:first-child>button{
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within:not(:where(:has([data-storefront-menu-trigger]:focus))),:has([aria-expanded="true"])) .storefront-header-actions>button,
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within:not(:where(:has([data-storefront-menu-trigger]:focus))),:has([aria-expanded="true"])) .storefront-header-row>div:not(.storefront-header-search) > div > button,
+.storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within:not(:where(:has([data-storefront-menu-trigger]:focus))),:has([aria-expanded="true"])) .storefront-header-row>div:first-child>button{
   color:#fff;
 }
 @media(hover:hover) and (pointer:fine){
@@ -103,18 +108,18 @@
 }
 @media(max-width:767px){
   /* Scale only the painted overlay wordmark; logo and action hit areas stay unchanged. */
-  .storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-wordmark{
+  .storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within:not(:where(:has([data-storefront-menu-trigger]:focus))),:has([aria-expanded="true"])) .storefront-header-wordmark{
     background-size:min(10.75em, 100%) auto;
   }
 }
 @media(min-width:1200px){
-  .storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-wordmark{
+  .storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within:not(:where(:has([data-storefront-menu-trigger]:focus))),:has([aria-expanded="true"])) .storefront-header-wordmark{
     background-size:min(8.15em, 100%) auto;
   }
 }
 @media(min-width:1200px) and (max-width:1499px){
   /* The desktop row uses an 8px gap here: spend only 7px per side on paint, not layout. */
-  .storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-wordmark{
+  .storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within:not(:where(:has([data-storefront-menu-trigger]:focus))),:has([aria-expanded="true"])) .storefront-header-wordmark{
     inset-inline:-7px;
   }
 }

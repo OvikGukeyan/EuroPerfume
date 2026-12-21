@@ -48,12 +48,23 @@ export const Header: React.FC<Props> = ({
   useEffect(() => {
     if (!isHome) return;
     const update = () => setScrolled(window.scrollY > 4);
-    update();
+    // bfcache and history navigation can restore scroll after their event.
+    // Read again after layout; never force the shopper back to the top.
+    let frame = 0;
+    const restore = () => {
+      update();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { frame = requestAnimationFrame(update); });
+    };
+    restore();
     window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("pageshow", update);
+    window.addEventListener("pageshow", restore);
+    window.addEventListener("popstate", restore);
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener("scroll", update);
-      window.removeEventListener("pageshow", update);
+      window.removeEventListener("pageshow", restore);
+      window.removeEventListener("popstate", restore);
     };
   }, [isHome]);
   const isProductPage = /^\/product\/[^/]+\/?$/.test(pathname);
