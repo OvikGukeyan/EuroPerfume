@@ -143,7 +143,14 @@ function shopifyProofMessage(){
  const mail=fixture.restock_de();
  const notice="Testmail · Beispielartikel";
  return {...mail,subject:"[TEST] "+mail.subject,text:notice+"\n\n"+mail.text,
-   html:mail.html.replace('<h1 ', '<p style="font-size:12px;margin:0 0 10px;color:#dfdbd3">'+notice+'</p><h1 ')};
+   html:mail.html
+    // Keep this one owner-approved preview in the default dark palette, even
+    // when the mail client ignores prefers-color-scheme. Do not recolor the
+    // fixed wordmark, CTA or the separate white social strip.
+    .replace('body style="margin:0;padding:0;background:#edeef0"', 'body style="margin:0;padding:0;background:#242424"')
+    .replace(/(<table class="ep-restock-frame"[^>]+bgcolor=")#ffffff("[^>]+background:)#ffffff/, '$1#1b1b1b$2#1b1b1b')
+    .replace(/(<td class="ep-restock-footer"[^>]+bgcolor=")#fafafa("[^>]+background:)#fafafa/, '$1#efefef$2#efefef')
+    .replace('<h1 ', '<p style="font-size:12px;margin:0 0 10px;color:#dfdbd3">'+notice+'</p><h1 ')};
 }
 // An independent owner-only permit. All older receipts/rows remain immutable.
 export async function runOwnerRestockShopifyProof() {
