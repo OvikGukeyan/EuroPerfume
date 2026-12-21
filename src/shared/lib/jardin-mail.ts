@@ -24,7 +24,8 @@ export function buildJardinMail({code, percentage, origin, products=[], unsubscr
   const de = new URL("/de", origin).href;
   const garden = new URL("/jardin/email-butterfly-garden.jpg", origin).href;
   const logo = new URL("/assets/logo.png", origin).href;
-  const copy = test ? testCopyUrl ?? de : `${de}/jardin-gutschein`;
+  const voucher = new URL("/de/jardin-gutschein", origin).href;
+  const copy = test ? testCopyUrl ?? de : voucher;
   const selected = (test || unsubscribeUrl ? products : [])
     .filter(p=>Number.isSafeInteger(p.id) && p.id>0 && productImage(p.image)).slice(0,4);
   const subject = `${test ? "EURO PERFUME – Test: " : "EURO PERFUME – "}Dein ${percentage} %-Gutschein`;
@@ -50,12 +51,12 @@ export function buildJardinMail({code, percentage, origin, products=[], unsubscr
 <p style="margin:0 0 4px;color:#d4ad74;font:400 10px/1.5 Arial,Helvetica,sans-serif;letter-spacing:1.5px">DEIN GUTSCHEINCODE</p>
 <p style="margin:0;color:#f5f2eb;font:400 18px/1.4 Arial,Helvetica,sans-serif;overflow-wrap:anywhere;word-break:break-all">${esc(code)}</p>
 </td></tr></table>
-<p style="margin:0 0 14px"><a href="${esc(copy)}" style="color:#f5f2eb;font:14px/1.4 Arial,Helvetica,sans-serif;text-decoration:underline">Code kopieren</a></p>
+<p style="margin:0 0 14px"><a href="${esc(copy)}" style="color:#f5f2eb;font:14px/1.4 Arial,Helvetica,sans-serif;text-decoration:underline">Code im Shop öffnen</a></p>
 <table role="presentation" align="center" cellspacing="0" cellpadding="0" style="margin:0 auto"><tr><td bgcolor="#fbf9f5" style="background:#fbf9f5;text-align:center;border-radius:26px"><a href="${de}" style="font:400 14px/20px Arial,Helvetica,sans-serif;color:#202123;text-decoration:none;display:inline-block;padding:13px 26px;border-radius:26px">Jetzt shoppen</a></td></tr></table>
 <p style="max-width:420px;margin:14px auto 0;font:12px/1.5 Arial,Helvetica,sans-serif;color:#dfdbd3">${terms}</p>${notice ? `<p style="margin:8px 0 0;font:12px/1.4 Arial,Helvetica,sans-serif;color:#dfdbd3">${notice}</p>` : ""}</td></tr>
 ${picks}
 <tr><td style="padding:17px 18px 22px;text-align:center;border-top:1px solid #61543f;color:#dfdbd3;font:12px/1.5 Arial,Helvetica,sans-serif;background:#191a1c" bgcolor="#191a1c"><p style="margin:0 0 7px;letter-spacing:2px;font-weight:bold;color:#f7f2e7">EURO PERFUME</p><a style="color:#dfdbd3" href="${de}/impressum">Impressum</a> &nbsp;·&nbsp; <a style="color:#dfdbd3" href="${de}/data-protection">Datenschutz</a>${unsubscribeUrl && selected.length ? ` &nbsp;·&nbsp; <a style="color:#dfdbd3" href="${esc(unsubscribeUrl)}">Newsletter abbestellen</a>` : ""}</td></tr></table></td></tr></table></body></html>`;
-  const text = [`Jardin des Parfums · ${percentage} % Rabatt`, `Dein Code: ${code}`, `Code kopieren: ${copy}`, `Jetzt shoppen: ${de}`, terms, notice,
+  const text = [`Jardin des Parfums · ${percentage} % Rabatt`, `Dein Code: ${code}`, `Code im Shop öffnen: ${copy}`, `Jetzt shoppen: ${de}`, terms, notice,
     ...(selected.length ? ["Beliebte Düfte:", ...selected.map(p=>`${p.brand.trim()} · ${p.name.trim()} — ${de}/product/${p.id}`)] : []),
     `Impressum: ${de}/impressum`, `Datenschutz: ${de}/data-protection`,
     ...(unsubscribeUrl && selected.length ? [`Newsletter abbestellen: ${unsubscribeUrl}`] : []),

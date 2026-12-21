@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { capturePricing, reviseOrderPricing, readPricing } from "../src/shared/lib/tax";
+import { copyJardinVoucherCode } from "../src/shared/lib/jardin-copy";
 import { couponQuote } from "../src/shared/lib/coupon-eligibility";
 
 const code="JARDIN-TEST";
@@ -40,4 +41,24 @@ test("actual API and checkout require a managed policy; checkout locks and consu
   assert.match(checkout,/UPDATE europerfume_internal\.jardin_award SET redeemed_at=now\(\)[\s\S]+redeemed_at IS NULL/);
   assert.match(policy,/award\.percentage!==award\.discount/);
   assert.match(policy,/policy\.kind!==`JARDIN:\$\{userId\}`/);
+});
+
+
+test("copy writes exactly the displayed code and only reports success after clipboard write", async () => {
+  const example = "TEST-JARDIN-COPY";
+  let written = "";
+  assert.equal(await copyJardinVoucherCode(example, {
+    async writeText(value) { written = value; },
+  }, () => assert.fail("successful write must not trigger manual selection")), "copied");
+  assert.equal(written, example);
+});
+
+test("absent or blocked clipboard selects the code without claiming success", async () => {
+  const example = "TEST-JARDIN-COPY";
+  const blocked = { async writeText() { throw new Error("clipboard permission denied"); } };
+  for (const clipboard of [undefined, blocked]) {
+    let selected = false;
+    assert.equal(await copyJardinVoucherCode(example, clipboard, () => { selected = true; }), "manual");
+    assert.equal(selected, true);
+  }
 });
