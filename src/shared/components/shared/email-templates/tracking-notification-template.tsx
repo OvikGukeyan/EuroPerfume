@@ -29,11 +29,7 @@ const copy = {
   },
 } as const;
 
-const stages = [
-  { title: "Bestätigt", background: "#FFF0BB", foreground: "#533F0B" },
-  { title: "Versandt", background: "#FFE28A", foreground: "#533F0B" },
-  { title: "Zugestellt", background: "#DCF3DE", foreground: "#1C6935" },
-] as const;
+const stages = ["Bestätigt", "Versandt", "Zugestellt"] as const;
 
 export const shippingLogoUrl = emailLogo;
 
@@ -41,11 +37,11 @@ export function ShippingStageBar({stage}: {stage: Stage}) {
   const active = stage === "delivered" ? 2 : stage === "in_transit" ? 1 : 0;
   return (
             <table role="presentation" width="100%" cellPadding="0" cellSpacing="0" style={{ tableLayout: "fixed", backgroundColor: emailColors.tile, borderRadius: 10 }}>
-              <tbody><tr>{stages.map(({ title, background, foreground }, index) => {
+              <tbody><tr>{stages.map((title, index) => {
                 const complete = index <= active;
                 return (
                   <td key={title} align="center" style={{ padding: "12px 3px", width: "33.33%", fontSize: 12, color: complete ? emailColors.text : emailColors.muted }}>
-                    <span style={{ display: "inline-block", width: 28, height: 28, lineHeight: "28px", borderRadius: 28, fontSize: 15, fontWeight: 400, color: complete ? foreground : emailColors.muted, backgroundColor: complete ? background : emailColors.panel }}>
+                    <span style={{ display: "inline-block", width: 28, height: 28, lineHeight: "28px", borderRadius: 28, fontSize: 15, fontWeight: 400, border: "1px solid "+(complete ? emailColors.button : emailColors.line), color: complete ? emailColors.ink : emailColors.muted, backgroundColor: complete ? emailColors.button : emailColors.panel }}>
                       {complete ? "✓" : index + 1}
                     </span>
                     <br /><span style={{ display: "inline-block", marginTop: 6, fontWeight: 400 }}>{title}</span>
@@ -67,24 +63,24 @@ export const TrackingNotificationTemplate = ({
       <div style={{marginTop:23}}>
         <EmailHeadline eyebrow={`Bestellung #EP-${String(orderId).padStart(6, "0")}`} title={message.title}>{message.body}</EmailHeadline>
       </div>
-      <p style={{textAlign:"center",fontSize:11,letterSpacing:1.6,color:emailColors.gold,margin:"0 0 6px"}}>DHL-SENDUNGSNUMMER</p>
+      <p style={{textAlign:"center",fontSize:11,letterSpacing:1.6,color:emailColors.text,margin:"0 0 6px"}}>DHL-SENDUNGSNUMMER</p>
       <p style={{textAlign:"center",fontSize:17,fontWeight:400,overflowWrap:"anywhere",margin:"0 0 16px"}}>{trackingNumber}</p>
-      <EmailButton href={trackingUrl} outline>{message.action}</EmailButton>
+      <EmailButton href={trackingUrl}>{message.action}</EmailButton>
       {stage !== "delivered" && (
         <p style={{fontSize:14,color:emailColors.muted,margin:"14px 0 0"}}>
-          <a href={trackingUrl} title="DHL-Sendungsverfolgung" style={{color:emailColors.gold}}>Zustelloptionen bei DHL prüfen</a>. Änderungen sind nur möglich, wenn DHL sie anbietet.
+          <a href={trackingUrl} title="DHL-Sendungsverfolgung" style={{color:emailColors.text}}>Zustelloptionen bei DHL prüfen</a>. Änderungen sind nur möglich, wenn DHL sie anbietet.
         </p>
       )}
       {items.length > 0 && (
         <div style={{borderTop:"1px solid "+emailColors.line,marginTop:22,paddingTop:12}}>
-          <p style={{fontSize:12,color:emailColors.gold}}>ARTIKEL IHRER BESTELLUNG</p>
+          <p style={{fontSize:12,color:emailColors.text}}>ARTIKEL IHRER BESTELLUNG</p>
           <ul style={{margin:0,paddingLeft:21}}>
             {items.map((item,index)=><li key={index}>{item.name} × {item.quantity}</li>)}
           </ul>
         </div>
       )}
       <p style={{fontSize:13,lineHeight:1.5,color:emailColors.muted,margin:"24px 0 0"}}>
-        Fragen zur Lieferung? Schreiben Sie an <a style={{color:emailColors.gold}} href="mailto:europerfumeshop@gmail.com">europerfumeshop@gmail.com</a>.
+        Fragen zur Lieferung? Schreiben Sie an <a style={{color:emailColors.text}} href="mailto:europerfumeshop@gmail.com">europerfumeshop@gmail.com</a>.
       </p>
     </EditorialEmail>
   );

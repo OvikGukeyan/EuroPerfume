@@ -1,30 +1,32 @@
 import React from "react";
+import {editorialEmailFont,editorialMailColors,editorialMastheadPath} from "@/src/shared/lib/editorial-email";
 
 export const emailStoreUrl = "https://euro-perfume-inky.vercel.app";
-export const emailLogo = `${emailStoreUrl}/assets/logo.png`;
+export const emailLogo = `${emailStoreUrl}${editorialMastheadPath}`;
+const c = editorialMailColors;
 export const emailColors = {
-  outer: "#121314", panel: "#202123", tile: "#2b2b2d", footer: "#191a1c",
-  text: "#f5f2eb", muted: "#dfdbd3", gold: "#d4ad74", line: "#61543f", button: "#fbf9f5", ink: "#201f1e",
+  outer:c.outer,panel:c.panel,tile:c.panel,footer:c.panel,text:c.heading,muted:c.text,
+  gold:c.accent,line:c.rule,button:c.white,ink:c.ink,
 } as const;
-const font = "Arial, Helvetica, sans-serif";
-
-export function EditorialEmail({children, hero, footer, lang = "de"}: {
-  children: React.ReactNode; hero?: {src: string; alt: string}; footer?: React.ReactNode; lang?: string;
+const font=editorialEmailFont;
+const whiteFace={backgroundColor:c.white,backgroundImage:`linear-gradient(${c.white},${c.white})`,color:c.ink};
+export function EditorialEmail({children, hero, footer, lang = "de",homeUrl}: {
+  children: React.ReactNode; hero?: {src: string; alt: string}; footer?: React.ReactNode; lang?: string;homeUrl?:string;
 }) {
-  const c = emailColors;
-  return <div lang={lang} data-ep-mail="editorial-noir" style={{margin:0, fontFamily:font, backgroundColor:c.outer, color:c.text}}>
+  const logo=<img src={emailLogo} width="600" height="88" alt="EURO PERFUME" style={{...whiteFace,display:"block",width:"100%",maxWidth:600,height:"auto",minHeight:44,border:0}} />;
+  return <div lang={lang} data-ep-mail="editorial" style={{margin:0, fontFamily:font, backgroundColor:c.outer, color:c.heading}}>
     <table role="presentation" width="100%" cellPadding="0" cellSpacing="0" style={{width:"100%",backgroundColor:c.outer}}>
-      <tbody><tr><td align="center" style={{padding:"12px 8px"}}>
-        <table role="presentation" width="100%" cellPadding="0" cellSpacing="0" style={{width:"100%",maxWidth:600,margin:"0 auto",backgroundColor:c.panel,color:c.text,fontFamily:font}}>
+      <tbody><tr><td align="center" style={{padding:"16px 0"}}>
+        <table role="presentation" width="600" cellPadding="0" cellSpacing="0" style={{width:"100%",maxWidth:600,margin:"0 auto",backgroundColor:c.panel,color:c.heading,fontFamily:font}}>
           <tbody>
-            <tr><td align="center" style={{padding:"17px 14px",backgroundColor:"#ffffff"}}>
-              <img src={emailLogo} width="205" alt="EURO PERFUME" style={{display:"block",width:205,maxWidth:"100%",height:"auto",border:0,color:c.ink}} />
+            <tr><td align="center" style={whiteFace}>
+              {homeUrl?<a href={homeUrl} style={{...whiteFace,display:"block",textDecoration:"none"}}>{logo}</a>:logo}
             </td></tr>
             {hero && <tr><td style={{backgroundColor:c.panel}}>
               <img src={hero.src} alt={hero.alt} width="600" style={{width:"100%",maxWidth:600,height:"auto",display:"block",border:0}} />
             </td></tr>}
-            <tr><td style={{padding:"25px 20px",fontFamily:font,color:c.text,fontSize:15,lineHeight:1.55,overflowWrap:"anywhere"}}>{children}</td></tr>
-            {footer && <tr><td style={{padding:"15px 20px",backgroundColor:c.footer,borderTop:"1px solid "+c.line,fontFamily:font,fontSize:12,lineHeight:1.5,color:c.muted,textAlign:"center"}}>{footer}</td></tr>}
+            <tr><td style={{padding:"36px 24px 39px",fontFamily:font,color:c.text,fontSize:15,lineHeight:1.6,overflowWrap:"anywhere"}}>{children}</td></tr>
+            {footer && <tr><td style={{padding:"25px 24px 30px",backgroundColor:c.panel,borderTop:"1px solid "+c.rule,fontFamily:font,fontSize:12,lineHeight:1.6,color:c.muted,textAlign:"center"}}>{footer}</td></tr>}
           </tbody>
         </table>
       </td></tr></tbody>
@@ -41,10 +43,13 @@ export function EmailHeadline({eyebrow, title, children}: {eyebrow?: string; tit
 }
 
 export function EmailButton({href, children, outline = false}: {href: string; children: React.ReactNode; outline?: boolean}) {
-  const c=emailColors;
+  const label=typeof children==="string"?children:undefined;
+  const face=outline?{backgroundColor:c.panel,color:c.heading}:whiteFace;
   return <table role="presentation" cellPadding="0" cellSpacing="0" align="center" style={{margin:"12px auto"}}>
-    <tbody><tr><td align="center" style={{backgroundColor:outline?c.panel:c.button,border:"1px solid "+(outline?c.gold:c.button),borderRadius:26}}>
-      <a href={href} style={{display:"inline-block",padding:"13px 22px",lineHeight:"20px",borderRadius:26,color:outline?c.text:c.ink,fontFamily:font,fontSize:14,fontWeight:400,textDecoration:"none"}}>{children}</a>
+    <tbody><tr><td align="center" style={{...face,border:"1px solid "+(outline?c.rule:c.white),borderRadius:999}}>
+      <a href={href} aria-label={label} style={{...face,display:"block",padding:"13px 22px",lineHeight:"20px",borderRadius:999,fontFamily:font,fontSize:15,fontWeight:400,textDecoration:"none",WebkitTextFillColor:face.color}}>
+        {children}
+      </a>
     </td></tr></tbody>
   </table>;
 }
@@ -64,7 +69,7 @@ export function EmailPicks({picks, locale = "de"}: {picks:readonly EmailPick[]; 
   const half=picks.slice(0,2);
   return <table role="presentation" width="100%" cellPadding="0" cellSpacing="0" style={{tableLayout:"fixed",margin:"20px 0 0"}}>
     <tbody><tr>{half.map(p=><td key={p.id} width={half.length===2?"50%":"100%"} valign="top" align="center" style={{padding:"0 4px"}}>
-      <table role="presentation" width="100%" cellPadding="0" cellSpacing="0" style={{backgroundColor:emailColors.tile,borderRadius:12}}>
+      <table role="presentation" width="100%" cellPadding="0" cellSpacing="0" style={{backgroundColor:emailColors.tile}}>
         <tbody><tr><td align="center" style={{padding:"10px 6px"}}>
           <a href={`${emailStoreUrl}/${locale}/product/${p.id}`} style={{display:"block",color:emailColors.text,textDecoration:"none",fontSize:13,lineHeight:1.4}}>
             <img src={p.image} alt={p.alt} width="136" style={{display:"block",width:"100%",maxWidth:136,height:"auto",border:0,margin:"0 auto 8px"}} />

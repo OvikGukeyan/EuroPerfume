@@ -4,6 +4,7 @@ import {randomBytes} from "node:crypto";
 import {prisma} from "@/prisma/prisma-client";
 import type {Prisma} from "@prisma/client";
 import {sendEmail} from "@/src/shared/lib/send-email";
+import {LegacyNewsletterRewardTemplate} from "@/src/shared/components/shared/email-templates/newsletter-consent";
 import {legacyRewardEligible,legacyRewardExpiry} from "@/src/shared/lib/legacy-newsletter-offer";
 import {marketingOptOutToken} from "@/src/shared/server-lib/marketing-optout";
 const BASE="https://euro-perfume-inky.vercel.app";
@@ -33,16 +34,11 @@ export async function emailLegacyNewsletterReward(userId:number):Promise<boolean
   // Build the signed link and message before acquiring the delivery claim.
   // Configuration/rendering failures cannot leave a voucher claimed but unsent.
   const unsubscribe=`${BASE}/de/newsletter/leave?token=${encodeURIComponent(marketingOptOutToken(userId))}`;
-  const message=React.createElement("div",{lang:"de",style:{fontFamily:"Arial,sans-serif",lineHeight:1.7,maxWidth:580,margin:"auto",color:"#292524"}},
-     React.createElement("p",null,"EURO PERFUME"),
-     React.createElement("h1",null,"Dein persönlicher 15 %-Gutschein"),
-     React.createElement("p",null,"Vielen Dank für deine bestätigte Newsletter-Anmeldung. Hier ist dein einmalig einlösbarer Gutschein:"),
-     React.createElement("p",{style:{fontSize:25,fontWeight:700,letterSpacing:2}},reward.code),
-     React.createElement("p",null,"15 % Rabatt auf eine Bestellung, gültig bis ",reward.expiresAt.toLocaleDateString("de-DE",{timeZone:"Europe/Berlin"}),". Ausgenommen sind Sale, Tagesangebote, Artikel aus Geschenkaktionen und Versandkosten. Nicht mit WELCOME10 oder anderen Gutscheinen kombinierbar."),
-     React.createElement("p",null,"Dein Gutschein bleibt bis zum Ablauf gültig, auch wenn du den Newsletter abbestellst."),
-     React.createElement("p",null,React.createElement("a",{href:`${BASE}/de/profile`},"Zum Kundenkonto")),
-     React.createElement("p",{style:{fontSize:12}},React.createElement("a",{href:unsubscribe},"Newsletter abbestellen")," · ",React.createElement("a",{href:`${BASE}/de/impressum`},"Impressum")," · ",React.createElement("a",{href:`${BASE}/de/data-protection`},"Datenschutz"))
-    );
+  const message=React.createElement(LegacyNewsletterRewardTemplate,{
+   code:reward.code,expires:reward.expiresAt.toLocaleDateString("de-DE",{timeZone:"Europe/Berlin"}),
+   accountUrl:`${BASE}/de/profile`,unsubscribeUrl:unsubscribe,
+   impressumUrl:`${BASE}/de/impressum`,privacyUrl:`${BASE}/de/data-protection`,
+  });
   const now=new Date();
   const claimed=await prisma.legacyNewsletterReward.updateMany({
    where:{userId,code:reward.code,expiresAt:{gt:now},emailClaimedAt:null,emailSentAt:null,

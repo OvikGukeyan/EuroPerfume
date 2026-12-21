@@ -22,7 +22,8 @@ test("each branded stage renders one direct DHL link with independent checkmarks
     const html = renderToStaticMarkup(TrackingNotificationTemplate({ orderId: 1, trackingNumber: "123456789012", stage }));
     for (const label of ["Bestätigt","Versandt","Zugestellt","EURO PERFUME","piececode=123456789012"]) assert.ok(html.includes(label));
     assert.equal(html.match(/✓/g)?.length, checks);
-    assert.equal(html.includes("#DCF3DE"), stage==="delivered");
+    assert.doesNotMatch(html,/#FFF0BB|#FFE28A|#DCF3DE/i);
+    assert.match(html,/ep-lifecycle-editorial-masthead\.png/);
     assert.equal(html.includes("DHL meldet:"), stage==="delivered");
   }
 });

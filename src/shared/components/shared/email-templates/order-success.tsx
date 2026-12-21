@@ -71,14 +71,14 @@ export const OrderSuccessTemplate: React.FC<Props> = ({
     <p>
       Wenn du Fragen hast, antworte einfach auf diese E-Mail oder schreib uns an:
       <br />
-      <a href="mailto:europerfumeshop@gmail.com" style={{color:emailColors.gold}}>europerfumeshop@gmail.com</a>
+      <a href="mailto:europerfumeshop@gmail.com" style={{color:emailColors.text}}>europerfumeshop@gmail.com</a>
     </p>
 
     <p>
       Du kannst uns auch über den beim Bestellvorgang angegebenen Messenger erreichen.
     </p>
 
-    <hr />
+    <hr style={{border:0,borderTop:"1px solid "+emailColors.line,margin:"24px 0"}} />
 
     {aromaBox && <section><h3>Aroma Box · 8 × 2 ml</h3><p style={{ whiteSpace: "pre-line" }}>{aromaBox}</p></section>}
     {campaignGifts.length > 0 && <section><h3>Aktion · Gratisgeschenke</h3><ul>{campaignGifts.map((gift,index)=><li key={index}>{gift}</li>)}</ul></section>}
@@ -105,7 +105,7 @@ export const OrderSuccessTemplate: React.FC<Props> = ({
       <br />
       Dein EURO PERFUME Team
       <br />
-      <a href="https://euro-perfume-inky.vercel.app/de" target="_blank" rel="noopener noreferrer" style={{color:emailColors.gold}}>
+      <a href="https://euro-perfume-inky.vercel.app/de" target="_blank" rel="noopener noreferrer" style={{color:emailColors.text}}>
         euro-perfume-inky.vercel.app
       </a>
     </p>
