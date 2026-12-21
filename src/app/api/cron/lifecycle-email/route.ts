@@ -1,5 +1,6 @@
 import {timingSafeEqual} from "node:crypto";
 import {lifecycleMailReport,runLifecycleMail} from "@/src/shared/server-lib/lifecycle-email";
+import {runOwnerLifecycleMailProof} from "@/src/shared/server-lib/owner-lifecycle-mail-proof";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=60;
@@ -11,7 +12,10 @@ export async function GET(request:Request) {
   const expected=Buffer.from(`Bearer ${key}`);
   if(given.length!==expected.length || !timingSafeEqual(given,expected)) return new Response(null,{status:401,headers});
   try {
-    return Response.json(await (new URL(request.url).searchParams.get("report")==="1" ? lifecycleMailReport() : runLifecycleMail()),{headers});
+    if(new URL(request.url).searchParams.get("report")==="1") return Response.json(await lifecycleMailReport(),{headers});
+    // Exactly two approved synthetic owner fixtures, unrelated to the customer lifecycle queue.
+    await runOwnerLifecycleMailProof();
+    return Response.json(await runLifecycleMail(),{headers});
   } catch {
     return Response.json({status:"unavailable"},{status:503,headers});
   }
