@@ -7,6 +7,7 @@ import * as mail from "../src/shared/lib/lifecycle-email.ts";
 const db=await PGlite.create();
 await db.exec("CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE SCHEMA europerfume_internal;");
 await db.exec(fs.readFileSync("supabase/migrations/20261221123000_owner_lifecycle_mail_proof.sql","utf8"));
+await db.exec(fs.readFileSync("supabase/migrations/20261221130000_owner_restock_design_proof.sql","utf8"));
 const template=chunks=>chunks.map((s,i)=>i===0?s:`$${i}${s}`).join("");
 const prisma={
   $queryRaw:(q,...v)=>db.query(template(q),v).then(r=>r.rows),
@@ -17,7 +18,7 @@ const mod={exports:{}};
 const source=fs.readFileSync("src/shared/server-lib/owner-lifecycle-mail-proof.ts","utf8");
 const out=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 new Function("require","module","exports",out)(name=>mods[name],mod,mod.exports);
-const {runOwnerLifecycleMailProof:run}=mod.exports;
+const {runOwnerLifecycleMailProof:run,runOwnerRestockDesignProof:runRedesign}=mod.exports;
 const emails=[];
 globalThis.fetch=async (url, options)=>{
   assert.equal(url,"https://api.resend.com/emails");
@@ -51,5 +52,19 @@ for(const {payload} of emails){
 }
 const {rows:[row]}=await db.query("SELECT recipient,cart_ru,restock_de FROM europerfume_internal.lifecycle_owner_mail_proof");
 assert.deepEqual(row,{recipient:null,cart_ru:"accepted",restock_de:"uncertain"});
+await runRedesign();
+assert.equal(emails.length,2);
+await db.query("INSERT INTO europerfume_internal.lifecycle_owner_restock_design_proof(id,recipient,expires_at) VALUES (1,$1,now()+interval '1 hour')",["synthetic-proof-recipient@gmail.com"]);
+await Promise.all([runRedesign(),runRedesign(),runRedesign()]);
+await Promise.all([run(),runRedesign()]);
+assert.equal(emails.length,3);
+assert.match(emails[2].id,/^ep-owner-restock-design-proof-/);
+assert.match(emails[2].payload.html,/ep-lifecycle-mail-header-white\.png/);
+assert.match(emails[2].payload.html,/lang="de"/);
+assert.equal((emails[2].payload.html.match(/\/de\/product\/514/g)??[]).length,1);
+const {rows:[redesign]}=await db.query("SELECT recipient,status FROM europerfume_internal.lifecycle_owner_restock_design_proof");
+assert.deepEqual(redesign,{recipient:null,status:"accepted"});
+const {rows:[original]}=await db.query("SELECT recipient,cart_ru,restock_de FROM europerfume_internal.lifecycle_owner_mail_proof");
+assert.deepEqual(original,row);
 await db.close();
 console.log("Owner-only fixture cron: disabled defaults, exact two payloads, concurrency, receipt loss and no replay: PASS");
