@@ -13,16 +13,19 @@ test("cart copy makes only a same-browser promise; localized link and images are
   assert.match(mail.html,/\/ru\/product\/123/);
   assert.match(mail.html,/A &amp; B · &lt;Example&gt;/);
   assert(!mail.html.includes("tracking.example"));
-  assert.match(mail.html,/ep-lifecycle-mail-header-white\.png/);
+  assert.match(mail.html,/ep-lifecycle-mail-header-taupe\.png/);
   assert.match(mail.html,/example\.png/);
   assert(!mail.html.includes("newsletter"));
 });
 test("restock is a single loud-and-clear product notice, not an offer",()=>{
   const item={id:123,name:"Sample",brand:"Perfumer",image:"https://thgjecpmxhqwfoknvjiu.supabase.co/storage/v1/object/public/images/example.jpg"};
   const mail=buildLifecycleMail("restock","de",[item]);
-  assert.match(mail.html,/Produkt ansehen/);
-  assert.match(mail.html,/bgcolor="#ffffff"[^>]+background-image:linear-gradient\(#ffffff,#ffffff\)/);
-  assert.match(mail.html,/color:#111111;-webkit-text-fill-color:#111111/);
+  assert.match(mail.html,/aria-label="Produkt ansehen"/);
+  assert.match(mail.html,/ep-lifecycle-cta-de-restock-taupe[.]png" width="240" height="50" alt="Produkt ansehen"/);
+  assert.match(mail.html,/bgcolor="#f4ede1"/);
+  assert.match(mail.html,/bgcolor="#e8ddcb"/);
+  assert.match(mail.html,/bgcolor="#4d4036"[^>]+background-image:linear-gradient\(#4d4036,#4d4036\)/);
+  assert.match(mail.html,/color:#ffffff;-webkit-text-fill-color:#ffffff/);
   assert.match(mail.html,/width="600" alt="EURO PERFUME"/);
   assert.equal((mail.html.match(/\/de\/product\/123/g)??[]).length,1);
   assert.equal((mail.text.match(/\/de\/product\/123/g)??[]).length,1);
