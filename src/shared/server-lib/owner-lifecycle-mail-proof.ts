@@ -138,3 +138,41 @@ export async function runOwnerRestockTaupeProof() {
   } catch { /* No retry, even if the provider receipt is lost. */ }
   await prisma.$executeRaw`UPDATE europerfume_internal.lifecycle_owner_restock_taupe_proof SET status=${result} WHERE id=1 AND status='claimed'`;
 }
+
+function shopifyProofMessage(){
+ const mail=fixture.restock_de();
+ const notice="Testmail · Beispielartikel";
+ return {...mail,subject:"[TEST] "+mail.subject,text:notice+"\n\n"+mail.text,
+   html:mail.html.replace('<h1 ', '<p style="font-size:12px;margin:0 0 10px;color:#dfdbd3">'+notice+'</p><h1 ')};
+}
+// An independent owner-only permit. All older receipts/rows remain immutable.
+export async function runOwnerRestockShopifyProof() {
+  const key=process.env.RESEND_API_KEY;
+  if(process.env.VERCEL_ENV!=="production" || !key || process.env.EP_LIFECYCLE_MODE==="live") return;
+  await prisma.$executeRaw`UPDATE europerfume_internal.lifecycle_owner_restock_shopify_proof SET recipient=NULL,
+     status=CASE WHEN status='pending' THEN 'expired' ELSE 'uncertain' END
+     WHERE id=1 AND ((status='pending' AND expires_at<=now()) OR (status='claimed' AND claimed_at<now()-interval '1 minute'))`;
+  // Claim once and remove the address in the same statement; retain only outcome in the DB.
+  const [target]=await prisma.$queryRaw<{recipient:string}[]>`
+    WITH permit AS (
+      SELECT id,recipient FROM europerfume_internal.lifecycle_owner_restock_shopify_proof
+      WHERE id=1 AND status='pending' AND recipient IS NOT NULL AND expires_at>now() FOR UPDATE
+    )
+    UPDATE europerfume_internal.lifecycle_owner_restock_shopify_proof proof
+    SET status='claimed',recipient=NULL,claimed_at=now() FROM permit
+    WHERE proof.id=permit.id AND proof.status='pending' RETURNING permit.recipient`;
+  if(!target) return;
+  let result:Result="uncertain";
+  try {
+    const response=await fetch("https://api.resend.com/emails",{
+      method:"POST", headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json","Idempotency-Key":"ep-owner-restock-shopify-proof-dec21-2026-v4"},
+      body:JSON.stringify({from:"Euro Perfume <info@euro-perfume.com>",to:[target.recipient],...shopifyProofMessage()}),
+      signal:AbortSignal.timeout(6000),
+    });
+    if(response.ok) {
+      const receipt=await response.json();
+      if(typeof receipt?.id==="string" && receipt.id.length>0 && receipt.id.length<=128) result="accepted";
+    } else if(response.status < 500) result="failed";
+  } catch { /* No retry, even if the provider receipt is lost. */ }
+  await prisma.$executeRaw`UPDATE europerfume_internal.lifecycle_owner_restock_shopify_proof SET status=${result} WHERE id=1 AND status='claimed'`;
+}
