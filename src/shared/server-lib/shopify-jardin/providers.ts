@@ -1,6 +1,5 @@
 import "server-only";
-import {shopifyDiscountInput,type Tier} from "./rules";
-import {dispatchFlow} from "./flow";
+import {jardinNativeTitle,shopifyDiscountInput,type JardinStage,type Locale,type Tier} from "./rules";
 
 type Config={shop:string;clientId:string;clientSecret:string;collectionId:string};
 const timeOut=()=>AbortSignal.timeout(6000);
@@ -35,7 +34,8 @@ export async function confirmedShopifyEmail(cfg:Config,customerId:string):Promis
 }
 
 const definition=`id codeDiscount { __typename ... on DiscountCodeBasic {
-  appliesOncePerCustomer usageLimit endsAt status
+  title appliesOncePerCustomer usageLimit endsAt status
+  codes(first:2) { nodes { code } pageInfo { hasNextPage } }
   combinesWith { orderDiscounts productDiscounts shippingDiscounts }
   context { __typename ... on DiscountCustomers { customers { id } } }
   customerGets {
@@ -45,36 +45,37 @@ const definition=`id codeDiscount { __typename ... on DiscountCodeBasic {
 } }`;
 type DiscountNode={
  id:string;codeDiscount:{
-  __typename:string;appliesOncePerCustomer:boolean;usageLimit:number|null;endsAt:string|null;status:string;
+  __typename:string;title:string;appliesOncePerCustomer:boolean;usageLimit:number|null;endsAt:string|null;status:string;
+  codes?:{nodes:{code:string}[];pageInfo:{hasNextPage:boolean}};
   combinesWith:{orderDiscounts:boolean;productDiscounts:boolean;shippingDiscounts:boolean};
   context:{__typename:string;customers?:{id:string}[]};
   customerGets:{value:{__typename:string;percentage?:number};items:{__typename:string;collections?:{nodes:{id:string}[];pageInfo:{hasNextPage:boolean}}}};
  };
 };
-function validDefinition(node:DiscountNode,tier:Tier,customerId:string,collectionId:string){
+function validDefinition(node:DiscountNode,input:{code:string;tier:Tier;customerId:string;stage:JardinStage;locale:Locale},collectionId:string){
+ const {tier,customerId}=input;
  const d=node.codeDiscount;
  const groups=d.customerGets?.items.collections;
- return d.__typename==="DiscountCodeBasic"&&d.status==="ACTIVE"&&d.appliesOncePerCustomer===true&&d.usageLimit===1&&d.endsAt===null&&
+ return d.__typename==="DiscountCodeBasic"&&d.title===jardinNativeTitle(input.stage,input.locale)&&
+  d.codes?.nodes.length===1&&d.codes.nodes[0].code===input.code&&!d.codes.pageInfo.hasNextPage&&d.status==="ACTIVE"&&d.appliesOncePerCustomer===true&&d.usageLimit===1&&d.endsAt===null&&
   d.combinesWith.orderDiscounts===false&&d.combinesWith.productDiscounts===false&&d.combinesWith.shippingDiscounts===false&&
   d.context.__typename==="DiscountCustomers"&&d.context.customers?.length===1&&d.context.customers[0].id===`gid://shopify/Customer/${customerId}`&&
   d.customerGets.value.__typename==="DiscountPercentage"&&Math.abs(Number(d.customerGets.value.percentage)-tier/100)<1e-8&&
   d.customerGets.items.__typename==="DiscountCollections"&&groups?.nodes.length===1&&groups.nodes[0].id===collectionId&&!groups.pageInfo.hasNextPage;
 }
 
-export async function ensureShopifyCode(cfg:Config,input:{code:string;tier:Tier;customerId:string}){
+export async function ensureShopifyCode(cfg:Config,input:{code:string;tier:Tier;customerId:string;stage:JardinStage;locale:Locale}){
  const lookup=async()=> (await shopify<{codeDiscountNodeByCode:DiscountNode|null}>(cfg,
   `query JardinDiscount($code:String!){codeDiscountNodeByCode(code:$code){${definition}}}`,{code:input.code})).codeDiscountNodeByCode;
  let found=await lookup();
  if(!found){
-  const res=await shopify<{discountCodeBasicCreate:{codeDiscountNode:DiscountNode|null;userErrors:{code?:string}[]}}>(cfg,
+  await shopify<{discountCodeBasicCreate:{codeDiscountNode:DiscountNode|null;userErrors:{code?:string}[]}}>(cfg,
    `mutation JardinCreate($input:DiscountCodeBasicInput!){discountCodeBasicCreate(basicCodeDiscount:$input){codeDiscountNode{${definition}} userErrors{code}}}`,
    {input:shopifyDiscountInput({...input,collectionId:cfg.collectionId})});
-  found=res.discountCodeBasicCreate.codeDiscountNode??await lookup();
+  // Always independently read the stored native record, even on a successful mutation response.
+  found=await lookup();
  }
- if(!found||!validDefinition(found,input.tier,input.customerId,cfg.collectionId))throw Error("SHOPIFY_DISCOUNT_NOT_VERIFIED");
+ if(!found||!validDefinition(found,input,cfg.collectionId))throw Error("SHOPIFY_DISCOUNT_NOT_VERIFIED");
  return found.id;
 }
 
-export async function sendShopifyJardinFlow(cfg:Config,input:Parameters<typeof dispatchFlow>[1]){
- return dispatchFlow((query,vars)=>shopify(cfg,query,vars),input);
-}

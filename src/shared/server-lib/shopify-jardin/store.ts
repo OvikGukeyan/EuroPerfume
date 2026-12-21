@@ -10,7 +10,7 @@ export type Row={token:string;client_id:string;customer_id:string|null;locale:Lo
 type Control={active:boolean;window_starts_at:Date;window_ends_at:Date|null;email_window_limit:number;db_now:Date;window_open:boolean|null};
 
 export async function active(shop:string){
- const r=await prisma.$queryRaw<{active:boolean}[]>`SELECT active AND email_window_limit>0 AND now() BETWEEN window_starts_at AND window_ends_at AND current_setting('europerfume.jardin_shop',true)=${shop} AS active FROM europerfume_shopify_jardin.control WHERE singleton`;
+ const r=await prisma.$queryRaw<{active:boolean}[]>`SELECT active AND email_window_limit>0 AND now()>=window_starts_at AND now()<window_ends_at AND current_setting('europerfume.jardin_shop',true)=${shop} AS active FROM europerfume_shopify_jardin.control WHERE singleton`;
  return r[0]?.active===true;
 }
 

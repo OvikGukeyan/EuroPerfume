@@ -2,10 +2,10 @@ import {NextResponse} from "next/server";
 import {randomUUID} from "node:crypto";
 import {z} from "zod";
 import {isLocale,isUuid,proxyIdentity} from "@/src/shared/server-lib/shopify-jardin/rules";
-import {confirmedShopifyEmail,ensureShopifyCode,sendShopifyJardinFlow} from "@/src/shared/server-lib/shopify-jardin/providers";
-import {active,beginEmail,bind,finishEmail,hold,recordUniqueDiscount,reservation,type Row} from "@/src/shared/server-lib/shopify-jardin/store";
+import {confirmedShopifyEmail,ensureShopifyCode} from "@/src/shared/server-lib/shopify-jardin/providers";
+import {active,bind,hold,recordUniqueDiscount,reservation,type Row} from "@/src/shared/server-lib/shopify-jardin/store";
 
-import {campaignConfig,storefrontOriginAllowed} from "@/src/shared/server-lib/shopify-jardin/flow";
+import {campaignConfig,campaignReadinessEvidence,storefrontOriginAllowed} from "@/src/shared/server-lib/shopify-jardin/flow";
 
 export const runtime="nodejs";
 export const maxDuration=35;
@@ -17,16 +17,30 @@ const reply=(body:object,status=200)=>NextResponse.json(body,{status,headers:{"c
 const responseFor=(r:Row,state:"held"|"needs_account"|"awarded"|"already")=>reply({
  state,percentage:r.percentage,
  ...(state==="held"||state==="needs_account"||state==="awarded"?{token:r.token,expiresAt:r.expires_at.toISOString()}:{}),
- ...(state==="awarded"||state==="already"?{delivery:"pending",handoff:r.delivery==="accepted"?"flow_accepted":r.delivery==="rejected"?"flow_rejected":r.delivery==="unknown"?"flow_unknown":"not_confirmed"}:{})
+ ...(state==="awarded"||state==="already"?{delivery:"pending",handoff:"shopify_issued"}:{})
 });
 const previouslyClaimed=(r:Row)=>{
  if(r.phase==="minting")return responseFor(r,"held");
  return responseFor(r,"awarded");
 };
 
+// Read-only gate. The Shopify proxy signs GET just as it signs POST; no body,
+// reservation creation, customer lookup, provider call or account detail.
+export async function GET(request:Request){
+ const config=campaignConfig(process.env);
+ if(!config||!campaignReadinessEvidence(process.env,config)||!storefrontOriginAllowed(request.headers.get("origin"),config))
+  return reply({state:"inactive"});
+ if(!proxyIdentity(new URL(request.url),config.clientSecret,config.shop))return reply({state:"inactive"});
+ try{
+  return reply({state:await active(config.shop)?"ready":"inactive"});
+ }catch{
+  return reply({state:"inactive"});
+ }
+}
+
 export async function POST(request:Request){
  const config=campaignConfig(process.env);
- if(!config)return reply({state:"inactive"});
+ if(!config||!campaignReadinessEvidence(process.env,config))return reply({state:"inactive"});
  if(!storefrontOriginAllowed(request.headers.get("origin"),config))return reply({state:"inactive"},403);
  if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type")||""))return reply({state:"inactive"},415);
  const principal=proxyIdentity(new URL(request.url),config.clientSecret,config.shop);
@@ -64,18 +78,13 @@ export async function POST(request:Request){
   let row=award.row;
   if(!row.code)return reply({state:"inactive"},503);
   if(award.work){
-   const discount=await ensureShopifyCode(config,{code:row.code,tier:row.percentage,customerId:who});
+   const discount=await ensureShopifyCode(config,{code:row.code,tier:row.percentage,customerId:who,locale:row.locale,stage:config.mode==="test"?"QA":"LIVE"});
    const saved=await recordUniqueDiscount(row.token,who,discount);
    if(!saved)return reply({state:"inactive"},503);
    row=saved;
   }
-  if(row.phase==="awarded"&&row.code&&await beginEmail(row.token,who)){
-   const result=await sendShopifyJardinFlow(config,{customerId:who,code:row.code,tier:row.percentage,locale:row.locale,awardReference:row.discount_id??""});
-   // Stored legacy status `accepted` records Flow-level acknowledgement only.
-   const delivery=result==="flow_accepted"?"accepted":result==="flow_rejected"?"rejected":"unknown";
-   await finishEmail(row.token,who,delivery);
-   return responseFor({...row,delivery},"awarded");
-  }
+  // Shopify emits the native Discount code created event as it writes the code.
+  // Readback proves the issued code, not that Flow ran or the email was delivered.
   return row.phase==="awarded"?responseFor(row,"awarded"):responseFor(row,"held");
  }catch{
   // Do not leak codes, addresses, tokens, or provider responses into public errors/logs.

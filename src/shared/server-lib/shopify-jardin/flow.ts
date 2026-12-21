@@ -1,7 +1,3 @@
-import {isLocale,isTier,type Locale,type Tier} from "./rules";
-
-export const FLOW_HANDLE="ep-jardin-award-ready";
-export type FlowResult="flow_accepted"|"flow_rejected"|"flow_unknown";
 const LIVE_SHOP="bf161c-cg.myshopify.com";
 const LIVE_ORIGIN="https://europerfume.eu";
 export function campaignConfig(env:Record<string,string|undefined>){
@@ -17,25 +13,21 @@ export function campaignConfig(env:Record<string,string|undefined>){
     return {mode,shop,origin,clientId,clientSecret,collectionId,testEmail};
  return null;
 }
+// This native-transport draft remains publication-blocked. A separately
+// reviewed production canary and rollout gate are required before live enablement.
+export function campaignReadinessEvidence(env:Record<string,string|undefined>,
+ config:{mode:string;shop:string;collectionId:string},now=Date.now()){
+ if(config.mode!=="test"||env.EP_SHOPIFY_JARDIN_READINESS_PROOF!=="native-discount-flow-omnisend-inbox-checkout-v1"||
+    env.EP_SHOPIFY_JARDIN_READINESS_SHOP!==config.shop||
+    env.EP_SHOPIFY_JARDIN_READINESS_COLLECTION!==config.collectionId)return false;
+ const count=env.EP_SHOPIFY_JARDIN_READINESS_ELIGIBLE_COUNT??"";
+ const proofAt=env.EP_SHOPIFY_JARDIN_READINESS_CHECKED_AT??"";
+ if(!/^[1-9][0-9]{0,8}$/.test(count) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(proofAt))return false;
+ const timestamp=Date.parse(proofAt);
+ return Number.isFinite(timestamp) && new Date(timestamp).toISOString()===proofAt.replace("Z",".000Z") &&
+   now>=timestamp && now-timestamp<24*60*60*1000;
+}
 export function storefrontOriginAllowed(supplied:string|null,config:{origin:string}){
  // Shopify can omit an Origin header while proxying. Any supplied Origin must match exactly.
  return supplied===null||supplied===config.origin;
-}
-export const FLOW_MUTATION="mutation JardinFlow($handle:String!,$payload:JSON!){flowTriggerReceive(handle:$handle,payload:$payload){userErrors{field message}}}";
-type Award={customerId:string;code:string;tier:Tier;locale:Locale;awardReference:string};
-export function buildFlowRequest(input:Award){
- const customerId=Number(input.customerId);
- if(!/^[1-9][0-9]*$/.test(input.customerId)||!Number.isSafeInteger(customerId)||!/^EP-SHOP-[0-9A-F]{32}$/.test(input.code)||
-    !isTier(input.tier)||!isLocale(input.locale)||!/^gid:\/\/shopify\/(DiscountCodeNode|DiscountNode)\/[1-9][0-9]*$/.test(input.awardReference))return null;
- return {handle:FLOW_HANDLE,payload:{customer_id:customerId,Locale:input.locale,"Award reference":input.awardReference,"Discount percentage":input.tier,"Discount code":input.code}};
-}
-export async function dispatchFlow(send:(query:string,variables:Record<string,unknown>)=>Promise<unknown>,input:Award):Promise<FlowResult>{
- const args=buildFlowRequest(input);
- if(!args)return "flow_rejected";
- try{
-  const result=await send(FLOW_MUTATION,args) as {flowTriggerReceive?:{userErrors?:unknown[]}}|null;
-  const errors=result?.flowTriggerReceive?.userErrors;
-  if(!Array.isArray(errors))return "flow_unknown";
-  return errors.length?"flow_rejected":"flow_accepted";
- }catch{return "flow_unknown";}
 }

@@ -36,10 +36,15 @@ export function chooseTier(consumed:Partial<Record<Tier,number>>,next:(limit:num
  return null;
 }
 
-export function shopifyDiscountInput({code,tier,customerId,collectionId,now=new Date()}:{code:string;tier:Tier;customerId:string;collectionId:string;now?:Date}){
+export type JardinStage="QA"|"LIVE";
+export function jardinNativeTitle(stage:JardinStage,locale:Locale){
+ if((stage!=="QA"&&stage!=="LIVE")||!isLocale(locale))throw new Error("INVALID_NATIVE_JARDIN_TITLE");
+ return "EPJARDIN_V2|"+stage+"|"+locale.toUpperCase();
+}
+export function shopifyDiscountInput({code,tier,customerId,collectionId,stage,locale,now=new Date()}:{code:string;tier:Tier;customerId:string;collectionId:string;stage:JardinStage;locale:Locale;now?:Date}){
  if(!/^EP-SHOP-[0-9A-F]{32}$/.test(code)||!isTier(tier)||!/^[1-9]\d{0,19}$/.test(customerId)||!/^gid:\/\/shopify\/Collection\/[1-9]\d*$/.test(collectionId))throw new Error("INVALID_COUPON_INPUT");
  return {
-  title:`Jardin Shopify · ${tier}% · ${code}`,code,startsAt:now.toISOString(),endsAt:null,
+  title:jardinNativeTitle(stage,locale),code,startsAt:now.toISOString(),endsAt:null,
   usageLimit:1,appliesOncePerCustomer:true,
   context:{customers:{add:[`gid://shopify/Customer/${customerId}`]}},
   combinesWith:{orderDiscounts:false,productDiscounts:false,shippingDiscounts:false},

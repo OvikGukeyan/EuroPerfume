@@ -20,10 +20,11 @@ test("official Shopify app-proxy verification recognizes the signed shop and cus
 });
 test("Shopify object limits one native code to its Shopify account and regular product collection without expiry or stacking",()=>{
  const code="EP-SHOP-"+"A".repeat(32);
- const d=shopifyDiscountInput({code,tier:15,customerId:"123",collectionId:"gid://shopify/Collection/93"});
+ const d=shopifyDiscountInput({code,tier:15,stage:"QA",locale:"de",customerId:"123",collectionId:"gid://shopify/Collection/93"});
+ assert.equal(d.title,"EPJARDIN_V2|QA|DE");assert(!d.title.includes(code));
  assert.strictEqual(d.endsAt,null);assert.strictEqual(d.usageLimit,1);assert.strictEqual(d.appliesOncePerCustomer,true);
  assert.deepEqual(d.context,{customers:{add:["gid://shopify/Customer/123"]}});
  assert.deepEqual(d.customerGets,{value:{percentage:.15},items:{collections:{add:["gid://shopify/Collection/93"]}}});
  assert.deepEqual(d.combinesWith,{orderDiscounts:false,productDiscounts:false,shippingDiscounts:false});
- assert.throws(()=>shopifyDiscountInput({code,tier:15,customerId:"123",collectionId:""}));
+ assert.throws(()=>shopifyDiscountInput({code,tier:15,stage:"QA",locale:"de",customerId:"123",collectionId:""}));
 });
