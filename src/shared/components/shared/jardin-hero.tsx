@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {useEffect, useRef, useState} from "react";
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from "@/src/shared/components/ui/dialog";
 import {AuthModal} from "@/src/shared/components/shared/modals/auth-modal/auth-modal";
@@ -134,6 +135,7 @@ export function JardinHero({active,ru,onInteract}: {active:boolean;ru:boolean;on
     <button type="button" className="jardin-reveal-cta" onClick={()=>{setModal(null);setAuth(true)}}>{ru?"Войти или зарегистрироваться":"Anmelden oder Konto erstellen"}</button>
     <p className="jardin-reveal-terms">{ru?"Подписка на новости необязательна. Один промокод на аккаунт.":"Der Newsletter ist freiwillig. Ein Rabattcode je Konto."}</p>
    </>}
+   {modal?.status==="awarded"&&<Link prefetch={false} href={ru?"/ru/jardin-gutschein":"/de/jardin-gutschein"} className="jardin-reveal-cta text-center">{ru?"Открыть промокод":"Gutscheincode öffnen"}</Link>}
    {modal?.status==="verify-email"&&<button type="button" className="rounded border border-white/40 p-2" onClick={()=>{setModal(null);setAuth(true)}}>{ru?"К аккаунту":"Zum Konto"}</button>}
    {modal?.status==="unavailable"&&<div className="flex flex-wrap gap-2"><button type="button" className="rounded border border-white/40 p-2" onClick={()=>void claim()}>{ru?"Повторить":"Erneut versuchen"}</button><button type="button" className="rounded border border-white/40 p-2" onClick={dismissClaim}>{ru?"Закрыть":"Schließen"}</button></div>}
   </DialogContent>

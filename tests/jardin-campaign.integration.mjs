@@ -114,7 +114,7 @@ const provider=new Map();
 globalThis.fetch=async (url,options)=>{
   assert.equal(url,"https://api.resend.com/emails");
   const key=options.headers["Idempotency-Key"];
-  assert(JSON.parse(options.body).html.includes("Code kopieren"));
+  assert(JSON.parse(options.body).html.includes("Code im Shop öffnen"));
   const previous=provider.get(key);
   if(!previous){
     provider.set(key,options.body);

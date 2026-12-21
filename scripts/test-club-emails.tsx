@@ -72,7 +72,11 @@ for(const percentage of [5,10,15] as const){
  assert.ok(mail.html.includes(`Dein Gutschein: ${percentage} % Rabatt`));
  assert.match(mail.html,/Du hast einen Schmetterling gefangen/);
  assert.match(mail.html,/JARDIN-TEST-ONLY/);
- assert.match(mail.html,/\/de\/jardin-gutschein/);
+ const voucher = "https://euro-perfume-inky.vercel.app/de/jardin-gutschein";
+ assert.ok(mail.html.includes(`href="${voucher}"`));
+ assert.ok(mail.html.includes("Code im Shop öffnen"));
+ assert.ok(mail.text.includes(`Code im Shop öffnen: ${voucher}`));
+ assert.doesNotMatch(mail.html, /<script|onclick|navigator\.clipboard|jardin-gutschein[?#]/i);
  assert.match(mail.html,/Ohne Ablaufdatum/);
  assert.doesNotMatch(mail.html,/Beliebte Düfte|Newsletter abbestellen/);
  assert.ok(mail.text.includes(`${percentage} % Rabatt`));
