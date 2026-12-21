@@ -1,23 +1,24 @@
 import "server-only";
-import {SHOP,eventContent,shopifyDiscountInput,type Locale,type Tier} from "./rules";
+import {shopifyDiscountInput,type Tier} from "./rules";
+import {dispatchFlow} from "./flow";
 
-type Config={clientId:string;clientSecret:string;omnisendKey:string;collectionId:string};
+type Config={shop:string;clientId:string;clientSecret:string;collectionId:string};
 const timeOut=()=>AbortSignal.timeout(6000);
 let auth:{owner:string;token:string;expires:number}|null=null;
 async function token(config:Config){
- if(auth&&auth.owner===config.clientId&&auth.expires>Date.now()+60000)return auth.token;
- const response=await fetch(`https://${SHOP}/admin/oauth/access_token`,{
+ if(auth&&auth.owner===config.shop+":"+config.clientId&&auth.expires>Date.now()+60000)return auth.token;
+ const response=await fetch(`https://${config.shop}/admin/oauth/access_token`,{
   method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},
   body:new URLSearchParams({grant_type:"client_credentials",client_id:config.clientId,client_secret:config.clientSecret}),signal:timeOut(),cache:"no-store",
  });
  if(!response.ok)throw Error("SHOPIFY_AUTH");
  const data:{access_token?:string;expires_in?:number}=await response.json();
  if(!data.access_token||!data.expires_in)throw Error("SHOPIFY_AUTH");
- auth={owner:config.clientId,token:data.access_token,expires:Date.now()+data.expires_in*1000};
+ auth={owner:config.shop+":"+config.clientId,token:data.access_token,expires:Date.now()+data.expires_in*1000};
  return auth.token;
 }
 async function shopify<T>(cfg:Config,query:string,variables:Record<string,unknown>):Promise<T>{
- const response=await fetch(`https://${SHOP}/admin/api/2026-10/graphql.json`,{
+ const response=await fetch(`https://${cfg.shop}/admin/api/2026-10/graphql.json`,{
   method:"POST",headers:{"content-type":"application/json","x-shopify-access-token":await token(cfg)},body:JSON.stringify({query,variables}),signal:timeOut(),cache:"no-store",
  });
  if(!response.ok){if(response.status===401)auth=null;throw Error("SHOPIFY_API");}
@@ -74,14 +75,6 @@ export async function ensureShopifyCode(cfg:Config,input:{code:string;tier:Tier;
  return found.id;
 }
 
-export async function sendShopifyJardinEvent(cfg:Config,input:{email:string;code:string;tier:Tier;locale:Locale;token:string}):Promise<"accepted"|"unknown"|"rejected">{
- // Omnisend's event ID does not dedupe real-time workflow deliveries. The DB reserves
- // the only attempt before invoking this call. Do not retry an uncertain acceptance.
- try{
-  const response=await fetch("https://api.omnisend.com/api/events",{
-   method:"POST",headers:{"content-type":"application/json","Omnisend-Version":"2026-03-15","X-API-KEY":cfg.omnisendKey},
-   body:JSON.stringify({...eventContent(input.email,input.code,input.tier,input.locale),eventID:input.token}),signal:timeOut(),cache:"no-store",
-  });
-  return response.ok?"accepted":response.status>=500?"unknown":"rejected";
- }catch { return "unknown"; }
+export async function sendShopifyJardinFlow(cfg:Config,input:Parameters<typeof dispatchFlow>[1]){
+ return dispatchFlow((query,vars)=>shopify(cfg,query,vars),input);
 }

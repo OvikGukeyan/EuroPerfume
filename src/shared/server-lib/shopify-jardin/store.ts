@@ -1,7 +1,7 @@
 import "server-only";
 import {prisma} from "@/prisma/prisma-client";
 import {Prisma} from "@prisma/client";
-import {randomUUID} from "node:crypto";
+import {randomBytes,randomUUID} from "node:crypto";
 import {chooseTier,HOLD_MINUTES,type Tier,type Locale} from "./rules";
 
 export type Row={token:string;client_id:string;customer_id:string|null;locale:Locale;percentage:Tier;
@@ -9,8 +9,8 @@ export type Row={token:string;client_id:string;customer_id:string|null;locale:Lo
  expires_at:Date;bound_at:Date|null;lease_until:Date|null;code:string|null;discount_id:string|null};
 type Control={active:boolean;window_starts_at:Date;window_ends_at:Date|null;email_window_limit:number;db_now:Date;window_open:boolean|null};
 
-export async function active(){
- const r=await prisma.$queryRaw<{active:boolean}[]>`SELECT active AND email_window_limit>0 AND now() BETWEEN window_starts_at AND window_ends_at AS active FROM europerfume_shopify_jardin.control WHERE singleton`;
+export async function active(shop:string){
+ const r=await prisma.$queryRaw<{active:boolean}[]>`SELECT active AND email_window_limit>0 AND now() BETWEEN window_starts_at AND window_ends_at AND current_setting('europerfume.jardin_shop',true)=${shop} AS active FROM europerfume_shopify_jardin.control WHERE singleton`;
  return r[0]?.active===true;
 }
 
@@ -64,7 +64,7 @@ export async function bind(token:string,customerId:string,locale:Locale):Promise
   if(row.phase==="minting"&&row.lease_until&&row.lease_until.getTime()>control.db_now.getTime())return {row,work:false};
   const [bound]=await tx.$queryRaw<Row[]>`UPDATE europerfume_shopify_jardin.claims SET
     customer_id=${customerId},locale=CASE WHEN phase='held' THEN ${locale} ELSE locale END,
-    phase='minting',code=COALESCE(code,${"EP-SHOP-"+row.token.replace(/-/g,"").toUpperCase()}),
+    phase='minting',code=COALESCE(code,${"EP-SHOP-"+randomBytes(16).toString("hex").toUpperCase()}),
     bound_at=COALESCE(bound_at,now()),lease_until=now()+interval '60 seconds'
    WHERE token=${token}::uuid RETURNING *`;
   return {row:bound,work:true};
@@ -87,3 +87,4 @@ export async function finishEmail(token:string,customerId:string,delivery:"accep
  await prisma.$executeRaw`UPDATE europerfume_shopify_jardin.claims SET delivery=${delivery}
   WHERE token=${token}::uuid AND customer_id=${customerId} AND delivery='dispatching'`;
 }
+
