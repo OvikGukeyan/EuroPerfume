@@ -68,7 +68,9 @@ assert.ok(editorialNews.includes(exampleOptOut));
 for(const percentage of [5,10,15] as const){
  const mail=buildJardinMail({code:"JARDIN-TEST-ONLY",percentage,origin:"https://euro-perfume-inky.vercel.app"});
  assert.match(mail.html,/#202123/);
- assert.match(mail.html,/\/jardin\/canopy\.webp/);
+ assert.match(mail.html,/\/jardin\/email-butterfly-garden\.jpg/);
+ assert.ok(mail.html.includes(`Dein Gutschein: ${percentage} % Rabatt`));
+ assert.match(mail.html,/Du hast einen Schmetterling gefangen/);
  assert.match(mail.html,/JARDIN-TEST-ONLY/);
  assert.match(mail.html,/\/de\/jardin-gutschein/);
  assert.match(mail.html,/Ohne Ablaufdatum/);
