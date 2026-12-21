@@ -3,6 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import { z } from "zod";
+import { createHash } from "node:crypto";
 
 function getModule(path,deps){
  const source=fs.readFileSync(path,"utf8");
@@ -12,7 +13,7 @@ function getModule(path,deps){
  return mod.exports;
 }
 const ruleMocks={isUuid:()=>true,isLocale:x=>x==="de"||x==="ru"||x==="en",isTier:()=>true,proxyIdentity:()=>({customerId:null})};
-const flow=getModule("src/shared/server-lib/shopify-jardin/flow.ts",{"./rules":ruleMocks});
+const flow=getModule("src/shared/server-lib/shopify-jardin/flow.ts",{"./rules":ruleMocks,"node:crypto":{createHash}});
 const now=Date.now(), shop="jardin-proof.myshopify.com", collection="gid://shopify/Collection/41";
 const time=n=>new Date(n).toISOString().replace(/\.\d{3}Z$/,"Z");
 const base={

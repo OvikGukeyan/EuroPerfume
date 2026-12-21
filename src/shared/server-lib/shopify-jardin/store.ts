@@ -88,3 +88,17 @@ export async function finishEmail(token:string,customerId:string,delivery:"accep
   WHERE token=${token}::uuid AND customer_id=${customerId} AND delivery='dispatching'`;
 }
 
+
+export async function activeBootstrap(shop:string,proof:{customerId:string;openedAt:Date;expiresAt:Date}){
+ const result=await prisma.$queryRaw<{active:boolean}[]>`
+  SELECT c.active AND c.email_window_limit=1 AND now()>=c.window_starts_at AND now()<c.window_ends_at
+   AND c.window_starts_at>=${proof.openedAt} AND c.window_ends_at<=${proof.expiresAt}
+   AND current_setting('europerfume.jardin_shop',true)=${shop}
+   AND current_setting('europerfume.jardin_bootstrap_fixture',true)='separate-qa-db-v1'
+   AND NOT EXISTS(SELECT 1 FROM europerfume_shopify_jardin.claims
+     WHERE (phase<>'held' OR expires_at>now())
+       AND (customer_id IS DISTINCT FROM ${proof.customerId} OR created_at<${proof.openedAt}))
+   AND (SELECT count(*) FROM europerfume_shopify_jardin.claims WHERE phase<>'held')<=1 AS active
+   FROM europerfume_shopify_jardin.control c WHERE singleton`;
+ return result[0]?.active===true;
+}

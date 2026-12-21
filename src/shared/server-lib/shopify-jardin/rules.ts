@@ -36,9 +36,9 @@ export function chooseTier(consumed:Partial<Record<Tier,number>>,next:(limit:num
  return null;
 }
 
-export type JardinStage="QA"|"LIVE";
+export type JardinStage="QA"|"LIVE"|"BOOTSTRAP";
 export function jardinNativeTitle(stage:JardinStage,locale:Locale){
- if((stage!=="QA"&&stage!=="LIVE")||!isLocale(locale))throw new Error("INVALID_NATIVE_JARDIN_TITLE");
+ if((stage!=="QA"&&stage!=="LIVE"&&stage!=="BOOTSTRAP")||!isLocale(locale))throw new Error("INVALID_NATIVE_JARDIN_TITLE");
  return "EPJARDIN_V2|"+stage+"|"+locale.toUpperCase();
 }
 export function shopifyDiscountInput({code,tier,customerId,collectionId,stage,locale,now=new Date()}:{code:string;tier:Tier;customerId:string;collectionId:string;stage:JardinStage;locale:Locale;now?:Date}){
