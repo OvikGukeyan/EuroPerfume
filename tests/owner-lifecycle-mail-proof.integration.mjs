@@ -9,6 +9,7 @@ await db.exec("CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_
 await db.exec(fs.readFileSync("supabase/migrations/20261221123000_owner_lifecycle_mail_proof.sql","utf8"));
 await db.exec(fs.readFileSync("supabase/migrations/20261221130000_owner_restock_design_proof.sql","utf8"));
 await db.exec(fs.readFileSync("supabase/migrations/20261221134500_owner_restock_taupe_proof.sql","utf8"));
+await db.exec(fs.readFileSync("supabase/migrations/20261221142500_owner_restock_shopify_proof.sql","utf8"));
 const template=chunks=>chunks.map((s,i)=>i===0?s:`$${i}${s}`).join("");
 const prisma={
   $queryRaw:(q,...v)=>db.query(template(q),v).then(r=>r.rows),
@@ -19,7 +20,7 @@ const mod={exports:{}};
 const source=fs.readFileSync("src/shared/server-lib/owner-lifecycle-mail-proof.ts","utf8");
 const out=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 new Function("require","module","exports",out)(name=>mods[name],mod,mod.exports);
-const {runOwnerLifecycleMailProof:run,runOwnerRestockDesignProof:runRedesign,runOwnerRestockTaupeProof:runTaupe}=mod.exports;
+const {runOwnerLifecycleMailProof:run,runOwnerRestockDesignProof:runRedesign,runOwnerRestockTaupeProof:runTaupe,runOwnerRestockShopifyProof:runShopify}=mod.exports;
 const emails=[];
 globalThis.fetch=async (url, options)=>{
   assert.equal(url,"https://api.resend.com/emails");
@@ -60,7 +61,7 @@ await Promise.all([runRedesign(),runRedesign(),runRedesign()]);
 await Promise.all([run(),runRedesign()]);
 assert.equal(emails.length,3);
 assert.match(emails[2].id,/^ep-owner-restock-design-proof-/);
-assert.match(emails[2].payload.html,/ep-lifecycle-mail-header-taupe\.png/);
+assert.match(emails[2].payload.html,/ep-lifecycle-restock-header-shopify\.png/);
 assert.match(emails[2].payload.html,/lang="de"/);
 assert.equal((emails[2].payload.html.match(/\/de\/product\/514/g)??[]).length,1);
 const {rows:[redesign]}=await db.query("SELECT recipient,status FROM europerfume_internal.lifecycle_owner_restock_design_proof");
@@ -74,9 +75,21 @@ await Promise.all([runTaupe(),runTaupe(),runTaupe()]);
 await Promise.all([run(),runRedesign(),runTaupe()]);
 assert.equal(emails.length,4);
 assert.match(emails[3].id,/^ep-owner-restock-taupe-proof-/);
-assert.match(emails[3].payload.html,/ep-lifecycle-cta-de-restock-taupe[.]png/);
+assert.match(emails[3].payload.html,/ep-lifecycle-restock-cta-de-shopify[.]png/);
 assert.match(emails[3].payload.html,/Testmail · Beispielartikel/);
 assert.deepEqual((await db.query("SELECT recipient,status FROM europerfume_internal.lifecycle_owner_restock_taupe_proof")).rows[0],{recipient:null,status:"accepted"});
 assert.deepEqual((await db.query("SELECT recipient,status FROM europerfume_internal.lifecycle_owner_restock_design_proof")).rows[0],redesign);
+await runShopify();
+assert.equal(emails.length,4);
+await db.query("INSERT INTO europerfume_internal.lifecycle_owner_restock_shopify_proof(id,recipient,expires_at) VALUES (1,$1,now()+interval '1 hour')",["synthetic-proof-recipient@gmail.com"]);
+await Promise.all([runShopify(),runShopify(),runShopify()]);
+await Promise.all([run(),runRedesign(),runTaupe(),runShopify()]);
+assert.equal(emails.length,5);
+assert.match(emails[4].id,/^ep-owner-restock-shopify-proof-/);
+assert.match(emails[4].payload.html,/ep-lifecycle-restock-cta-de-shopify[.]png/);
+assert.match(emails[4].payload.html,/Artikel ansehen/);
+assert.match(emails[4].payload.html,/Testmail · Beispielartikel/);
+assert.deepEqual((await db.query("SELECT recipient,status FROM europerfume_internal.lifecycle_owner_restock_shopify_proof")).rows[0],{recipient:null,status:"accepted"});
+assert.deepEqual((await db.query("SELECT recipient,status FROM europerfume_internal.lifecycle_owner_restock_taupe_proof")).rows[0],{recipient:null,status:"accepted"});
 await db.close();
 console.log("Owner-only fixture cron: disabled defaults, exact two payloads, concurrency, receipt loss and no replay: PASS");
