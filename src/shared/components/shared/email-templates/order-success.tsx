@@ -4,7 +4,8 @@ import { CartItemDTO } from "@/src/shared/services/dto/cart.dto";
 import { PricingSnapshot, splitGross } from "@/src/shared/lib/tax";
 
 import * as React from "react";
-import { ShippingStageBar, shippingLogoUrl } from "./tracking-notification-template";
+import { ShippingStageBar } from "./tracking-notification-template";
+import { EditorialEmail, EmailHeadline, EmailLegal, emailColors } from "./editorial-email";
 
 interface Props {
   orderId: number;
@@ -25,14 +26,11 @@ export const OrderSuccessTemplate: React.FC<Props> = ({
   aromaBox,
   campaignGifts = [],
 }) => (
-  <div>
-    <img src={shippingLogoUrl} alt="EURO PERFUME" width="224" style={{ maxWidth: "100%", height: "auto", display: "block", marginBottom: 16 }} />
+  <EditorialEmail footer={<EmailLegal />}>
     <ShippingStageBar stage="prepared" />
-    <h1>Vielen Dank für Ihren Einkauf!</h1>
-    <p>
-      Ihre Bestellung bei Euro Perfume wurde erfolgreich aufgegeben – wir danken
-      Ihnen für Ihr Vertrauen und Ihre ausgezeichnete Wahl!
-    </p>
+    <EmailHeadline eyebrow={`Bestellung #EP-${orderId.toString().padStart(6,"0")}`} title="Vielen Dank für deine Bestellung.">
+      Hier findest du deine Bestellübersicht. Wir melden uns, sobald deine Bestellung für den Versand bereit ist.
+    </EmailHeadline>
 
     <h2>Bestelldetails:</h2>
     <ul>
@@ -56,8 +54,8 @@ export const OrderSuccessTemplate: React.FC<Props> = ({
 
     {pricing && <p>{pricing.policy.mode === "exempt" ? "Umsatzsteuer wird gemäß §19 UStG nicht ausgewiesen." : pricing.policy.mode === "vat" ? `Darin enthaltene MwSt. 19%: ${(splitGross(pricing.totalGrossCents, pricing.policy.rateBasisPoints ?? 1900).vatCents / 100).toFixed(2)} €.` : "Die anwendbare Umsatzsteuer wird bei der Bestätigung Ihrer Bestellung ausgewiesen."}</p>}
     <p>
-      Wir werden uns in Kürze mit Ihnen in Verbindung setzen, um die Details zu
-      bestätigen, und Sie informieren, sobald das Paket an den
+      Wir melden uns bei dir, um die Details zu bestätigen. Du erhältst eine
+      Nachricht, sobald das Paket an den
       Versanddienstleister übergeben wurde.
     </p>
 
@@ -66,20 +64,18 @@ export const OrderSuccessTemplate: React.FC<Props> = ({
       <br />
       • Wir verpacken Ihre Bestellung sorgfältig
       <br />
-      • Sie erhalten eine E-Mail mit der Sendungsverfolgungsnummer
+      • Du erhältst eine E-Mail mit der Sendungsnummer
       <br />• Die Lieferung dauert je nach Region 2–7 Werktage
     </p>
 
     <p>
-      Wenn Sie Fragen haben – antworten Sie einfach auf diese E-Mail oder
-      kontaktieren Sie uns unter:
+      Wenn du Fragen hast, antworte einfach auf diese E-Mail oder schreib uns an:
       <br />
-      <a href="mailto:europerfumeshop@gmail.com">europerfumeshop@gmail.com</a>
+      <a href="mailto:europerfumeshop@gmail.com" style={{color:emailColors.gold}}>europerfumeshop@gmail.com</a>
     </p>
 
     <p>
-      Sie können uns auch über den beim Bestellvorgang angegebenen Messenger
-      kontaktieren.
+      Du kannst uns auch über den beim Bestellvorgang angegebenen Messenger erreichen.
     </p>
 
     <hr />
@@ -107,11 +103,11 @@ export const OrderSuccessTemplate: React.FC<Props> = ({
     <p style={{ marginTop: "2rem" }}>
       Mit Liebe zu Düften,
       <br />
-      Ihr Euro Perfume Team
+      Dein EURO PERFUME Team
       <br />
-      <a href="https://euro-perfume-inky.vercel.app" target="_blank">
+      <a href="https://euro-perfume-inky.vercel.app/de" target="_blank" rel="noopener noreferrer" style={{color:emailColors.gold}}>
         euro-perfume-inky.vercel.app
       </a>
     </p>
-  </div>
+  </EditorialEmail>
 );

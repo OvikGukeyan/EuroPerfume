@@ -7,6 +7,7 @@ import {getUserSession} from "@/src/shared/server-lib/get-user-session";
 import {marketingOptOutToken} from "@/src/shared/server-lib/marketing-optout";
 import {sendEmail} from "@/src/shared/lib/send-email";
 import {Prisma,UserRole} from "@prisma/client";
+import {EditorialNewsletter} from "@/src/shared/components/shared/email-templates/editorial-newsletter";
 import {PallasPromoNewsletter} from "@/src/shared/components/shared/email-templates/pallas-promo-newsletter";
 import {
  PALLAS_NEWSLETTER_ID, PALLAS_NEWSLETTER_NAME, PALLAS_NEWSLETTER_SUBJECT,
@@ -114,22 +115,13 @@ export async function POST(request:Request){
      const consent=await prisma.accountConsent.findUnique({where:{userId:user.id},select:{marketingConfirmedAt:true,marketingWithdrawnAt:true}});
      if(!consent?.marketingConfirmedAt||consent.marketingWithdrawnAt)throw new Error("CONSENT_WITHDRAWN");
     }
-    const ru=false,locale="de";
+    const locale="de";
     const subject=campaign.subjectDe;
     const body=campaign.bodyDe;
     const unsubscribeUrl=`${base}/${locale}/newsletter/leave?token=${encodeURIComponent(marketingOptOutToken(user.id))}`;
     const result=pallas
      ?await sendEmail(current!.email,PALLAS_NEWSLETTER_SUBJECT,React.createElement(PallasPromoNewsletter,{unsubscribeUrl}))
-     :await sendEmail(user.email,subject,React.createElement("div",{style:{fontFamily:"Arial,sans-serif",maxWidth:580,margin:"auto",lineHeight:1.7,color:"#242424"}},
-     React.createElement("p",{style:{letterSpacing:"3px"}},"EURO PERFUME"),
-     React.createElement("p",{style:{whiteSpace:"pre-line"}},body),
-     React.createElement("hr"),
-     React.createElement("p",{style:{fontSize:12,color:"#666"}},
-       ru?"Вы получили письмо, поскольку подтвердили согласие на рассылку. ":"Du erhältst diese Mail nach bestätigter Newsletter-Einwilligung. ",
-       React.createElement("a",{href:unsubscribeUrl},ru?"Отписаться":"Newsletter abbestellen"),
-       " · ",React.createElement("a",{href:`${base}/${locale}/data-protection`},ru?"Конфиденциальность":"Datenschutz"),
-       " · ",React.createElement("a",{href:`${base}/${locale}/impressum`},"Impressum")
-     )));
+     :await sendEmail(user.email,subject,React.createElement(EditorialNewsletter,{subject,body,unsubscribeUrl}));
     await prisma.marketingDelivery.updateMany({where:{campaignId:campaign.id,userId:user.id,status:"SENDING"},data:{status:"SENT",sentAt:new Date(),providerId:result?.id||null}});
     sent++;
    }catch(e){
