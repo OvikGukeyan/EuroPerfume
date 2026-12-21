@@ -13,7 +13,7 @@ test("cart copy makes only a same-browser promise; localized link and images are
   assert.match(mail.html,/\/ru\/product\/123/);
   assert.match(mail.html,/A &amp; B · &lt;Example&gt;/);
   assert(!mail.html.includes("tracking.example"));
-  assert.match(mail.html,/ep-lifecycle-mail-wordmark\.png/);
+  assert.match(mail.html,/ep-lifecycle-mail-header-white\.png/);
   assert.match(mail.html,/example\.png/);
   assert(!mail.html.includes("newsletter"));
 });
@@ -21,6 +21,13 @@ test("restock is a single loud-and-clear product notice, not an offer",()=>{
   const item={id:123,name:"Sample",brand:"Perfumer",image:"https://thgjecpmxhqwfoknvjiu.supabase.co/storage/v1/object/public/images/example.jpg"};
   const mail=buildLifecycleMail("restock","de",[item]);
   assert.match(mail.html,/Produkt ansehen/);
+  assert.match(mail.html,/bgcolor="#ffffff"[^>]+background-image:linear-gradient\(#ffffff,#ffffff\)/);
+  assert.match(mail.html,/color:#111111;-webkit-text-fill-color:#111111/);
+  assert.match(mail.html,/width="600" alt="EURO PERFUME"/);
+  assert.equal((mail.html.match(/\/de\/product\/123/g)??[]).length,1);
+  assert.equal((mail.text.match(/\/de\/product\/123/g)??[]).length,1);
+  assert(mail.html.indexOf("Perfumer · Sample") < mail.html.indexOf("Produkt ansehen"));
+  assert(mail.text.indexOf("Perfumer · Sample") < mail.text.indexOf("Produkt ansehen"));
   assert.match(mail.html,/\/de\/product\/123/);
   assert.match(mail.text,/Solange der Vorrat reicht/);
   assert(!mail.text.includes("Rabatt"));
