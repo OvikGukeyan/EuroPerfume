@@ -1,3 +1,4 @@
+import { physicalLifecycleStock } from "../lib/lifecycle-email";
 import type { DayOfferWindow } from "../lib/day-offer";
 import type { BottleOption } from "../lib/full-bottle";
 import { create } from "zustand";
@@ -8,6 +9,7 @@ import toast from "react-hot-toast";
 
 export type FavoritesStateItem = DayOfferWindow & {
   discountPrice?:number;
+  inPhysicalStock:boolean;
   bottles?:BottleOption[]; available?:boolean;
   productGroup:ProductGroup; id:number; productId:number; name:string;
   imageUrl?:string; price:number; disabled:boolean; brand:Brand;
@@ -21,6 +23,7 @@ const mapItems=(data:FavoritesDTO):FavoritesStateItem[]=>(data?.items??[]).map(i
   dayOfferStartsAt:i.product.dayOfferStartsAt,dayOfferEndsAt:i.product.dayOfferEndsAt,discountPrice:i.product.discountPrice ? Number(i.product.discountPrice) : undefined,
   id:i.id,productId:i.productId,name:i.product.name,price:Number(i.product.price),
   bottles:i.product.bottles,available:i.product.available,
+  inPhysicalStock:physicalLifecycleStock(i.product),
   productGroup:i.product.productGroup,brand:i.product.brand,disabled:false,
   imageUrl:i.product.imageUrl[0] || i.product.variations?.[0]?.imageUrl,
 }));

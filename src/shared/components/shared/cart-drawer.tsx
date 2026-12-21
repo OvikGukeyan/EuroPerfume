@@ -18,6 +18,7 @@ import {
   SheetTrigger,
 } from "../ui/sheet";
 import { Button } from "../ui";
+import { LifecycleEmailRequest } from "./lifecycle-email-request";
 import { buttonVariants } from "../ui/button";
 import { ArrowLeft, ArrowRight, ShieldCheck, ShoppingBag } from "lucide-react";
 import { CartDrawerItem, FreeShippingProgress, Title } from ".";
@@ -180,6 +181,7 @@ export const CartDrawer: FC<React.PropsWithChildren> = ({ children }) => {
                     {t("checkout")} <ArrowRight className="ml-2 w-5" />
                   </Button>
                 )}
+                {open && <LifecycleEmailRequest kind="cart"/>}
                 <p className="mt-3 flex items-center justify-center gap-2 text-center text-[11px] leading-5 text-[#777]"><ShieldCheck size={14}/>{ru?"Оформление заявки без онлайн-оплаты":"Bestellanfrage ohne Online-Zahlung"}</p>
               </div>
             </SheetFooter>
