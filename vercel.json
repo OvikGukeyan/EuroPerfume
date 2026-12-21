@@ -7,6 +7,10 @@
     {
       "path": "/api/cron/jardin-campaign",
       "schedule": "17 * * * *"
+    },
+    {
+      "path": "/api/cron/omnisend-analytics",
+      "schedule": "12,42 * * * *"
     }
   ]
 }
