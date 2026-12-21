@@ -2,6 +2,7 @@
 import { HomePriceProvider, HomePriceNote } from "@/src/shared/components/shared/home-price-note";
 import { Link } from "@/src/i18n/navigation";
 import { Button, Container, Title } from "@/src/shared/components";
+import { LifecycleEmailRequest } from "@/src/shared/components/shared/lifecycle-email-request";
 import { ProductSelectionItem } from "@/src/shared/components/shared/products-selection-item";
 import { useFavorites } from "@/src/shared/hooks";
 import { useLocale } from "next-intl";
@@ -17,12 +18,12 @@ export default function Favorites() {
       {favoritesLoading ? <p role="status" className="py-10 text-center">{ru?"Загружаем избранное…":"Favoriten werden geladen…"}</p> : items.some(i=>favoriteIds.includes(i.productId)) ? (
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 p-4 md:gap-8">
           {items.filter(i=>favoriteIds.includes(i.productId)).map((item) => (
+            <div key={item.id} className="min-w-0">
             <ProductSelectionItem dayOffer={item} discountPrice={item.discountPrice}
               brand={item.brand}
               bottles={item.bottles}
               available={item.available}
               productGroup={item.productGroup}
-              key={item.id}
               id={item.productId}
               name={item.name}
               imageUrl={item.imageUrl || ''} 
@@ -31,6 +32,8 @@ export default function Favorites() {
               isFavorite={true}
               toggleIsFavorite={addFavoritesItem}
             />
+            {!item.inPhysicalStock && <LifecycleEmailRequest kind="restock" productId={item.productId}/> }
+            </div>
           ))}
         </div>
       ) : (

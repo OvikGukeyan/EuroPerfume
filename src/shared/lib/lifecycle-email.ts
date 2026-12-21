@@ -1,0 +1,65 @@
+export const lifecycleOrigin = "https://euro-perfume-inky.vercel.app";
+export type LifecycleKind = "cart" | "restock";
+export type LifecycleLocale = "de" | "ru";
+export type LifecycleProduct = { id: number; bottleId?: number; brand: string; name: string; image?: string };
+
+const copy = {
+  de: {
+    cart: {
+      subject: "Deine Auswahl wartet auf dich", title: "Dein Warenkorb", body: "Hier ist die Erinnerung, die du angefordert hast. Öffne den Shop im selben Browser, um deinen Warenkorb wieder aufzurufen.", action: "Zum Warenkorb",
+    },
+    restock: {
+      subject: "Dein Wunschprodukt ist wieder da", title: "Wieder verfügbar", body: "Das Produkt, für das du eine Benachrichtigung angefordert hast, ist wieder auf Lager. Solange der Vorrat reicht.", action: "Produkt ansehen",
+    },
+    privacy: "Datenschutz", legal: "Impressum", requested: "Du hast diese einmalige E-Mail selbst angefordert.",
+  },
+  ru: {
+    cart: {
+      subject: "Ваша подборка ждёт вас", title: "Ваша корзина", body: "Вы попросили напомнить о корзине. Чтобы открыть её, перейдите в магазин в том же браузере.", action: "Открыть корзину",
+    },
+    restock: {
+      subject: "Товар снова в наличии", title: "Снова в наличии", body: "Товар, о котором вы просили сообщить, вернулся в наличие. Количество может быть ограничено.", action: "Открыть товар",
+    },
+    privacy: "Политика конфиденциальности", legal: "Выходные данные", requested: "Вы сами запросили это разовое письмо.",
+  },
+} satisfies Record<LifecycleLocale, unknown>;
+
+export function physicalLifecycleStock(p: {
+  available: boolean; bottleParentId: number | null; stockMl: number; stockPieces: number; productGroup: {onTap: boolean | null};
+}): boolean {
+  if (!p.available) return false;
+  return p.bottleParentId === null && p.productGroup.onTap ? p.stockMl >= 2 : p.stockPieces > 0;
+}
+
+const escape = (text: string) => text.replace(/[&<>"']/g, ch => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+})[ch]!);
+
+function safeImage(s: string | undefined) {
+  if (!s) return undefined;
+  try {
+    const u = new URL(s, lifecycleOrigin);
+    if(u.protocol !== "https:" || u.username || u.password || u.port) return undefined;
+    if(u.origin === lifecycleOrigin && /^\/(?:assets|newsletter)\//.test(u.pathname)) return u.href;
+    if(u.hostname === "thgjecpmxhqwfoknvjiu.supabase.co" && u.pathname.startsWith("/storage/v1/object/public/images/")) return u.href;
+  } catch { /* Missing pictures never break delivery. */ }
+}
+
+export function buildLifecycleMail(kind: LifecycleKind, locale: LifecycleLocale, products: LifecycleProduct[]) {
+  const local = lifecycleOrigin + "/" + locale;
+  const valid = products.filter(p => Number.isSafeInteger(p.id) && p.id > 0 && p.name.trim()).slice(0, 4);
+  if (!valid.length || (kind === "restock" && valid.length !== 1)) throw Error("INVALID_LIFECYCLE_PRODUCTS");
+  const c = copy[locale];
+  const s = c[kind];
+  const productUrl = (p: LifecycleProduct) => local + "/product/" + p.id + (Number.isSafeInteger(p.bottleId) && p.bottleId! > 0 ? "?bottle=" + p.bottleId : "");
+  const cta = kind === "cart" ? local + "/checkout" : productUrl(valid[0]);
+  const subject = "EURO PERFUME — " + s.subject;
+  const rows = valid.map(p => {
+    const image = safeImage(p.image);
+    return `<tr><td style="padding:14px 0;border-bottom:1px solid #e1ddd6"><a href="${productUrl(p)}" style="color:#24211e;text-decoration:underline">${image ? `<img src="${escape(image)}" width="72" alt="" style="width:72px;height:auto;display:inline-block;vertical-align:middle;margin:0 12px 0 0;border:0">` : ""}<span>${escape([p.brand.trim(),p.name.trim()].filter(Boolean).join(" · "))}</span></a></td></tr>`;
+  }).join("");
+  const logo = lifecycleOrigin + "/assets/ep-lifecycle-mail-wordmark.png";
+  const html = `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(subject)}</title></head><body style="margin:0;padding:0;background:#f4f1ed"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:8px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;font-family:Manrope,Arial,sans-serif;background:#fff"><tr><td align="center" bgcolor="#514d46" style="background:#514d46;padding:12px"><a href="${local}" style="color:#fff"><img src="${logo}" width="190" alt="EURO PERFUME" style="display:block;color:#fff;border:0;width:190px;max-width:100%;height:auto"></a></td></tr><tr><td align="center" style="padding:26px 18px;color:#24211e"><h1 style="font-size:27px;font-weight:600;margin:0 0 12px">${s.title}</h1><p style="font-size:16px;line-height:1.55;margin:0 auto 18px;max-width:400px">${s.body}</p><table role="presentation" align="center" cellspacing="0" cellpadding="0"><tr><td bgcolor="#514d46" style="border-radius:8px"><a href="${cta}" style="display:inline-block;color:#fff;text-decoration:none;padding:12px 22px;font-weight:600">${s.action}</a></td></tr></table><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px;text-align:left">${rows}</table></td></tr><tr><td align="center" style="padding:16px;color:#514d46;font-size:12px;line-height:1.6">${c.requested}<br><a href="${local}/data-protection" style="color:#514d46">${c.privacy}</a> · <a href="${local}/impressum" style="color:#514d46">${c.legal}</a></td></tr></table></td></tr></table></body></html>`;
+  const text = [s.title, s.body, s.action + ": " + cta, ...valid.map(p => p.name.trim()+" — "+productUrl(p)), c.requested, c.privacy+": "+local+"/data-protection", c.legal+": "+local+"/impressum"].join("\n\n");
+  return {subject, html, text};
+}

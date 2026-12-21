@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {buildLifecycleMail,lifecycleOrigin,physicalLifecycleStock} from "../src/shared/lib/lifecycle-email";
+
+test("cart copy makes only a same-browser promise; localized link and images are clean",()=>{
+  const mail=buildLifecycleMail("cart","ru",[
+    {id:123,name:"<Example>",brand:"A & B",image:"https://tracking.example/resolved.jpg"},
+    {id:456,name:"A",brand:"B",image:"/assets/example.png"},
+  ]);
+  assert.match(mail.subject,/Ваша подборка/);
+  assert.match(mail.html,/в том же браузере/);
+  assert.match(mail.html,new RegExp(lifecycleOrigin+"/ru/checkout"));
+  assert.match(mail.html,/\/ru\/product\/123/);
+  assert.match(mail.html,/A &amp; B · &lt;Example&gt;/);
+  assert(!mail.html.includes("tracking.example"));
+  assert.match(mail.html,/ep-lifecycle-mail-wordmark\.png/);
+  assert.match(mail.html,/example\.png/);
+  assert(!mail.html.includes("newsletter"));
+});
+test("restock is a single loud-and-clear product notice, not an offer",()=>{
+  const item={id:123,name:"Sample",brand:"Perfumer",image:"https://thgjecpmxhqwfoknvjiu.supabase.co/storage/v1/object/public/images/example.jpg"};
+  const mail=buildLifecycleMail("restock","de",[item]);
+  assert.match(mail.html,/Produkt ansehen/);
+  assert.match(mail.html,/\/de\/product\/123/);
+  assert.match(mail.text,/Solange der Vorrat reicht/);
+  assert(!mail.text.includes("Rabatt"));
+  assert.throws(()=>buildLifecycleMail("restock","de",[]));
+  assert.throws(()=>buildLifecycleMail("restock","de",[item,{...item,id:124}]));
+});
+test("physical stock is not a backorder or a visible zero-stock product",()=>{
+  const decant={available:true,bottleParentId:null,stockMl:0,stockPieces:3,productGroup:{onTap:true}};
+  assert.equal(physicalLifecycleStock(decant),false);
+  assert.equal(physicalLifecycleStock({...decant,stockMl:1}),false);
+  assert.equal(physicalLifecycleStock({...decant,stockMl:2}),true);
+  assert.equal(physicalLifecycleStock({...decant,available:false,stockMl:10}),false);
+  assert.equal(physicalLifecycleStock({...decant,bottleParentId:1,stockPieces:1}),true);
+  assert.equal(physicalLifecycleStock({...decant,bottleParentId:1,stockPieces:0,stockMl:10}),false);
+});
