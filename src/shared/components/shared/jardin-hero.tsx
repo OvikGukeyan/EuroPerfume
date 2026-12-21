@@ -117,7 +117,6 @@ export function JardinHero({active,ru,onInteract}: {active:boolean;ru:boolean;on
     onClick={()=>void claim()}><span>{Array.from({length:f.front?2:1},(_,i)=><img key={i} src={`/jardin/${f.photo}`} width={160} height={160} loading={active?"eager":"lazy"} draggable={false} alt="" />)}</span></button>)}
   </div>
   <div className="jardin-copy"><h2>Jardin des Parfums</h2><p>{ru?"Поймайте бабочку и получите скидку до 15%.":"Fang deinen Schmetterling und entdecke bis zu 15 % Rabatt."}</p>
-   <small>{ru?"65 промокодов · один на аккаунт, без срока · только товары без скидки":"65 Codes · Einmalig je Konto, ohne Frist · Nur reguläre Preise"}</small>
   </div>
   <button type="button" className="jardin-keyboard-pause" aria-pressed={pause} onClick={()=>setPause(!pause)}>
    {pause?(ru?"Возобновить полёт":"Flug fortsetzen"):(ru?"Приостановить полёт":"Flug pausieren")}
