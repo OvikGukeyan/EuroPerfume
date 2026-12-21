@@ -69,6 +69,8 @@
 .storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-wordmark{
   position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;
   color:#fff;font-size:clamp(12px,2.4vw,19px);font-weight:650;letter-spacing:.08em;white-space:nowrap;
+  color:transparent;
+  background:url("/assets/ep-white-wordmark.png") center / 6.9em auto no-repeat;
 }
 .storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-navigation>nav>a:not(:last-child),
 .storefront-header--home:has(~ div .storefront-carousel--lead):not([data-hero-scrolled="true"],:focus-within,:has([aria-expanded="true"])) .storefront-header-navigation>nav>[data-state]{
