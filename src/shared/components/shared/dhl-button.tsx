@@ -51,10 +51,16 @@ export const DhlButton: FC<Props> = ({
       : result.error === "DHL_INVALID_HOUSE_NUMBER"
         ? (ru ? "Проверь номер дома в адресе доставки." : "Bitte die Hausnummer der Lieferadresse prüfen.")
         : result.error === "DHL_ALREADY_CREATED"
-        ? (ru ? "Этикетка уже создана. Обнови страницу заказа." : "Die Sendung wurde bereits erstellt. Bitte die Bestellung neu laden.")
-        : result.error === "DHL_RESULT_UNCONFIRMED"
-          ? (ru ? "Создание не подтверждено. Перед повтором проверь отправление в кабинете DHL." : "Sendung nicht bestätigt. Bitte vor einem neuen Versuch im DHL-Portal prüfen.")
-          : (ru ? "DHL отклонил запрос или создание недоступно." : "DHL hat die Anfrage abgelehnt oder das Erstellen ist nicht verfügbar.")
+          ? (ru ? "Этикетка уже создана. Обнови страницу заказа." : "Die Sendung wurde bereits erstellt. Bitte die Bestellung neu laden.")
+          : result.error === "DHL_ATTEMPT_PENDING"
+            ? (ru ? "Создание этикетки уже запущено. Не повторяй запрос." : "Ein Versandetikett wird bereits erstellt. Bitte nicht erneut versuchen.")
+            : result.error === "DHL_STALE_ADDRESS"
+              ? (ru ? "Данные заказа изменились. Обнови страницу." : "Bestelldaten geändert. Bitte neu laden.")
+              : result.error === "DHL_GUARD_UNAVAILABLE"
+                ? (ru ? "Проверка отправления недоступна. Новый запрос не отправлен." : "Versandprüfung nicht verfügbar. Keine Anfrage gesendet.")
+                : result.error === "DHL_RESULT_UNCONFIRMED"
+                  ? (ru ? "Создание не подтверждено. Проверь кабинет DHL; повтор заблокирован до сверки." : "Sendung nicht bestätigt. Bitte DHL-Portal prüfen; erneuter Versuch bis zur Klärung gesperrt.")
+                  : (ru ? "DHL отклонил запрос или создание недоступно." : "DHL hat die Anfrage abgelehnt oder das Erstellen ist nicht verfügbar.")
     : null;
 
   return (
