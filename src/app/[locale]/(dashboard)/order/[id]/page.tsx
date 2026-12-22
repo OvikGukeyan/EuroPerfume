@@ -1,4 +1,6 @@
 import { getDhlOrderControls } from "@/src/shared/lib/dhl-label-access";
+import {DeliveryAddressEditor} from "@/src/shared/components/shared/delivery-address-editor";
+import {editableGermanHomeShipment} from "@/src/shared/lib/delivery-address-edit";
 import { getUserSession } from "@/src/shared/server-lib/get-user-session";
 import { formatMoney } from "@/src/shared/lib/money";
 import { manualDiscountBaseCents, readPricing } from "@/src/shared/lib/tax";
@@ -66,6 +68,7 @@ export default async function Order({
   const snapshot = readPricing(order?.pricingSnapshot);
   const locale = await getLocale();
   const ru = locale === "ru";
+  const showAddressEditor=Boolean(order&&session?.role==='ADMIN'&&process.env.ORDER_DELIVERY_ADDRESS_EDIT_ENABLED==='yes'&&order.status!=='CENCELLED'&&order.status!=='SUCCEEDED'&&!order.trackingCode&&!order.fulfillment?.shippedConfirmedAt&&!order.shipments.length&&editableGermanHomeShipment(order.deliveryCountry,order.shippingMethod));
   const clubOrder = order && accountOrderEligible(order.userId, order.user?.verified ?? null, order.createdAt)
     ? order
     : null;
@@ -235,6 +238,7 @@ export default async function Order({
           </span>
         </li>
       </ul>
+      {order&&showAddressEditor&&<DeliveryAddressEditor key={order.updatedAt.toISOString()} orderId={order.id} updatedAt={order.updatedAt.toISOString()} ru={ru} street={order.deliveryAddress} house={order.deliveryHouseNumber} zip={order.deliveryZip} city={order.deliveryCity}/>}
       <div className={`mt-5 grid gap-3 ${clubOrder ? "max-w-3xl lg:grid-cols-2" : "max-w-sm"}`}>
           {order && dhl.show && <DhlButton
             ru={ru}

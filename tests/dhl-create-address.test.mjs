@@ -8,23 +8,24 @@ const source=fs.readFileSync("src/app/actions.ts","utf8");
 const fn=source.slice(source.indexOf("export async function dhlCreateOrder("),source.indexOf("export async function createSupply("));
 const js=ts.transpileModule(fn,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const ShippingMethods={BILLING_ADDRESS:"BILLING_ADDRESS",DIFFERENT_ADDRESS:"DIFFERENT_ADDRESS",POST_OFFICE:"POST_OFFICE",PACKSTATION:"PACKSTATION"};
-function build(saved, admin={id:1,role:"ADMIN"}){
- let calls=[];
+function build(saved, admin={id:1,role:"ADMIN"},provider={status:400}){
+ let calls=[],released=0,unconfirmed=0;
  const mod={exports:{}};
  const deps={
   getUserSession: async()=>admin,
   canCreateDhlShipment: user=>user?.role==="ADMIN",
-  prisma:{order:{findUnique:async({where,select})=>{assert.equal(where.id,123);assert(select.deliveryHouseNumber&&select.deliveryCountry&&select.shippingMethod);return saved;}}},
+  prisma:{order:{findUnique:async({where,select})=>{assert.equal(where.id,123);assert(select.deliveryHouseNumber&&select.deliveryCountry&&select.shippingMethod);return saved;}},$transaction:async f=>f({})},
+  reserveDhlLabel:async()=>({ok:true,token:"fixture"}),releaseDhlLabel:async()=>{released++},markDhlUnconfirmed:async()=>{unconfirmed++},
   normalizeDhlGermanHouseNumber,
   ShippingMethods,
   euCountriesAlpha3:["AUT"],
-  dhlClient:{post:async(path,payload)=>{calls.push({path,payload});throw {response:{status:400}};}},
+  dhlClient:{post:async(path,payload)=>{calls.push({path,payload});if(provider.reply)return provider.reply; if(provider.error)throw new Error("transport"); throw {response:provider};}},
   console:{warn:()=>{}},
  };
  new Function("module","exports",...Object.keys(deps),js)(mod,mod.exports,...Object.values(deps));
- return {execute:mod.exports.dhlCreateOrder,calls};
+ return {execute:mod.exports.dhlCreateOrder,calls,counts:()=>({released,unconfirmed})};
 }
-const base={id:123,email:"",items:[],shipments:[],deliveryFullNmae:"Fixture Buyer",deliveryAddress:"Muster-Ries-Straße",deliveryHouseNumber:"muster-ries-str. 23",deliveryZip:"12345",deliveryCity:"Teststadt",deliveryCountry:"DEU",shippingMethod:"BILLING_ADDRESS",postOffice:null,packstationNumber:null,postNumber:null,totalAmount:25};
+const base={id:123,updatedAt:new Date(),email:"",items:[],shipments:[],deliveryFullNmae:"Fixture Buyer",deliveryAddress:"Muster-Ries-Straße",deliveryHouseNumber:"muster-ries-str. 23",deliveryZip:"12345",deliveryCity:"Teststadt",deliveryCountry:"DEU",shippingMethod:"BILLING_ADDRESS",postOffice:null,packstationNumber:null,postNumber:null,totalAmount:25};
 const forged={orderId:123,country:"AUT",addressStreet:"Different Street",addressHouse:"99",shippingMethod:"PACKSTATION"};
 test("DHL consumes canonical persisted domestic address instead of browser values",async()=>{
  const {execute,calls}=build(base);await execute(forged,0.1,true);
@@ -43,4 +44,14 @@ test("Packstation does not need house number and preserves its own persisted fie
 });
 test("nonadmin denied without request",async()=>{
  const {execute,calls}=build(base,{id:5,role:"USER"});const r=await execute(forged,0.1,true);assert.equal(r.error,"FORBIDDEN");assert.equal(calls.length,0);
+});
+
+test("only explicit rejected shipments release their reservation; uncertain outcomes remain blocked",async()=>{
+ const safe=build(base,undefined,{status:400,data:{items:[]}});
+ assert.equal((await safe.execute(forged,0.1,true)).error,"DHL_CREATE_FAILED");assert.deepEqual(safe.counts(),{released:1,unconfirmed:0});
+ for(const outcome of [{status:500},{status:429},{status:409},{status:400,data:{items:[{shipmentNo:"fixture"}]}},{error:true},{reply:{status:200,data:{items:[]}}}]){
+  const qa=build(base,undefined,outcome);
+  assert.equal((await qa.execute(forged,0.1,true)).error,"DHL_RESULT_UNCONFIRMED");
+  assert.deepEqual(qa.counts(),{released:0,unconfirmed:1});
+ }
 });

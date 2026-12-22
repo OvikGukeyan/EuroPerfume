@@ -59,6 +59,7 @@ import { getUserSession } from "../shared/server-lib/get-user-session";
 import { supabase } from "../lib/supabase";
 import { canCreateDhlShipment, decodeDhlLabel, dhlLabelHref, canPrintDhlLabel } from "@/src/shared/lib/dhl-label-access";
 import { normalizeDhlGermanHouseNumber } from "@/src/shared/lib/dhl-german-house-number";
+import {reserveDhlLabel,releaseDhlLabel,markDhlUnconfirmed} from "@/src/shared/server-lib/shipping-order-guard";
 import { MetaValues } from "../shared/store";
 import { DhlCredantials } from "../shared/components/shared/dhl-button";
 import { euCountriesAlpha3 } from "../shared/lib/calc-total-amount-with-delivery";
@@ -90,6 +91,7 @@ export async function dhlCreateOrder(
     where: { id: orderId },
     select: {
       id: true,
+      updatedAt: true,
       email: true,
       deliveryFullNmae: true,
       deliveryAddress: true,
@@ -221,6 +223,10 @@ export async function dhlCreateOrder(
     label: { format: "PDF", size: "A6", ...(email ? { customerReference: email } : {}) },
   };
 
+  const claim=await reserveDhlLabel(orderId,order.updatedAt).catch(()=>null);
+  if(!claim)return {ok:false,status:503,error:'DHL_GUARD_UNAVAILABLE'};
+  if(!claim.ok)return {ok:false,status:409,error:claim.error};
+
   let dhlResponded = false;
   try {
     const res = await dhlClient.post("/parcel/de/shipping/v2/orders", payload);
@@ -229,6 +235,7 @@ export async function dhlCreateOrder(
     const item = res.data.items?.[0];
     if (!item?.shipmentNo) {
       console.warn("[dhl-label] DHL response without shipment number", { status: res.status });
+      await markDhlUnconfirmed(orderId,claim.token).catch(()=>{});
       return { ok: false, status: 502, error: "DHL_RESULT_UNCONFIRMED" };
     }
     const shipmentNo: string = item?.shipmentNo || "";
@@ -254,6 +261,7 @@ export async function dhlCreateOrder(
         data: { trackingCode: shipmentNo, status: "PENDING" },
       });
 
+      await releaseDhlLabel(tx,orderId,claim.token);
       return shipment;
     });
 
@@ -285,17 +293,17 @@ export async function dhlCreateOrder(
         : null,
     };
   } catch (error: unknown) {
-    const status = (error as { response?: { status?: number } } | null)?.response?.status;
-    const providerRejected = !dhlResponded && typeof status === "number" && status >= 400 && status < 500;
-    console.warn("[dhl-label] Creation did not complete", {
-      phase: dhlResponded ? "save" : "request",
-      status: typeof status === "number" ? status : null,
-    });
-    return {
-      ok: false,
-      status: status || 500,
-      error: providerRejected ? "DHL_CREATE_FAILED" : "DHL_RESULT_UNCONFIRMED",
-    };
+    const provider=(error as {response?:{status?:number;data?:{items?:{shipmentNo?:string}[];shipmentNo?:string}}}|null)?.response;
+    const status=provider?.status;
+    const items=provider?.data?.items;
+    const explicitlyRejected=!dhlResponded&&typeof status==='number'&&[400,401,403,422].includes(status)&&!provider?.data?.shipmentNo&&(!items||Array.isArray(items)&&!items.some(i=>i?.shipmentNo));
+    if(explicitlyRejected){
+      const released=await prisma.$transaction(tx=>releaseDhlLabel(tx,orderId,claim.token)).then(()=>true).catch(()=>false);
+      if(released)return {ok:false,status:status!,error:'DHL_CREATE_FAILED'};
+    }
+    await markDhlUnconfirmed(orderId,claim.token).catch(()=>{});
+    console.warn('[dhl-label] Creation not confirmed',{phase:dhlResponded?'save':'request',status:typeof status==='number'?status:null});
+    return {ok:false,status:502,error:'DHL_RESULT_UNCONFIRMED'};
   }
 }
 
