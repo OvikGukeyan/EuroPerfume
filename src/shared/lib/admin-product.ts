@@ -25,3 +25,37 @@ function positivePrice(value: unknown): number | null {
 export function adminProductPrice(price: unknown, discountPrice: unknown): number | null {
   return positivePrice(discountPrice) ?? positivePrice(price);
 }
+
+
+export type ProductPriceError = "FORBIDDEN" | "INVALID_ID" | "EMPTY" | "INVALID_PRICE" | "NOT_FOUND" | "FAILED";
+export type SavedProductPrices = { price: number; discountPrice: number | null };
+export type ProductPriceResult = { ok: true; prices: SavedProductPrices } | { ok: false; reason: ProductPriceError };
+
+type ProductPriceChange = { id: number; data: { price?: string; discountPrice?: string } };
+
+// Blank fields mean unchanged. Accept either decimal separator, never grouping,
+// partial numbers, NaN, or other values that Prisma cannot store as Decimal.
+function parsePriceField(value: FormDataEntryValue | null): string | undefined | null {
+  if (value === null) return undefined;
+  if (typeof value !== "string") return null;
+  const amount = value.trim();
+  if (!amount) return undefined;
+  if (!/^(?:\d{1,15}(?:[.,]\d{1,30})?|[.,]\d{1,30})$/.test(amount)) return null;
+  const normalized = amount.replace(",", ".");
+  return normalized.startsWith(".") ? `0${normalized}` : normalized;
+}
+
+export function parseProductPriceChange(form: FormData): { ok: true; change: ProductPriceChange } | { ok: false; reason: ProductPriceError } {
+  const id = form.get("id");
+  if (typeof id !== "string" || !/^\d+$/.test(id) || !Number.isSafeInteger(Number(id)) || Number(id) <= 0) {
+    return { ok: false, reason: "INVALID_ID" };
+  }
+  const price = parsePriceField(form.get("price"));
+  const discountPrice = parsePriceField(form.get("discountPrice"));
+  if (price === null || discountPrice === null) return { ok: false, reason: "INVALID_PRICE" };
+  if (price === undefined && discountPrice === undefined) return { ok: false, reason: "EMPTY" };
+  return { ok: true, change: { id: Number(id), data: {
+    ...(price !== undefined ? { price } : {}),
+    ...(discountPrice !== undefined ? { discountPrice } : {}),
+  } } };
+}
