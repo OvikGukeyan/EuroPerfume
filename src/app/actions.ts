@@ -1,6 +1,6 @@
 "use server";
 import { isArchivedBrand, isArchivedCatalogProduct } from "@/src/shared/lib/catalog-archive";
-import { productDeletionBlocker, type ProductDeleteResult } from "@/src/shared/lib/admin-product";
+import { parseProductPriceChange, productDeletionBlocker, type ProductDeleteResult, type ProductPriceResult } from "@/src/shared/lib/admin-product";
 import { normalizeSlideLink } from "@/src/shared/lib/admin-slide-link";
 import { isJardinCode } from "@/src/shared/lib/jardin-coupon";
 import { jardinGuestCookie } from "@/src/shared/server-lib/jardin-guest-hold";
@@ -1388,32 +1388,23 @@ export async function deleteProduct(id: number): Promise<ProductDeleteResult> {
   }
 }
 
-export async function changeProductPrice(formData: FormData) {
+export async function changeProductPrice(formData: FormData): Promise<ProductPriceResult> {
   try {
     const user = await getUserSession();
-    if (!user || user.role !== UserRole.ADMIN) {
-      throw new Error("Access denied");
-    }
-    const { id, price, discountPrice } = Object.fromEntries(
-      formData.entries(),
-    ) as {
-      id: string;
-      price: string;
-      discountPrice: string;
-    };
-    if (!id || (!price && !discountPrice)) {
-      throw new Error("Missing required fields");
-    }
-    const res = await prisma.product.update({
-      where: { id: Number(id) },
-      data: {
-        price: price ? Number(price) : undefined,
-        discountPrice: discountPrice ? Number(discountPrice) : undefined,
-      },
+    if (!user || user.role !== UserRole.ADMIN) return { ok: false, reason: "FORBIDDEN" };
+    const parsed = parseProductPriceChange(formData);
+    if (!parsed.ok) return parsed;
+    const { id, data } = parsed.change;
+    const saved = await prisma.product.update({
+      where: { id },
+      data,
+      select: { price: true, discountPrice: true },
     });
+    return { ok: true, prices: { price: saved.price.toNumber(), discountPrice: saved.discountPrice?.toNumber() ?? null } };
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return { ok: false, reason: "NOT_FOUND" };
     console.error("Error [CHANGE_PRODUCT_PRICE]", error);
-    throw error;
+    return { ok: false, reason: "FAILED" };
   }
 }
 

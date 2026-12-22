@@ -1,6 +1,6 @@
 "use client";
 
-import { adminProductPrice, type ProductDeleteError, type ProductDeleteResult } from "@/src/shared/lib/admin-product";
+import { adminProductPrice, type ProductDeleteError, type ProductDeleteResult, type ProductPriceError, type SavedProductPrices } from "@/src/shared/lib/admin-product";
 import { useLocale } from "next-intl";
 import { formatMoney } from "@/src/shared/lib/money";
 import Image from "next/image";
@@ -35,6 +35,7 @@ interface Props {
   variations?: ProductVariation[];
   brand: Brand;
   className?: string;
+  onPriceSaved: (id: number, prices: SavedProductPrices) => void;
 }
 
 export const DashboardProduct: React.FC<Props> = ({
@@ -49,12 +50,37 @@ export const DashboardProduct: React.FC<Props> = ({
   switchAvailability,
   deleteProduct,
   brand,
+  onPriceSaved,
 }) => {
   const router = useRouter();
   const ru = useLocale() === "ru";
   const [deleting, setDeleting] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<ProductDeleteError>();
+  const [priceInput, setPriceInput] = useState("");
+  const [saleInput, setSaleInput] = useState("");
+  const [priceError, setPriceError] = useState<ProductPriceError>();
+  const [priceSaved, setPriceSaved] = useState(false);
+  const handlePriceSave = async (data: FormData) => {
+    setPriceError(undefined);
+    setPriceSaved(false);
+    try {
+      const result = await changeProductPrice(data);
+      if (!result.ok) { setPriceError(result.reason); return; }
+      onPriceSaved(id, result.prices);
+      setPriceInput("");
+      setSaleInput("");
+      setPriceSaved(true);
+    } catch { setPriceError("FAILED"); }
+  };
+  const priceErrorLabels: Record<ProductPriceError, string> = {
+    FORBIDDEN: ru ? "Нет доступа. Войдите в кабинет администратора." : "Kein Zugriff. Melden Sie sich als Administrator an.",
+    INVALID_ID: ru ? "Товар не найден. Обновите список." : "Artikel nicht gefunden. Aktualisieren Sie die Liste.",
+    EMPTY: ru ? "Введите обычную или акционную цену." : "Geben Sie einen regulären Preis oder einen Aktionspreis ein.",
+    INVALID_PRICE: ru ? "Введите неотрицательное число, например 3,50 или 3.50." : "Geben Sie eine nichtnegative Zahl ein, z. B. 3,50 oder 3.50.",
+    NOT_FOUND: ru ? "Товар не найден. Обновите список." : "Artikel nicht gefunden. Aktualisieren Sie die Liste.",
+    FAILED: ru ? "Не удалось сохранить цену. Попробуйте ещё раз." : "Der Preis konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+  };
   const shownPrice = adminProductPrice(price, discountPrice);
   const regularPrice = adminProductPrice(price, null);
   const salePrice = adminProductPrice(null, discountPrice);
@@ -210,13 +236,15 @@ export const DashboardProduct: React.FC<Props> = ({
           {ru ? "Цена" : "Preis"}{" "}
           <b>{shownPrice == null ? "—" : `${formatMoney(shownPrice)} €`}</b>
         </span>
-        <form action={changeProductPrice} className="flex gap-2">
+        <form action={handlePriceSave} className="flex gap-2">
           <input
             type="text"
             inputMode="decimal"
             aria-label={ru ? "Обычная цена" : "Regulärer Preis"}
             placeholder={regularPrice == null ? "—" : formatMoney(regularPrice)}
             name="price"
+            value={priceInput}
+            onChange={(event) => { setPriceInput(event.target.value); setPriceSaved(false); setPriceError(undefined); }}
             className="w-16 px-1 border"
           />
           <input
@@ -225,12 +253,16 @@ export const DashboardProduct: React.FC<Props> = ({
             aria-label={ru ? "Цена со скидкой" : "Aktionspreis"}
             placeholder={salePrice == null ? "—" : formatMoney(salePrice)}
             name="discountPrice"
+            value={saleInput}
+            onChange={(event) => { setSaleInput(event.target.value); setPriceSaved(false); setPriceError(undefined); }}
             className="w-16 px-1 border border-red-500"
           />
           <Input type="hidden" name="id" value={id} />
-          <SubmitPriceButton />
+          <SubmitPriceButton label={ru ? "Сохранить цену" : "Preis speichern"} />
         </form>
       </div>
+      {priceError && <p role="alert" className="mt-2 text-sm text-red-700">{priceErrorLabels[priceError]}</p>}
+      {priceSaved && <p role="status" className="mt-2 text-sm text-green-700">{ru ? "Цена сохранена" : "Preis gespeichert"}</p>}
     </div>
   );
 };

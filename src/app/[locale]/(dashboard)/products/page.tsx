@@ -9,6 +9,8 @@ import {
   russianToGermanLayout,
   ruToDeLayoutQWERTZ,
 } from "@/src/shared/components/shared/search-input";
+import type { SavedProductPrices } from "@/src/shared/lib/admin-product";
+import { useProductStore } from "@/src/shared/store/product";
 import { useCategories, useProducts } from "@/src/shared/hooks";
 import { Api } from "@/src/shared/services/api-client";
 import { ProductDTO } from "@/src/shared/services/dto/product.dto";
@@ -62,6 +64,12 @@ export default function Products() {
     return result;
   };
 
+  const handlePriceSaved = (id: number, prices: SavedProductPrices) => {
+    const update = (items: ProductDTO[]) => items.map((item) => item.id === id ? { ...item, ...prices } : item);
+    setProducts(update);
+    useProductStore.setState((state) => ({ items: update(state.items) }));
+  };
+
   const { categories } = useCategories();
 
   const list = searchQuery.trim() ? products : items;
@@ -83,6 +91,7 @@ export default function Products() {
           <DashboardProduct
             switchAvailability={switchAvailability}
             deleteProduct={deleteFromCatalogue}
+            onPriceSaved={handlePriceSaved}
             key={item.id}
             {...item}
           />
