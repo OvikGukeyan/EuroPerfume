@@ -48,7 +48,9 @@ export const DhlButton: FC<Props> = ({
   const error = result?.ok === false
     ? result.error === "INVALID_WEIGHT"
       ? (ru ? "Укажи вес больше нуля." : "Bitte ein Gewicht über null eingeben.")
-      : result.error === "DHL_ALREADY_CREATED"
+      : result.error === "DHL_INVALID_HOUSE_NUMBER"
+        ? (ru ? "Проверь номер дома в адресе доставки." : "Bitte die Hausnummer der Lieferadresse prüfen.")
+        : result.error === "DHL_ALREADY_CREATED"
         ? (ru ? "Этикетка уже создана. Обнови страницу заказа." : "Die Sendung wurde bereits erstellt. Bitte die Bestellung neu laden.")
         : result.error === "DHL_RESULT_UNCONFIRMED"
           ? (ru ? "Создание не подтверждено. Перед повтором проверь отправление в кабинете DHL." : "Sendung nicht bestätigt. Bitte vor einem neuen Versuch im DHL-Portal prüfen.")
