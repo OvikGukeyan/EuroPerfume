@@ -58,6 +58,7 @@ import { CartItemDTO } from "../shared/services/dto/cart.dto";
 import { getUserSession } from "../shared/server-lib/get-user-session";
 import { supabase } from "../lib/supabase";
 import { canCreateDhlShipment, decodeDhlLabel, dhlLabelHref, canPrintDhlLabel } from "@/src/shared/lib/dhl-label-access";
+import { normalizeDhlGermanHouseNumber } from "@/src/shared/lib/dhl-german-house-number";
 import { MetaValues } from "../shared/store";
 import { DhlCredantials } from "../shared/components/shared/dhl-button";
 import { euCountriesAlpha3 } from "../shared/lib/calc-total-amount-with-delivery";
@@ -90,6 +91,17 @@ export async function dhlCreateOrder(
     select: {
       id: true,
       email: true,
+      deliveryFullNmae: true,
+      deliveryAddress: true,
+      deliveryHouseNumber: true,
+      deliveryZip: true,
+      deliveryCity: true,
+      deliveryCountry: true,
+      shippingMethod: true,
+      postOffice: true,
+      packstationNumber: true,
+      postNumber: true,
+      totalAmount: true,
       items: { orderBy: { id: "asc" }, select: { name: true, quantity: true } },
       shipments: {
         where: { carrier: "DHL", status: { not: "CANCELED" } },
@@ -109,11 +121,11 @@ export async function dhlCreateOrder(
   let billingNumber = small
     ? process.env.DHL_KLEIN_PAKET_BILLING_NUMBER
     : process.env.DHL_BILLING_NUMBER;
-  if (body.country !== "DEU") {
-    productCode = euCountriesAlpha3.includes(body.country)
+  if (order.deliveryCountry !== "DEU") {
+    productCode = euCountriesAlpha3.includes(order.deliveryCountry)
       ? "V53WPAK"
       : "V54EPAK";
-    billingNumber = euCountriesAlpha3.includes(body.country)
+    billingNumber = euCountriesAlpha3.includes(order.deliveryCountry)
       ? process.env.DHL_EU_BILLING_NUMBER
       : process.env.DHL_INTERNATIONAL_BILLING_NUMBER;
   }
@@ -132,7 +144,7 @@ export async function dhlCreateOrder(
               countryOfOrigin: "DEU",
               packagedQuantity: 1,
               itemWeight: { value: weight, uom: "kg" },
-              itemValue: { value: body.totalPrice, uom: "EUR" },
+              itemValue: { value: Number(order.totalAmount), uom: "EUR" },
               currency: "EUR",
               hsCode: "33030010",
             },
@@ -143,36 +155,42 @@ export async function dhlCreateOrder(
   let consignee;
 
   if (
-    body.shippingMethod === ShippingMethods.BILLING_ADDRESS ||
-    body.shippingMethod === ShippingMethods.DIFFERENT_ADDRESS
+    order.shippingMethod === ShippingMethods.BILLING_ADDRESS ||
+    order.shippingMethod === ShippingMethods.DIFFERENT_ADDRESS
   ) {
+    const addressHouse = order.deliveryCountry === "DEU"
+      ? normalizeDhlGermanHouseNumber(order.deliveryAddress, order.deliveryHouseNumber)
+      : order.deliveryHouseNumber;
+    if (order.deliveryCountry === "DEU" && !addressHouse) {
+      return { ok: false, status: 422, error: "DHL_INVALID_HOUSE_NUMBER" };
+    }
     consignee = {
-      name1: body.deliveryFullNmae,
-      addressStreet: body.addressStreet,
-      addressHouse: body.addressHouse,
-      postalCode: body.postalCode,
-      city: body.city,
-      country: body.country,
+      name1: order.deliveryFullNmae,
+      addressStreet: order.deliveryAddress,
+      addressHouse: addressHouse,
+      postalCode: order.deliveryZip,
+      city: order.deliveryCity,
+      country: order.deliveryCountry,
       ...recipientEmail,
     };
-  } else if (body.shippingMethod === ShippingMethods.POST_OFFICE) {
+  } else if (order.shippingMethod === ShippingMethods.POST_OFFICE) {
     consignee = {
-      name: body.deliveryFullNmae,
-      retailID: body.postOffice,
-      postNumber: body.postNumber,
-      postalCode: body.postalCode,
-      city: body.city,
-      country: body.country,
+      name: order.deliveryFullNmae,
+      retailID: order.postOffice || "",
+      postNumber: order.postNumber || "",
+      postalCode: order.deliveryZip,
+      city: order.deliveryCity,
+      country: order.deliveryCountry,
       ...recipientEmail,
     };
-  } else if (body.shippingMethod === ShippingMethods.PACKSTATION) {
+  } else if (order.shippingMethod === ShippingMethods.PACKSTATION) {
     consignee = {
-      name: body.deliveryFullNmae,
-      lockerID: body.packstationNumber,
-      postNumber: body.postNumber,
-      postalCode: body.postalCode,
-      city: body.city,
-      country: body.country,
+      name: order.deliveryFullNmae,
+      lockerID: order.packstationNumber || "",
+      postNumber: order.postNumber || "",
+      postalCode: order.deliveryZip,
+      city: order.deliveryCity,
+      country: order.deliveryCountry,
       ...recipientEmail,
     };
   }
