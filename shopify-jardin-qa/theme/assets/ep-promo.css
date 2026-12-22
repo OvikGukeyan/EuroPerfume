@@ -1,0 +1,12 @@
+[data-ep-promo] [hidden]{display:none!important}
+.ep-promo-catch{pointer-events:auto;font:inherit;font-size:14px;padding:8px 18px;min-height:44px;background:rgba(25,34,29,.84);color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:24px;cursor:pointer;margin-top:12px}
+[data-promo-dialog]{width:min(410px,calc(100vw - 28px));box-sizing:border-box;padding:24px;background:#27292a;color:#fff;border:1px solid #747676;border-radius:12px;text-align:center}
+[data-promo-dialog]::backdrop{background:#0009}
+[data-promo-dialog] form{text-align:right}
+[data-promo-dialog] button,[data-promo-dialog] a{min-height:44px;font:inherit;color:#171717;background:#fff;border:0;border-radius:24px;padding:10px 20px;cursor:pointer;text-decoration:none}
+[data-promo-dialog] p{font-size:clamp(20px,5vw,27px);font-weight:500;line-height:1.35}
+[data-ep-promo][data-promo-ready="true"] .ep-jardin__field{pointer-events:auto}
+[data-ep-promo] [data-promo-trigger]{appearance:none;border:0;background:none;color:inherit}
+[data-ep-promo][data-promo-ready="true"] [data-promo-trigger]:not(:disabled){pointer-events:auto;cursor:pointer}
+[data-ep-promo] [data-promo-trigger]:disabled{pointer-events:none}
+[data-promo-dialog]{pointer-events:auto}

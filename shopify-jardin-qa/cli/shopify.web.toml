@@ -1,0 +1,5 @@
+name = "Jardin isolated QA backend"
+roles = ["backend"]
+
+[commands]
+dev = "node --conditions=react-server --import tsx serve.mjs"

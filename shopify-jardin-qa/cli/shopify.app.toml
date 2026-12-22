@@ -1,0 +1,22 @@
+client_id = "f52e02d92c511d5baa2bc2ea793e4998"
+name = "EURO PERFUME Jardin"
+application_url = "https://shopify.dev/apps/default-app-home"
+embedded = false
+
+[build]
+automatically_update_urls_on_dev = true
+include_config_on_deploy = false
+
+[access_scopes]
+scopes = "write_app_proxy,read_customers,write_discounts"
+
+[auth]
+redirect_urls = ["https://shopify.dev/apps/default-app-home"]
+
+[app_proxy]
+url = "/api/shopify-jardin/proxy"
+prefix = "apps"
+subpath = "ep-jardin"
+
+[webhooks]
+api_version = "2026-10"

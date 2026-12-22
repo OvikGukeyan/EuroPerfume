@@ -1,0 +1,1 @@
+{"name":"europerfume-jardin-qa","private":true,"type":"module","scripts":{"dev":"node --conditions=react-server --import tsx serve.mjs"}}
