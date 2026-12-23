@@ -3,6 +3,7 @@ import {gourmandAccentMatch,hasListedSpice,matchDirections,type DirectionPicker,
 import {checkoutFaq} from './assistant-checkout-faq';
 import {catalogName,lookupCatalogName,type CatalogName} from './assistant-name-search';
 import type {PersianGoldGiftState} from './persian-gold-gift';
+import type {MontaleGiftState} from './montale-gift';
 export type Language = 'ru' | 'de';
 export type Label = Record<Language, string>;
 export type Format = {ml: number; cents: number; kind: 'decant' | 'bottle'; physicalStock?: boolean; purchaseProductId?: number};
@@ -140,8 +141,8 @@ const detailCard=(r:Fragrance,lang:Language,priceOpen:boolean):Required<Pick<Car
   return {pyramid,group,detail:{description:[character,notes].filter(Boolean).join(' '),...r.image&&{image:r.image},...priceOpen&&{priceOpen:true}}};
 };
 
-export function faq(q0:string,lang:Language,giftState?:PersianGoldGiftState, live=false): Answer | null {
-  const rules=checkoutFaq(q0,lang,giftState);
+export function faq(q0:string,lang:Language,giftState?:PersianGoldGiftState, live=false, montaleState?:MontaleGiftState): Answer | null {
+  const rules=checkoutFaq(q0,lang,giftState,montaleState);
   if(rules)return rules;
   const q=fold(q0);
   const a=(x:string,y:string,path?:string):Answer=>({text:ru(lang,x,y),...(path?{link:path}:{})});

@@ -13,7 +13,7 @@ assert.match(css, /\.storefront-slide-frame::before\{[^}]*aspect-ratio:3\.6 \/ 4
 assert.match(css, /\.storefront-slide-frame\{height:var\(--storefront-hero-height\)/);
 assert.match(css, /\.storefront-slide-frame \.weekly-luxury-artwork:not\(\.weekly-luxury-preview\)\{[^}]*height:auto/);
 assert.equal((carusel.match(/<CarouselItem\b/g) ?? []).length, 1, "Only the shared frame can create a slide");
-assert.equal((carusel.match(/<StorefrontSlide\b/g) ?? []).length, 9, "All current slide types including Jardin, Ubuntu and managed videos use the shared frame");
+assert.equal((carusel.match(/<StorefrontSlide\b/g) ?? []).length, 10, "All current slide types including Montale, Jardin, Ubuntu and managed videos use the shared frame");
 assert.doesNotMatch(carusel, /ResizeObserver|viewport\.style\.height|storefront-mobile-promo-height/);
 assert.doesNotMatch(gift, /aspect-ratio|height:var\(--storefront-hero-height\)/);
 assert.match(carusel, /<PersianGoldHero active=\{selected === Number\(hasUbuntu\) \+ videoStart \+ Number\(hasMobileReel\)\}/);
@@ -35,7 +35,7 @@ for (const malformed of ["bytes=-0","bytes=5-6","bytes=4-1","bytes=0-1,2-3","byt
 assert.match(carusel, /if \(current.hasUbuntu && index === current.ubuntuIndex\) return 50000/);
 assert.match(carusel, /return managedTiming.has\(index\) \? 24000 : 6000/);
 assert.match(carusel, /showJardin && <StorefrontSlide key="jardin-campaign"/);
-assert.match(carusel, /const videoStart = Number\(showJardin\)/);
+assert.match(carusel, /const videoStart = jardinIndex \+ Number\(showJardin\)/);
 assert.ok(carusel.indexOf('key="jardin-campaign"') < carusel.indexOf('key="storefront-ubuntu-unboxing"'));
 assert.match(carusel, /<StorefrontUbuntuVideo key=\{ubuntuSource\} source=\{ubuntuSource\} active=\{selected === ubuntuIndex\}/);
 assert.match(css, /\.storefront-ubuntu video\{[^}]*object-fit:contain/);

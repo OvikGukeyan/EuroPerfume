@@ -18,7 +18,7 @@
     "prisma:studio": "prisma studio",
     "prisma:seed": "prisma db seed",
     "test:day-offer": "node --import tsx scripts/test-day-offer.mjs && node --import tsx scripts/test-day-offer-snapshot.ts && node --import tsx scripts/test-day-offer-week.ts",
-    "test:promotions": "tsx scripts/test-promotions.ts",
+    "test:promotions": "node --import tsx scripts/test-promotions.ts && node --import tsx --test tests/persian-gold-gift.test.ts tests/montale-gift.test.ts tests/assistant-checkout-faq.test.ts",
     "test:black-friday": "node --import tsx scripts/test-black-friday.ts",
     "test:ingredients": "tsx --test tests/fragrance-ingredients.test.ts",
     "test:coupon-policy": "tsx scripts/test-coupon-policy.ts",

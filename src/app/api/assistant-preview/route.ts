@@ -2,6 +2,7 @@ import {assistantBodyLimit,assistantQuestionLimit} from '@/src/shared/lib/assist
 import {recommendationBrowseLimit} from '@/src/shared/lib/store-assistant';
 import {isGiftCampaignQuestion} from '@/src/shared/lib/assistant-checkout-faq';
 import {persianGoldGiftState} from '@/src/shared/server-lib/persian-gold-gift';
+import {montaleGiftState} from '@/src/shared/server-lib/montale-gift';
 import {NextRequest, NextResponse} from 'next/server';
 import {z} from 'zod';
 import {adaptBottlePicker,onlineFragranceGuide} from '@/src/shared/server-lib/assistant-online-references';
@@ -24,8 +25,10 @@ export async function POST(req:NextRequest) {
   const parsed=input.safeParse(value);
   if(!parsed.success) return new NextResponse(null,{status:400,headers});
   const {question,language,previous,seenIds,bottlePicker}=parsed.data;
-  const giftState=isGiftCampaignQuestion(question)?await persianGoldGiftState().catch(()=>undefined):undefined;
-  const fixed=faq(question,language,giftState);
+  const [giftState,montaleState]=isGiftCampaignQuestion(question)?await Promise.all([
+    persianGoldGiftState().catch(()=>undefined),montaleGiftState().catch(()=>undefined)
+  ]):[undefined,undefined];
+  const fixed=faq(question,language,giftState,false,montaleState);
   if(fixed) return NextResponse.json(fixed,{headers});
   try {
     const data=await storeAssistantCatalog();
