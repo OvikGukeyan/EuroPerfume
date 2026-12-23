@@ -2,6 +2,9 @@
 
 import {PersianGoldGiftLine,usePersianGoldOffer} from "@/src/shared/components/shared/persian-gold-gift-line";
 import {qualifiesForPersianGold} from "@/src/shared/lib/persian-gold-gift";
+import {MontaleGiftLine,useMontaleOffer} from "@/src/shared/components/shared/montale-gift-line";
+import {qualifiesForMontaleGift} from "@/src/shared/lib/montale-gift";
+import {isJardinCode} from "@/src/shared/lib/jardin-coupon";
 import {pointRedemptionQuote} from "@/src/shared/lib/loyalty-arithmetic";
 import { BLACK_FRIDAY, blackFridayActive, blackFridayMinimumMessage, isBlackFridayCode } from "@/src/shared/lib/black-friday";
 import { isSubscriberOfferCode, newsletterPerfume, SUBSCRIBER_OFFER } from "@/src/shared/lib/subscriber-offer";
@@ -56,6 +59,10 @@ export default function Checkout() {
   const { data: session } = useSession();
   const [persianGoldUnavailable,setPersianGoldUnavailable]=useState(false);
   const persianGoldState=usePersianGoldOffer(session?.user?.id??"guest");
+  const montaleState=useMontaleOffer(session?.user?.id??"guest");
+  const [montaleUnavailable,setMontaleUnavailable]=useState(false);
+  // Retain a quote already shown when another customer claims the last gift.
+  const [montaleSeen,setMontaleSeen]=useState(false);
   const router = useRouter();
   const form = useForm<CheckoutFormValues>({
     resolver: zodResolver(checkoutFormSchema),
@@ -109,7 +116,13 @@ export default function Checkout() {
   const totalAmountWithDelivery=(Math.round(totals.totalAmountWithDelivery*100)-coupon.discountCents-redeemPoints)/100;
   const deliveryPrice=totals.deliveryPrice;
   const giftEligibleSubtotalCents=items.filter(item=>!item.promotionExcluded).reduce((sum,item)=>sum+Math.round(item.price*100),0);
-  const quotedPersianGold=persianGoldState==="eligible"&&!persianGoldUnavailable&&qualifiesForPersianGold(giftEligibleSubtotalCents,coupon.discountCents,redeemPoints);
+  const montaleAmountEligible=!isJardinCode(currentCode)&&qualifiesForMontaleGift(giftEligibleSubtotalCents,coupon.discountCents,redeemPoints);
+  const quotedMontale=!montaleUnavailable&&montaleAmountEligible&&(montaleSeen||montaleState==="eligible");
+  useEffect(()=>{
+    if(!montaleAmountEligible || montaleUnavailable || montaleState==="claimed")setMontaleSeen(false);
+    else if(montaleState==="eligible")setMontaleSeen(true);
+  },[montaleAmountEligible,montaleUnavailable,montaleState]);
+  const quotedPersianGold=!quotedMontale&&persianGoldState==="eligible"&&!persianGoldUnavailable&&qualifiesForPersianGold(giftEligibleSubtotalCents,coupon.discountCents,redeemPoints);
   useEffect(() => {
     // A removed product or expired offer can make an applied coupon worth zero.
     if (currentCode && coupon.discountCents===0) {
@@ -156,10 +169,15 @@ export default function Checkout() {
     }
     try {
       setSubmitting(true);
-      const result=await createOrder({ ...data, redeemPoints, promocode: coupon.discountCents>0 ? appliedCode : "", quotedTotal: totalAmountWithDelivery, persianGoldGiftExpected:quotedPersianGold });
+      const result=await createOrder({ ...data, redeemPoints, promocode: coupon.discountCents>0 ? appliedCode : "", quotedTotal: totalAmountWithDelivery, persianGoldGiftExpected:quotedPersianGold, montaleGiftExpected:quotedMontale });
       if(result?.code==="MINIMUM_ORDER") {
         await useCartStore.getState().fetchCartItems();
         toast.error(sidebarText("minOrder", {amount:SHOP_SETTINGS.MIN_ORDER_EUR}));
+        return;
+      }
+      if(result?.code==="MONTALE_GIFT_CHANGED") {
+        setMontaleUnavailable(true);
+        toast.error(locale==="ru"?"Подарок недоступен. Заказ не отправлен. Нажмите ещё раз, если хотите оформить заказ без подарка.":"Das Geschenk ist nicht verfügbar. Die Anfrage wurde nicht gesendet. Klicke erneut, wenn du ohne Geschenk bestellen möchtest.");
         return;
       }
       if(result?.code==="PERSIAN_GOLD_GIFT_CHANGED") {
@@ -327,7 +345,9 @@ export default function Checkout() {
             </div>
 
             <div className="w-full lg:sticky lg:top-5">
-              {persianGoldUnavailable?<p role="status" className="mb-3 text-sm">{locale==="ru"?"Подарок для этой заявки недоступен.":"Für diese Anfrage ist kein Geschenk verfügbar."}</p>:<PersianGoldGiftLine state={persianGoldState} goodsCents={Math.round(totalAmount*100)} couponCents={coupon.discountCents} pointsCents={redeemPoints} ru={locale==="ru"}/>}
+              {montaleUnavailable?<p role="status" className="mb-3 text-sm">{locale==="ru"?"Подарок Montale Mukhallat для этой заявки недоступен.":"Das Montale-Mukhallat-Geschenk ist für diese Anfrage nicht verfügbar."}</p>
+                : !isJardinCode(currentCode) && (montaleState==="eligible"||quotedMontale) ? <MontaleGiftLine state={montaleState} expected={quotedMontale} goodsCents={giftEligibleSubtotalCents} couponCents={coupon.discountCents} pointsCents={redeemPoints} ru={locale==="ru"}/>
+                : persianGoldUnavailable?<p role="status" className="mb-3 text-sm">{locale==="ru"?"Подарок для этой заявки недоступен.":"Für diese Anfrage ist kein Geschenk verfügbar."}</p>:<PersianGoldGiftLine state={persianGoldState} goodsCents={Math.round(totalAmount*100)} couponCents={coupon.discountCents} pointsCents={redeemPoints} ru={locale==="ru"}/>}
               <CheckoutSidebar
                 itemLoading={itemLoading}
                 loading={loading || submitting}

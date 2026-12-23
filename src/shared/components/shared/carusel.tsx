@@ -6,6 +6,8 @@ import { StorefrontUbuntuVideo, type VideoSlideControl } from "./storefront-ubun
 import { isManagedVideoSlide, slideVideoForDevice, ubuntuVideoForDevice, UBUNTU_VIDEO_SLOT, VIDEO_SLIDE_PREFIX } from "@/src/shared/lib/slide-video";
 import { JardinHero } from "./jardin-hero";
 import { PersianGoldHero } from "./persian-gold-hero";
+import { MontaleGiftHero } from "./montale-gift-hero";
+import { remapStorefrontLeadIndex, type LeadLayout } from "@/src/shared/lib/storefront-lead-index";
 import { BlackFridayHero } from "./black-friday-hero";
 import { BLACK_FRIDAY, blackFridayBannerVisible } from "@/src/shared/lib/black-friday";
 import { PromotionHero } from "./promotion-hero";
@@ -66,6 +68,7 @@ function showHoveredArrow(event: React.PointerEvent<HTMLDivElement>) {
 
 interface Props {
   persianGoldGift?: boolean;
+  montaleGift?: boolean;
   jardinCampaign?: boolean;
   lead?: boolean;
   placement?: "offers";
@@ -76,10 +79,38 @@ interface Props {
   dayFragrances?: FeaturedDayFragrance[];
   blackFriday?: boolean;
 }
-export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = [], blackFriday = false, persianGoldGift = false, jardinCampaign = false, lead = false, initialMobile = false, placement }) => {
+export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = [], blackFriday = false, persianGoldGift = false, montaleGift = false, jardinCampaign = false, lead = false, initialMobile = false, placement }) => {
   const sectionPromotions = placement === "offers";
   const showJardin = lead && jardinCampaign;
-  const videoStart = Number(showJardin);
+  const [montaleEnded,setMontaleEnded] = useState(false);
+  useEffect(() => {
+    if (!montaleGift || montaleEnded) return;
+    const controller = new AbortController();
+    let pending = false;
+    const check = async () => {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const response = await fetch("/api/montale-gift", {cache:"no-store", signal:controller.signal});
+        if (!response.ok) return;
+        const {state} = await response.json();
+        if (!controller.signal.aborted && (state === "exhausted" || state === "off")) setMontaleEnded(true);
+      } catch {
+        // A temporary network error does not invent an allocation status.
+      } finally { pending = false; }
+    };
+    void check();
+    const timer = window.setInterval(check,10_000);
+    document.addEventListener("visibilitychange",check);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange",check);
+    };
+  },[montaleGift,montaleEnded]);
+  const showMontale = lead && montaleGift && !montaleEnded;
+  const jardinIndex = Number(showMontale);
+  const videoStart = jardinIndex + Number(showJardin);
   const stageRef = useRef<HTMLDivElement>(null);
   const [offersVisible, setOffersVisible] = useState(false);
   useEffect(() => {
@@ -142,14 +173,14 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   const featured=dayFragrances.find(f=>dayOfferActive({dayOfferStartsAt:f.startsAt,dayOfferEndsAt:f.endsAt},now));
   const showDay=Boolean(featured);
   const showBlackFriday = blackFriday && blackFridayBannerVisible(now);
-  const featuredCount=Number(hasUbuntu)+Number(showJardin)+promotions.length+(showDay?1:0)+(showBlackFriday?1:0)+(showGift?1:0);
+  const featuredCount=Number(showMontale)+Number(hasUbuntu)+Number(showJardin)+promotions.length+(showDay?1:0)+(showBlackFriday?1:0)+(showGift?1:0);
   const slideCount = featuredCount + visibleSlides.length + Number(hasMobileReel);
   const managedTimingKey=visibleSlides.flatMap((slide,index)=>isManagedVideoSlide(slide.name)
     ? [featuredCount + Number(hasMobileReel) + index] : []).join(",");
-  const timing=useRef({showJardin,videoStart,hasMobileReel,hasUbuntu,ubuntuIndex,managedTimingKey});
+  const timing=useRef({showMontale,showJardin,jardinIndex,videoStart,hasMobileReel,hasUbuntu,ubuntuIndex,managedTimingKey});
   useLayoutEffect(()=>{
-    timing.current={showJardin,videoStart,hasMobileReel,hasUbuntu,ubuntuIndex,managedTimingKey};
-  },[showJardin,videoStart,hasMobileReel,hasUbuntu,ubuntuIndex,managedTimingKey]);
+    timing.current={showMontale,showJardin,jardinIndex,videoStart,hasMobileReel,hasUbuntu,ubuntuIndex,managedTimingKey};
+  },[showMontale,showJardin,jardinIndex,videoStart,hasMobileReel,hasUbuntu,ubuntuIndex,managedTimingKey]);
   // One instance for Embla's entire lifecycle. A freshly created autoplay
   // plugin cannot be played before Embla initializes its internal engine.
   const autoplayPlugin = useMemo(() => Autoplay({
@@ -157,7 +188,8 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
       const current=timing.current;
       const managedTiming=new Set(current.managedTimingKey ? current.managedTimingKey.split(",").map(Number) : []);
       return snaps.map((_, index) => {
-        if (current.showJardin && index === 0) return 16000;
+        if (current.showMontale && index === 0) return 10000;
+        if (current.showJardin && index === current.jardinIndex) return 16000;
         if (current.hasMobileReel && index === current.videoStart) return 12000;
         if (current.hasUbuntu && index === current.ubuntuIndex) return 50000;
         return managedTiming.has(index) ? 24000 : 6000;
@@ -181,29 +213,18 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   const [selected,setSelected] = useState(0);
   const videoSelected = (hasMobileReel && selected === videoStart) || (hasUbuntu && selected === ubuntuIndex) || managedTimingKey.split(",").some(index => index !== "" && Number(index) === selected);
   const controlsPlaying = playing || (videoSelected && videoPlaying);
-  const layout = useRef<{ hasReel: boolean; hasUbuntu: boolean; index: number; timingKey:string } | null>(null);
-  const timingKey=[Number(showJardin),Number(hasMobileReel),Number(hasUbuntu),managedTimingKey].join(":");
+  const layout = useRef<(LeadLayout & {index:number; timingKey:string}) | null>(null);
+  const timingKey=[Number(showMontale),Number(showJardin),Number(hasMobileReel),Number(hasUbuntu),managedTimingKey].join(":");
   useLayoutEffect(() => {
     if (!api || viewport === "unknown" || slideCount === 0) return;
     const previous = layout.current;
     if (previous?.timingKey === timingKey || (!lead && !previous && !managedTimingKey)) return;
-    let nextIndex = previous?.index ?? 0;
-    if (previous && previous.index >= videoStart) {
-      const wasReel = previous.hasReel && previous.index === videoStart;
-      const wasUbuntu = previous.hasUbuntu && previous.index === videoStart + Number(previous.hasReel);
-      if (wasReel && hasMobileReel) nextIndex = videoStart;
-      else if (wasUbuntu && hasUbuntu) nextIndex = ubuntuIndex;
-      else {
-        const previousOffers = videoStart + Number(previous.hasReel) + Number(previous.hasUbuntu);
-        const nextOffers = videoStart + Number(hasMobileReel) + Number(hasUbuntu);
-        nextIndex = nextOffers + Math.max(0, previous.index - previousOffers);
-      }
-    }
-    nextIndex = Math.min(slideCount - 1, nextIndex);
-    layout.current = { hasReel: hasMobileReel, hasUbuntu, index: nextIndex, timingKey };
+    const nextLayout = {hasMontale:showMontale,hasJardin:showJardin,hasReel:hasMobileReel,hasUbuntu};
+    const nextIndex = previous ? remapStorefrontLeadIndex(previous,nextLayout,slideCount) : 0;
+    layout.current = {...nextLayout,index:nextIndex,timingKey};
     api.reInit({ startIndex: nextIndex });
     setSelected(nextIndex);
-  }, [api, hasMobileReel, hasUbuntu, lead, managedTimingKey, slideCount, timingKey, ubuntuIndex, videoStart, viewport]);
+  }, [api, hasMobileReel, hasUbuntu, lead, managedTimingKey, slideCount, timingKey, ubuntuIndex, videoStart, viewport, showMontale, showJardin, jardinIndex]);
   useEffect(()=>{
     if(!api) return;
     const update = () => {
@@ -254,8 +275,11 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
         onPointerMove={lead && slideCount > 1 ? showHoveredArrow : undefined}
         onPointerLeave={lead ? event => { delete event.currentTarget.dataset.hoverDirection; } : undefined}>
       <CarouselContent className="storefront-slide-track items-stretch">
+        {showMontale && <StorefrontSlide key="montale-mukhallat-gift" reelLabel="Montale Mukhallat">
+          <MontaleGiftHero active={selected === 0} playing={(requestedPlayback ?? motionAllowed) && (playing || slideCount===1)} ru={locale === "ru"}/>
+        </StorefrontSlide>}
         {showJardin && <StorefrontSlide key="jardin-campaign" reelLabel="Jardin des Parfums">
-          <JardinHero active={selected === 0} ru={locale === "ru"} onInteract={stopSlideRotation} />
+          <JardinHero active={selected === jardinIndex} ru={locale === "ru"} onInteract={stopSlideRotation} />
         </StorefrontSlide>}
         {hasMobileReel && <StorefrontSlide key="storefront-brand-reel" isReel
           reelLabel={locale === "ru" ? "Видео EURO PERFUME" : "EURO PERFUME Video"}>

@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { SecretBoxHomeBanner } from "@/src/shared/components/shared/secret-box-home-banner";
 import { HomePriceProvider } from "@/src/shared/components/shared/home-price-note";
 import { persianGoldGiftState } from "@/src/shared/server-lib/persian-gold-gift";
+import { montaleGiftState } from "@/src/shared/server-lib/montale-gift";
 import "./home.css";
 import { FragranceQuiz } from "@/src/shared/components/shared/fragrance-quiz";
 import { HomeCatalog } from "@/src/shared/components/shared/home-catalog";
@@ -26,7 +27,7 @@ import { Slide, SlideImage } from "@prisma/client";
 import { getTranslations } from "next-intl/server";
 export const dynamic = "force-dynamic";
 export default async function Home() {
-  const [slides, stories, catalog, heroPromotions, dayFragrances, persianGoldState] = await Promise.all([getSlides(), getStories(), getHomeCatalog(), getHeroPromotions(), getWeekFragrances(), persianGoldGiftState().catch(() => "off")]);
+  const [slides, stories, catalog, heroPromotions, dayFragrances, persianGoldState, montaleState] = await Promise.all([getSlides(), getStories(), getHomeCatalog(), getHeroPromotions(), getWeekFragrances(), persianGoldGiftState().catch(() => "off"), montaleGiftState().catch(() => "off")]);
 
   const t = await getTranslations("Home");
   // Put the standalone poster first even before hydration on a phone.
@@ -40,7 +41,7 @@ export default async function Home() {
   })[];
   return (
     <HomePriceProvider><div className="storefront-home bg-white">
-      <Carusel lead jardinCampaign={Boolean(jardinSettings())} initialMobile={initialMobile} persianGoldGift={persianGoldState === "eligible"} blackFriday slides={topSlides} dayFragrances={dayFragrances} />
+      <Carusel lead jardinCampaign={Boolean(jardinSettings())} initialMobile={initialMobile} persianGoldGift={persianGoldState === "eligible"} montaleGift={montaleState === "eligible"} blackFriday slides={topSlides} dayFragrances={dayFragrances} />
       <TopBar />
       <Suspense fallback={null}>
         <ProductsSelection

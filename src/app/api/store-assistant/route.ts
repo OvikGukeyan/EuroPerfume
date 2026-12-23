@@ -7,6 +7,7 @@ import {adaptBottlePicker,onlineFragranceGuide} from '@/src/shared/server-lib/as
 import {catalogName} from '@/src/shared/lib/assistant-name-search';
 import {faq,type Answer} from '@/src/shared/lib/store-assistant';
 import {persianGoldGiftState} from '@/src/shared/server-lib/persian-gold-gift';
+import {montaleGiftState} from '@/src/shared/server-lib/montale-gift';
 import {storeAssistantCatalog} from '@/src/shared/server-lib/store-assistant-catalog';
 import {assistantFeedbackReason} from '@/src/shared/lib/assistant-review-privacy';
 import {classifyUnansweredAssistantQuestion} from '@/src/shared/lib/assistant-review-topic';
@@ -84,8 +85,10 @@ export async function POST(req:NextRequest) {
   const {question,previous,seenIds,bottlePicker}=parsed.data;
   const countQuestion=process.env.VERCEL_ENV==='production';
   try{
-    const gift=isGiftCampaignQuestion(question)?await persianGoldGiftState().catch(()=>undefined):undefined;
-    const known=faq(question,language,gift,true);
+    const [gift,montale]=isGiftCampaignQuestion(question)?await Promise.all([
+      persianGoldGiftState().catch(()=>undefined),montaleGiftState().catch(()=>undefined)
+    ]):[undefined,undefined];
+    const known=faq(question,language,gift,true,montale);
     const answer=known??await onlineFragranceGuide(question,language,await freshCatalog(),previous,seenIds?{seenIds}:undefined);
     const result=adaptBottlePicker(answer,language,bottlePicker);
     const missingPhoto=Boolean(answer.bottleOptions?.length&&!result.bottleOptions?.length&&bottlePicker==='photos');

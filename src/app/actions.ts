@@ -11,6 +11,8 @@ import { canOrderQuantity } from "@/src/shared/lib/orderability";
 
 import {PERSIAN_GOLD_GIFT} from "@/src/shared/lib/persian-gold-gift";
 import {linkPersianGoldGift,persianGoldGiftState,reservePersianGoldGift} from "@/src/shared/server-lib/persian-gold-gift";
+import {montaleGiftState} from "@/src/shared/server-lib/montale-gift";
+import {linkMontaleGift,montaleGiftSnapshot,reserveMontaleGift} from "@/src/shared/server-lib/montale-gift-allocation";
 import {pointRedemptionQuote} from "@/src/shared/lib/loyalty-arithmetic";
 import { findCouponPolicy,checkCouponPolicy } from "@/src/shared/server-lib/coupon-policies";
 import {randomBytes} from "node:crypto";
@@ -432,6 +434,7 @@ export async function createOrder(data: CheckoutFormValues) {
     // Preview can build before a separate staging migration is applied.
     const promotionTablesReady = await prisma.promotion.findFirst({select:{id:true}}).then(()=>true).catch(()=>false);
     const giftEnabled = data.persianGoldGiftExpected || await persianGoldGiftState().then(state => state === "eligible").catch(() => false);
+    const montaleGiftEnabled = data.montaleGiftExpected || await montaleGiftState().then(state => state === "eligible").catch(() => false);
     const {order,pricing,userCart,boxLabel,campaignNote,snapshots}=await prisma.$transaction(async tx=>{
       await tx.$queryRaw`SELECT id FROM public."Cart" WHERE token=${cartToken} FOR UPDATE`;
       const userCart = await tx.cart.findFirst({
@@ -522,7 +525,7 @@ export async function createOrder(data: CheckoutFormValues) {
         ? await findCouponPolicy(tx,promo.code) : null;
       const subscriber=isSubscriberOfferCode(submittedCode);
       const jardin=isJardinCode(submittedCode);
-      if(jardin&&(!couponPolicy||validPromotions.length>0||data.persianGoldGiftExpected))throw new Error("PROMOCODE_INVALID");
+      if(jardin&&(!couponPolicy||validPromotions.length>0||data.persianGoldGiftExpected||data.montaleGiftExpected))throw new Error("PROMOCODE_INVALID");
       if(subscriber&&(!couponPolicy||promo?.discount!==10||!promotionTablesReady))throw new Error("PROMOCODE_INVALID");
       if(couponPolicy){
         await tx.$queryRaw`SELECT "code" FROM "CouponPolicy" WHERE "code"=${couponPolicy.code} FOR UPDATE`;
@@ -562,7 +565,12 @@ export async function createOrder(data: CheckoutFormValues) {
       // Do not let protected low-margin bottles unlock gift campaigns by themselves.
       const promotionalSubtotal=pricing.lines.filter(line=>!line.promotionExcluded).reduce((sum,line)=>sum+line.grossCents,0);
       const giftQuote={...pricing,subtotalGrossCents:promotionalSubtotal};
-      const persianGoldGift = giftEnabled && !jardin ? await reservePersianGoldGift(tx, giftQuote) : null;
+      // Campaigns are sequential, not cumulative. Preserve any quoted historical gift rather than silently swapping it.
+      const montaleGift = montaleGiftEnabled && !jardin && !data.persianGoldGiftExpected
+        ? await reserveMontaleGift(tx, accountSession ? Number(accountSession.id) : null, data.email, giftQuote) : null;
+      if (data.montaleGiftExpected && !montaleGift) throw new Error("MONTALE_GIFT_CHANGED");
+      if (montaleGift) snapshots.push(montaleGiftSnapshot(montaleGift, orderedAt));
+      const persianGoldGift = giftEnabled && !jardin && !montaleGift ? await reservePersianGoldGift(tx, giftQuote) : null;
       if (data.persianGoldGiftExpected && !persianGoldGift) throw new Error("PERSIAN_GOLD_GIFT_CHANGED");
       if (persianGoldGift) snapshots.push({promotionId:persianGoldGift.promotionId,snapshot:{
         slug:PERSIAN_GOLD_GIFT.slug,titleRu:"Подарок к заказу",titleDe:"Geschenk zur Bestellung",
@@ -635,6 +643,7 @@ export async function createOrder(data: CheckoutFormValues) {
       });
 
       if (persianGoldGift) await linkPersianGoldGift(tx, order.id, persianGoldGift);
+      if (montaleGift) await linkMontaleGift(tx, order.id, montaleGift);
       if(requestedPoints && accountSession){
         const uid=Number(accountSession.id);
         const debit=await tx.loyaltyWallet.updateMany({where:{userId:uid,balancePoints:{gte:requestedPoints}},data:{balancePoints:{decrement:requestedPoints}}});
@@ -729,6 +738,7 @@ export async function createOrder(data: CheckoutFormValues) {
     if(error instanceof Error && error.message==="CAMPAIGN_INVALID") return {code:"CAMPAIGN_INVALID"} as const;
     if(error instanceof Error && ["LOYALTY_CHANGED","LOYALTY_INVALID","LOYALTY_DISABLED"].includes(error.message))return {code:error.message} as const;
     if(error instanceof Error && error.message==="PERSIAN_GOLD_GIFT_CHANGED") return {code:"PERSIAN_GOLD_GIFT_CHANGED"} as const;
+    if(error instanceof Error && error.message==="MONTALE_GIFT_CHANGED") return {code:"MONTALE_GIFT_CHANGED"} as const;
     if(error instanceof Error && error.message==="DECANT_PACK") return {code:"DECANT_PACK"} as const;
     if(error instanceof Error && error.message==="MINIMUM_ORDER") return {code:"MINIMUM_ORDER"} as const;
     if(error instanceof Error && error.message==="PRICES_CHANGED") return {code:"PRICES_CHANGED"} as const;
