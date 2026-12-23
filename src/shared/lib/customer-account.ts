@@ -4,7 +4,7 @@ export type AccountOrder = {
  total:number;subtotal:number|null;shipping:number|null;discount:number|null;invoice:boolean;
  address:string;items:{id:number;name:string;image:string;amount:string;total:number|null}[];
 };
-export type AccountData = {fullName:string;email:string;provider:boolean;newsletter?:{requested:boolean;confirmed:boolean;withdrawn:boolean};bonus?:{balancePoints:number;enabled:boolean};newsletterOffer?:{requested:boolean;code:string|null;expiresAt:string|null;redeemed:boolean};welcome?:{code:string;expiresAt:string}|null;addresses:AccountAddress[];orders:AccountOrder[]};
+export type AccountData = {fullName:string;email:string;provider:boolean;newsletter?:{requested:boolean;confirmed:boolean;withdrawn:boolean};bonus?:{balancePoints:number;enabled:boolean};newsletterOffer?:{requested:boolean;code:string|null;expiresAt:string|null;redeemed:boolean};welcome?:{code:string;expiresAt:string}|null;jardinCoupon?:{code:string;percentage:number;expiresAt:string|null}|null;addresses:AccountAddress[];orders:AccountOrder[]};
 export function deliveryStage(order:Pick<AccountOrder,'status'|'shipmentStatus'|'paymentConfirmed'|'handoverConfirmed'>) {
  if(order.status==='CENCELLED') return -1;
  if(order.shipmentStatus==='DELIVERED') return 3;

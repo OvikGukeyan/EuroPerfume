@@ -3,7 +3,8 @@ import {useState} from "react";
 import {useLocale} from "next-intl";
 import {useRouter} from "next/navigation";
 import type {AccountData} from "@/src/shared/lib/customer-account";
-import {Gift,MailCheck,ShieldCheck} from "lucide-react";
+import {Gift,MailCheck,ShieldCheck,Copy} from "lucide-react";
+import {copyJardinVoucherCode} from "@/src/shared/lib/jardin-copy";
 export function LegacyNewsletterOffer({offer,confirmed,demo=false}:{offer:NonNullable<AccountData["newsletterOffer"]>;confirmed:boolean;demo?:boolean}){
  const ru=useLocale()==="ru",router=useRouter();
  const [checked,setChecked]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
@@ -26,10 +27,10 @@ export function LegacyNewsletterOffer({offer,confirmed,demo=false}:{offer:NonNul
   finally{setBusy(false);}
  }
  const expired=offer.expiresAt?new Date()>=new Date(offer.expiresAt):false;
- return <section className="mx-3 my-4 rounded-lg border border-[#d8c9be] bg-[#faf6f1] p-5 md:mx-0" aria-label="EURO PERFUME Newsletter-Vorteil">
+ return <section className="account-coupon-card" aria-label="EURO PERFUME Newsletter-Vorteil">
   <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.17em] text-[#806251]"><Gift size={17}/> EURO PERFUME · EXKLUSIV</p>
   {offer.code?<><h2 className="mt-3 text-2xl font-medium">{t("Ваш персональный купон 15%","Dein persönlicher 15 %-Gutschein")}</h2>
-   <div className="mt-3 rounded-md border border-[#c6b5a7] bg-white px-4 py-3 text-xl font-semibold tracking-wider select-all">{offer.code}</div>
+   <div className="account-code-row mt-3"><input id="newsletter-personal-code" readOnly value={offer.code} aria-label={t('Код купона','Gutscheincode')} onFocus={e=>e.currentTarget.select()}/>{!offer.redeemed&&!expired&&<button type="button" className="account-secondary" onClick={async()=>{if(!offer.code)return;const result=await copyJardinVoucherCode(offer.code,navigator.clipboard,()=>{const input=document.getElementById('newsletter-personal-code') as HTMLInputElement|null;input?.focus();input?.select();input?.setSelectionRange(0,offer.code!.length);});setMessage(result==='copied'?t('Купон скопирован.','Gutscheincode kopiert.'):t('Выделите и скопируйте код вручную.','Bitte den markierten Code manuell kopieren.'));}}><Copy size={17} strokeWidth={1.5}/>{t('Копировать','Kopieren')}</button>}</div>
    <p className="mt-2 text-xs leading-5 text-neutral-700">{offer.redeemed?t("Купон уже использован.","Dieser Gutschein wurde bereits eingelöst."):expired?t("Срок действия купона истёк.","Der Gutschein ist abgelaufen."):t("Один заказ, до ","Für eine Bestellung, gültig bis ")+(offer.expiresAt?new Date(offer.expiresAt).toLocaleDateString(ru?"ru-RU":"de-DE",{timeZone:"Europe/Berlin"}):"")}</p>
    <p className="mt-2 text-xs text-neutral-600">{t("Даже после отписки от рассылки купон остаётся действительным до окончания срока.","Dein Gutschein bleibt auch nach Abmeldung vom Newsletter bis zum Ablauf gültig.")}</p>
   </>:<>
