@@ -212,7 +212,8 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
   const [api,setApi] = useState<CarouselApi>();
   const [selected,setSelected] = useState(0);
   const videoSelected = (hasMobileReel && selected === videoStart) || (hasUbuntu && selected === ubuntuIndex) || managedTimingKey.split(",").some(index => index !== "" && Number(index) === selected);
-  const controlsPlaying = playing || (videoSelected && videoPlaying);
+  const soleMontale = showMontale && slideCount === 1;
+  const controlsPlaying = playing || (videoSelected && videoPlaying) || (soleMontale && (requestedPlayback ?? motionAllowed));
   const layout = useRef<(LeadLayout & {index:number; timingKey:string}) | null>(null);
   const timingKey=[Number(showMontale),Number(showJardin),Number(hasMobileReel),Number(hasUbuntu),managedTimingKey].join(":");
   useLayoutEffect(() => {
@@ -339,7 +340,7 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
           <ChevronRight aria-hidden="true" />
         </button>
       </>}
-      {(slideCount > 1 || videoSelected) && (
+      {(slideCount > 1 || videoSelected || soleMontale) && (
         <nav aria-label={locale === "ru" ? "Выбор слайда" : "Folienauswahl"} className="storefront-slide-controls">
           {Array.from({ length: slideCount }, (_, index) => (
             <button key={index} type="button" onClick={() => goTo(index)} aria-label={`${locale === "ru" ? "Слайд" : "Folie"} ${index + 1} ${locale === "ru" ? "из" : "von"} ${slideCount}`} aria-current={selected === index ? "true" : undefined} className="storefront-slide-dot">
@@ -356,7 +357,8 @@ export const Carusel: FC<Props> = ({ slides, promotions = [], dayFragrances = []
             aria-label={videoSelected
               ? (controlsPlaying ? (locale === "ru" ? "Приостановить видео и слайды" : "Video und Diashow pausieren")
                 : (locale === "ru" ? "Воспроизвести видео" : "Video abspielen"))
-              : (controlsPlaying ? (locale === "ru" ? "Приостановить слайды" : "Diashow pausieren")
+              : soleMontale ? (controlsPlaying ? (locale === "ru" ? "Приостановить анимацию" : "Animation pausieren") : (locale === "ru" ? "Запустить анимацию" : "Animation starten"))
+                : (controlsPlaying ? (locale === "ru" ? "Приостановить слайды" : "Diashow pausieren")
                 : (locale === "ru" ? "Запустить слайды" : "Diashow starten"))}>
             {controlsPlaying ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
           </button>

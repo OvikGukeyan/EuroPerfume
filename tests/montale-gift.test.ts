@@ -112,6 +112,9 @@ test("active gift slides are first, hide on cap, no customer-facing count, and m
   a.ok(carusel.indexOf('key="montale-mukhallat-gift"') < carusel.indexOf('key="jardin-campaign"'));
   a.match(source('src/app/[locale]/(root)/page.tsx'),/montaleGift=\{montaleState === "eligible"\}/);
   a.match(carusel,/setMontaleEnded\(true\)/);
+  a.match(carusel,/soleMontale = showMontale && slideCount === 1/);
+  a.match(carusel,/slideCount > 1 \|\| videoSelected \|\| soleMontale/);
+  a.match(carusel,/soleMontale && \(requestedPlayback \?\? motionAllowed\)/);
   a.match(carusel,/setInterval\(check,10_000\)/);
   a.match(carusel,/remapStorefrontLeadIndex\(previous,nextLayout,slideCount\)/);
   const desktop={hasMontale:true,hasJardin:true,hasReel:false,hasUbuntu:false};
