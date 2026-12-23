@@ -125,6 +125,17 @@ test("active gift slides are first, hide on cap, no customer-facing count, and m
   a.match(carusel,/playing=\{\(requestedPlayback \?\? motionAllowed\)/);
   a.match(hero,/active && playing && visible && pageVisible/);
   a.match(css,/prefers-reduced-motion:no-preference/);
+  a.match(hero,/<MontaleAromaMotion mobile=\{false\}\/>/);
+  a.match(hero,/<MontaleAromaMotion mobile=\{true\}\/>/);
+  a.match(hero,/preserveAspectRatio="xMidYMid slice"/);
+  a.match(css,/montale-vapor-travel/);
+  a.match(css,/montale-spray-bloom/);
+  a.match(css,/montale-dew-glint/);
+  a.match(css,/animation-play-state:paused/);
+  a.match(css,/data-playing="true"/);
+  a.doesNotMatch(css,/montale-gift-photo img\s*\{[^}]*animation/);
+  a.match(css,/prefers-reduced-motion:reduce/);
+  a.match(css,/bottom:calc\(clamp\(69px,10svh,94px\) \+ 48px\)/);
   a.doesNotMatch(hero,/EURO PERFUME|gift\.slots|10 подарков|10 Geschenke/);
   a.doesNotMatch(source('src/app/[locale]/(root)/offers/montale-mukhallat-gift-2026/page.tsx'),/gift\.slots|10 подарков|10 Geschenke/);
   a.doesNotMatch(source("src/app/api/montale-gift/route.ts"),/\b(?:lastSlot|slots|count)\b/);
