@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {deliveryStage,trackingUrl,demoAccount,accountOrderStatusLabel} from '../src/shared/lib/customer-account';
+import {deliveryStage,trackingUrl,demoAccount,accountOrderStatusLabel,accountGiftLines} from '../src/shared/lib/customer-account';
 const noEvidence={paymentConfirmed:false,handoverConfirmed:false};
 assert.equal(deliveryStage({...noEvidence,status:'NEW',shipmentStatus:null}),0);
 assert.equal(deliveryStage({...noEvidence,status:'PENDING',shipmentStatus:null}),0);
@@ -11,7 +11,7 @@ assert.equal(deliveryStage({...noEvidence,status:'CENCELLED',shipmentStatus:'DEL
 assert.equal(trackingUrl('unknown','123'),null);
 assert.equal(trackingUrl('DHL',null),null);
 assert.ok(trackingUrl('DHL','a&b')?.endsWith('a%26b'));
-for(const order of demoAccount().orders){assert.equal(Math.round(((order.subtotal||0)+(order.shipping||0)-(order.discount||0))*100),Math.round(order.total*100));assert.equal(Math.round(order.items.reduce((sum,i)=>sum+(i.total||0),0)*100),Math.round((order.subtotal||0)*100));}
+for(const order of demoAccount().orders){assert.equal(Math.round(((order.subtotal||0)+(order.shipping||0)-(order.discount||0)-(order.loyaltyDiscount||0))*100),Math.round(order.total*100));assert.equal(Math.round(order.items.reduce((sum,i)=>sum+(i.total||0),0)*100),Math.round((order.subtotal||0)*100));}
 console.log('Customer account status, tracking and demo totals passed');
 const restoredUnpaid={status:"SUCCEEDED",shipmentStatus:null,paymentConfirmed:false,handoverConfirmed:false};
 for(const ru of [true,false]){
@@ -51,3 +51,16 @@ assert.match(loader,/checkCouponPolicy\(prisma,policy,userId,now\)/);
 assert.match(loader,/if\(!user\?\.verified\) return null;/);
 assert.doesNotMatch(loader,/claimJardinAward|dispatchJardinMail/);
 console.log('Account overview: flexible examples use the actual 20% cap, progress milestones, verified-account coupon scope and preserved withdrawal/checkout routes passed (pure/static).');
+
+// A gift remains a stored historic order line, not a clickable catalog item or a new reward.
+const snapshots=[{snapshot:{giftName:'Montale Mukhallat',giftMl:2,giftGrossCents:0}}, {snapshot:null}, {snapshot:{giftName:'Invalid',giftMl:0}}, {snapshot:{giftName:'Invalid',giftMl:'2'}}];
+assert.deepEqual(accountGiftLines(snapshots),[{name:'Montale Mukhallat',ml:2}]);
+assert.deepEqual(accountGiftLines([]),[]);
+for(const baseline of demoAccount().orders){assert.equal(baseline.loyaltyDiscount,0);assert.deepEqual(baseline.gifts,[]);}
+assert.match(loader,/where:\{userId,createdAt:\{gte:user.verified\}\}/);
+assert.match(loader,/promotions:\{select:\{snapshot:true\}/);
+assert.match(loader,/gifts:accountGiftLines\(o.promotions\)/);
+assert.match(loader,/loyaltyDiscount:pricing\?\(pricing.loyaltyDiscountCents\?\?0\)\/100:null/);
+assert.match(accountUI,/Списано баллами','Mit Punkten eingelöst/);
+assert.match(accountUI,/gift.name\} · \{gift.ml\} ml<\/span><p>\{t\('Подарок к заказу','Geschenk zur Bestellung'\)/);
+console.log('Stored gift and loyalty deduction display regression checks passed (pure/static).');
