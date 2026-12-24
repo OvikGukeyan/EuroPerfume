@@ -2,7 +2,7 @@ import 'server-only';
 import {prisma} from '@/prisma/prisma-client';
 import {formatPackQuantity} from "@/src/shared/lib/decant-pack";
 import {readPricing} from '@/src/shared/lib/tax';
-import type {AccountData} from '@/src/shared/lib/customer-account';
+import {accountGiftLines,type AccountData} from '@/src/shared/lib/customer-account';
 import {welcomeExpiresAt} from '@/src/shared/lib/europerfume-club';
 import {legacyRewardEligible} from '@/src/shared/lib/legacy-newsletter-offer';
 import {Prisma} from '@prisma/client';
@@ -55,11 +55,11 @@ export async function loadCustomerAccount(userId:number):Promise<AccountData|nul
   const redeemed=reward?.code?await prisma.couponRedemption.count({where:{userId,code:reward.code}}):0;
   newsletterOffer={requested:Boolean(reward),code:reward?.code??null,expiresAt:reward?.expiresAt?.toISOString()??null,redeemed:redeemed>0};
  }
- const [jardinCoupon,orders]=await Promise.all([loadJardinCoupon(userId), prisma.order.findMany({where:{userId,createdAt:{gte:user.verified}},orderBy:{createdAt:'desc'},include:{invoice:{select:{id:true}},fulfillment:{select:{paymentConfirmedAt:true,shippedConfirmedAt:true}},shipments:{select:{shipmentNo:true,carrier:true,status:true,createdAt:true},orderBy:{createdAt:'desc'}},items:{include:{product:{select:{imageUrl:true,volume:true,productGroup:{select:{onTap:true}}}}}}}})]);
+ const [jardinCoupon,orders]=await Promise.all([loadJardinCoupon(userId), prisma.order.findMany({where:{userId,createdAt:{gte:user.verified}},orderBy:{createdAt:'desc'},include:{invoice:{select:{id:true}},promotions:{select:{snapshot:true},orderBy:{createdAt:'asc'}},fulfillment:{select:{paymentConfirmedAt:true,shippedConfirmedAt:true}},shipments:{select:{shipmentNo:true,carrier:true,status:true,createdAt:true},orderBy:{createdAt:'desc'}},items:{include:{product:{select:{imageUrl:true,volume:true,productGroup:{select:{onTap:true}}}}}}}})]);
  return {fullName:user.fullName,email:user.email,provider:Boolean(user.provider),bonus,welcome,jardinCoupon,newsletterOffer,newsletter:{requested:Boolean(user.accountConsent?.marketingRequestedAt),confirmed:Boolean(user.accountConsent?.marketingConfirmedAt&&!user.accountConsent?.marketingWithdrawnAt),withdrawn:Boolean(user.accountConsent?.marketingWithdrawnAt)},addresses:user.addresses,orders:orders.map(o=>{
  const pricing=readPricing(o.pricingSnapshot);
  const shipment=o.shipments.find(s=>!['CANCELED','CANCELLED'].includes(s.status));
- return {id:o.id,date:o.createdAt.toISOString(),status:o.status,paymentConfirmed:Boolean(o.fulfillment?.paymentConfirmedAt),handoverConfirmed:Boolean(o.fulfillment?.shippedConfirmedAt),tracking:shipment?.shipmentNo||o.trackingCode,carrier:shipment?.carrier||'DHL',shipmentStatus:shipment?.status||null,shippedAt:o.fulfillment?.shippedConfirmedAt?.toISOString()??null,total:Number(o.totalAmount),subtotal:pricing?pricing.subtotalGrossCents/100:null,shipping:pricing?pricing.shippingGrossCents/100:null,discount:pricing?pricing.discountGrossCents/100:null,invoice:Boolean(o.invoice),address:[o.deliveryFullNmae,`${o.deliveryAddress} ${o.deliveryHouseNumber}`,`${o.deliveryZip} ${o.deliveryCity}`,o.deliveryCountry].filter(Boolean).join(' · '),items:o.items.map(i=>{
+ return {id:o.id,date:o.createdAt.toISOString(),status:o.status,paymentConfirmed:Boolean(o.fulfillment?.paymentConfirmedAt),handoverConfirmed:Boolean(o.fulfillment?.shippedConfirmedAt),tracking:shipment?.shipmentNo||o.trackingCode,carrier:shipment?.carrier||'DHL',shipmentStatus:shipment?.status||null,shippedAt:o.fulfillment?.shippedConfirmedAt?.toISOString()??null,total:Number(o.totalAmount),subtotal:pricing?pricing.subtotalGrossCents/100:null,shipping:pricing?pricing.shippingGrossCents/100:null,discount:pricing?pricing.discountGrossCents/100:null,loyaltyDiscount:pricing?(pricing.loyaltyDiscountCents??0)/100:null,gifts:accountGiftLines(o.promotions),invoice:Boolean(o.invoice),address:[o.deliveryFullNmae,`${o.deliveryAddress} ${o.deliveryHouseNumber}`,`${o.deliveryZip} ${o.deliveryCity}`,o.deliveryCountry].filter(Boolean).join(' · '),items:o.items.map(i=>{
  const line=pricing?.lines.find(l=>l.productId===i.productId&&l.variationId===i.variationId && (l.packMl??null)===i.packMl && (l.secretBoxDirection??null)===(i.secretBoxDirection??null));
  return {id:i.productId,name:i.name,image:i.product.imageUrl[0]||'',amount:(line?.onTap??i.product.productGroup?.onTap)?formatPackQuantity(i.quantity,true,i.packMl):`${i.quantity} × ${i.product.volume?i.product.volume+' ml':''}`,total:line?line.grossCents/100:null};
  })};
