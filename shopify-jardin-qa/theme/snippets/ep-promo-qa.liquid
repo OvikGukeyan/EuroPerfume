@@ -1,0 +1,15 @@
+{%- comment -%}QA-only. Render inside any chosen visual slide. Keep disabled in production.{%- endcomment -%}
+{%- if shop.permanent_domain == 'euro-perfume-jardin-qa.myshopify.com' and enable_reward == true -%}
+  {%- assign ep_locale = request.locale.iso_code | downcase | split: '-' | first -%}
+  <div class="ep-promo-content">
+    <button class="ep-promo-catch" type="button" data-promo-catch hidden></button>
+    <dialog data-promo-dialog aria-label="Jardin des Parfums">
+      <form method="dialog"><button type="submit" aria-label="{% case ep_locale %}{% when 'ru' %}Закрыть{% when 'en' %}Close{% else %}Schließen{% endcase %}">×</button></form>
+      <p data-promo-message aria-live="polite"></p>
+      <button type="button" data-promo-confirm hidden></button>
+      <a href="{{ routes.storefront_login_url | escape }}" data-promo-login hidden></a>
+    </dialog>
+  </div>
+  {{ 'ep-promo.css' | asset_url | stylesheet_tag }}
+  {{ 'ep-promo-client.js' | asset_url | script_tag }}
+{%- endif -%}
