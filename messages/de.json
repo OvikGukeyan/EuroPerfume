@@ -40,8 +40,9 @@
     "continueShopping": "Weiter einkaufen",
     "total": "Gesamt",
     "checkout": "Zur Kasse",
-    "freeShipping": "Kostenloser Versand",
-    "freeShippingRemaining": "Nur noch {amount} € bis zum kostenlosen Versand",
+    "freeShipping": "Kostenloser Versand innerhalb Deutschlands",
+    "freeShippingRemaining": "Nur noch {amount} € bis zum kostenlosen Versand innerhalb Deutschlands",
+    "freeShippingGermanyOnly": "Kostenloser Versand gilt nur innerhalb Deutschlands.",
     "minOrder": "Mindestbestellwert: {amount} € zum regulären Warenpreis vor Rabatten und ohne Versandkosten."
   },
   "Checkout": {

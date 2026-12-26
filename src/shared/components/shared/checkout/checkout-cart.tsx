@@ -10,12 +10,12 @@ import type { CartStateItem } from "@/src/shared/lib/get-cart-details";
 import { useLocale } from "next-intl";
 import { useTranslations } from "use-intl";
 interface Props {
-  items:CartStateItem[];promotions?:CartPromotionSummary[];totalAmount:number;
+  items:CartStateItem[];promotions?:CartPromotionSummary[];totalAmount:number;deliveryCountry:string;
   removeCartItem:(id:number)=>void;
   onClickCountButton:(id:number,quantity:number,type:"plus"|"minus",packMl?:number|null)=>void;
   loading?:boolean;itemLoading?:boolean;className?:string;
 }
-export const CheckoutCart:FC<Props>=({className,items,promotions=[],totalAmount,removeCartItem,onClickCountButton,loading})=>{
+export const CheckoutCart:FC<Props>=({className,items,promotions=[],totalAmount,deliveryCountry,removeCartItem,onClickCountButton,loading})=>{
   const ru=useLocale()==="ru";
   const t=useTranslations("Checkout.cart");
   const claimedIds=new Set(promotions.flatMap(p=>p.productIds));
@@ -37,6 +37,6 @@ export const CheckoutCart:FC<Props>=({className,items,promotions=[],totalAmount,
       {loading?[...Array(4)].map((_,i)=><CheckoutItemSkeleton key={i}/>):regularItems.map(item=>renderItem(item))}
     </div>
     {!totalAmount&&!loading&&<p className="p-10 text-center text-gray-400">{t("emptyText")}</p>}
-    <div className="mt-5 rounded-md border border-[#e3eae7] bg-[#f5f9f7] px-3 py-1"><FreeShippingProgress totalAmount={totalAmount}/></div>
+    <div className="mt-5 rounded-md border border-[#e3eae7] bg-[#f5f9f7] px-3 py-1"><FreeShippingProgress totalAmount={totalAmount} country={deliveryCountry}/></div>
   </WhiteBlock>;
 };
