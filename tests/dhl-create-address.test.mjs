@@ -55,3 +55,15 @@ test("only explicit rejected shipments release their reservation; uncertain outc
   assert.deepEqual(qa.counts(),{released:0,unconfirmed:1});
  }
 });
+
+test("DHL payload preserves the integral part and fractional suffix of a domestic address", async()=>{
+ for(const house of ["5 1/2", "140 1/2"]){
+  const {execute,calls}=build({...base,deliveryHouseNumber:house});
+  await execute(forged,0.2,true);
+  assert.equal(calls.length,1);
+  const shipment=calls[0].payload.shipments[0];
+  assert.equal(shipment.consignee.addressHouse,house);
+  assert.equal(shipment.consignee.addressStreet,base.deliveryAddress);
+  assert.equal(shipment.product,"V62KP");
+ }
+});
