@@ -5,7 +5,7 @@ import { normalizeSlideLink } from "@/src/shared/lib/admin-slide-link";
 import { isJardinCode } from "@/src/shared/lib/jardin-coupon";
 import { jardinGuestCookie } from "@/src/shared/server-lib/jardin-guest-hold";
 import { saveJardinSignupIntent } from "@/src/shared/server-lib/jardin-campaign";
-import { isSubscriberOfferCode } from "@/src/shared/lib/subscriber-offer";
+import { isSubscriberOfferCode, isChristmasOfferCode, subscriberOfferConfig } from "@/src/shared/lib/subscriber-offer";
 import { cartPackMl } from "@/src/shared/lib/decant-pack";
 import { canOrderQuantity } from "@/src/shared/lib/orderability";
 
@@ -525,8 +525,10 @@ export async function createOrder(data: CheckoutFormValues) {
         ? await findCouponPolicy(tx,promo.code) : null;
       const subscriber=isSubscriberOfferCode(submittedCode);
       const jardin=isJardinCode(submittedCode);
+      const christmas=isChristmasOfferCode(submittedCode);
       if(jardin&&(!couponPolicy||validPromotions.length>0||data.persianGoldGiftExpected||data.montaleGiftExpected))throw new Error("PROMOCODE_INVALID");
-      if(subscriber&&(!couponPolicy||promo?.discount!==10||!promotionTablesReady))throw new Error("PROMOCODE_INVALID");
+      if(christmas&&(!couponPolicy||validPromotions.length>0||data.persianGoldGiftExpected||data.montaleGiftExpected))throw new Error("PROMOCODE_INVALID");
+      if(subscriber&&(!couponPolicy||promo?.discount!==subscriberOfferConfig(submittedCode).percentage||!promotionTablesReady))throw new Error("PROMOCODE_INVALID");
       if(couponPolicy){
         await tx.$queryRaw`SELECT "code" FROM "CouponPolicy" WHERE "code"=${couponPolicy.code} FOR UPDATE`;
         const currentPolicy=await findCouponPolicy(tx,couponPolicy.code);
@@ -566,11 +568,11 @@ export async function createOrder(data: CheckoutFormValues) {
       const promotionalSubtotal=pricing.lines.filter(line=>!line.promotionExcluded).reduce((sum,line)=>sum+line.grossCents,0);
       const giftQuote={...pricing,subtotalGrossCents:promotionalSubtotal};
       // Campaigns are sequential, not cumulative. Preserve any quoted historical gift rather than silently swapping it.
-      const montaleGift = montaleGiftEnabled && !jardin && !data.persianGoldGiftExpected
+      const montaleGift = montaleGiftEnabled && !jardin && !christmas && !data.persianGoldGiftExpected
         ? await reserveMontaleGift(tx, accountSession ? Number(accountSession.id) : null, data.email, giftQuote) : null;
       if (data.montaleGiftExpected && !montaleGift) throw new Error("MONTALE_GIFT_CHANGED");
       if (montaleGift) snapshots.push(montaleGiftSnapshot(montaleGift, orderedAt));
-      const persianGoldGift = giftEnabled && !jardin && !montaleGift ? await reservePersianGoldGift(tx, giftQuote) : null;
+      const persianGoldGift = giftEnabled && !jardin && !christmas && !montaleGift ? await reservePersianGoldGift(tx, giftQuote) : null;
       if (data.persianGoldGiftExpected && !persianGoldGift) throw new Error("PERSIAN_GOLD_GIFT_CHANGED");
       if (persianGoldGift) snapshots.push({promotionId:persianGoldGift.promotionId,snapshot:{
         slug:PERSIAN_GOLD_GIFT.slug,titleRu:"Подарок к заказу",titleDe:"Geschenk zur Bestellung",

@@ -20,6 +20,7 @@ export type CartStateItem = {
   id: number;
   productId:number;
   categoryId?:number;
+  newsletterDecant?:boolean;
   quantity: number;
   packMl?: number | null;
   invalidPack?: boolean;
@@ -51,6 +52,7 @@ export const getCartDetails = (data: CartDTO): ReturnProps => {
     id: item.id,
     productId:item.productId,
     categoryId:item.product.categoryId,
+    newsletterDecant:item.product.bottleParentId===null && item.product.productGroup?.onTap===true,
     aromaBox: item.aromaBox,
     secretBoxDirection: secretBoxDirectionFor(item.productId, item.secretBoxDirection),
     quantity: item.quantity,

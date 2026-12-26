@@ -1,6 +1,6 @@
 import "server-only";
 import {isJardinCode} from "@/src/shared/lib/jardin-coupon";
-import {isSubscriberOfferCode} from "@/src/shared/lib/subscriber-offer";
+import {isSubscriberOfferCode,subscriberPolicyAccountMatches} from "@/src/shared/lib/subscriber-offer";
 import {Prisma} from "@prisma/client";
 import {legacyRewardUsable} from "@/src/shared/lib/legacy-newsletter-offer";
 import {couponPolicyFailure} from "@/src/shared/lib/europerfume-club";
@@ -23,7 +23,7 @@ export async function checkCouponPolicy(db:Db,policy:NonNullable<Awaited<ReturnT
  const baseFailure=couponPolicyFailure(policy,{now,userId,verifiedAt:user?.verified||null,priorUses,accountOrderCount});
  if(baseFailure)return baseFailure;
  if(isSubscriberOfferCode(policy.code)){
-  if(userId===null || policy.kind!==`SUBSCRIBER:${userId}` || policy.globalLimit!==1 || policy.perUserLimit!==1)return "ACCOUNT_REQUIRED";
+  if(userId===null||!subscriberPolicyAccountMatches(policy,userId))return "ACCOUNT_REQUIRED";
   const consent=await db.accountConsent.findUnique({where:{userId},select:{marketingConfirmedAt:true,marketingWithdrawnAt:true}});
   return consent?.marketingConfirmedAt&&!consent.marketingWithdrawnAt?null:"DISABLED";
  }
