@@ -1,6 +1,6 @@
 import {isJardinCode} from "@/src/shared/lib/jardin-coupon";
 import {aromaBoxItems} from "@/src/shared/lib/aroma-box";
-import {isSubscriberOfferCode,newsletterPerfume} from "@/src/shared/lib/subscriber-offer";
+import {isSubscriberOfferCode,newsletterLineEligible,subscriberOfferConfig,isChristmasOfferCode} from "@/src/shared/lib/subscriber-offer";
 import { BLACK_FRIDAY, blackFridayActive, isBlackFridayCode } from "@/src/shared/lib/black-friday";
 import { couponQuote } from "@/src/shared/lib/coupon-eligibility";
 import { offerPrices } from "@/src/shared/lib/day-offer";
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     const subscriber=isSubscriberOfferCode(code);
     const jardin=isJardinCode(code);
     if(jardin&&!policy)return NextResponse.json({valid:false},{status:404});
-    if(subscriber&&(!policy||promo?.discount!==10))return NextResponse.json({valid:false},{status:404});
+    if(subscriber&&(!policy||promo?.discount!==subscriberOfferConfig(code).percentage))return NextResponse.json({valid:false},{status:404});
     if(policy){
       const session=await getUserSession();
       const failure=await checkCouponPolicy(prisma,policy,session?Number(session.id):null,now);
@@ -50,7 +50,7 @@ export async function POST(req: Request) {
     const availableGiftIds=new Set(gifts.map(g=>g.id));
     const blocked=new Set(candidatePromotions.filter(link=>link.promotion.giftProductId!==null &&
       availableGiftIds.has(link.promotion.giftProductId)).flatMap(link=>link.promotion.productIds));
-    if(jardin&&availableGiftIds.size)return NextResponse.json({valid:false,reason:"NO_ELIGIBLE_ITEMS"},{status:422});
+    if((jardin||isChristmasOfferCode(code))&&availableGiftIds.size)return NextResponse.json({valid:false,reason:"NO_ELIGIBLE_ITEMS"},{status:422});
     const boxIds=new Set(aromaBoxItems(jar.get("discoveryBoxIds")?.value,lines).map(i=>i.id));
     const activeIds=new Set((cart?.promotions||[]).filter(link=>promotionLive(link.promotion,now)).flatMap(link=>link.promotion.productIds));
     const quote=couponQuote(lines.map(item=>{
@@ -59,7 +59,7 @@ export async function POST(req: Request) {
         now >= item.product.dayOfferStartsAt && now < item.product.dayOfferEndsAt);
       return {productId:item.productId,grossCents:Math.round(price.effective*100),
         excluded:item.product.promotionExcluded||price.discounted||dayActive||blocked.has(item.productId)||(subscriber&&activeIds.has(item.productId)),
-        newsletterPerfume:newsletterPerfume(item.product.categoryId,item.productId,boxIds.has(item.id))};
+        newsletterPerfume:newsletterLineEligible(item.product.categoryId,item.productId,boxIds.has(item.id),code,item.product.bottleParentId===null&&item.product.productGroup?.onTap===true)};
     }),discount,code,now.getTime());
     if(quote.discountCents===0) return NextResponse.json({valid:false,reason:"NO_ELIGIBLE_ITEMS"},{status:422});
     return NextResponse.json({valid:true,code:blackFriday?BLACK_FRIDAY.code:promo!.code,discount:quote.percentage,

@@ -24,7 +24,7 @@ export function couponQuote(lines: readonly CouponLine[], percent: number, code?
   const eligibleCents = lines.filter(eligible).reduce((s,l) => s + l.grossCents,0);
   const excludedCents = lines.filter(l => !eligible(l)).reduce((s,l) => s + l.grossCents,0);
   const blackFriday = isBlackFridayCode(code);
-  const percentage = blackFriday ? (blackFridayActive(now) ? blackFridayPercent(eligibleCents) : 0) : newsletter ? subscriberOfferPercent(eligibleCents, now) : percent;
+  const percentage = blackFriday ? (blackFridayActive(now) ? blackFridayPercent(eligibleCents) : 0) : newsletter ? subscriberOfferPercent(eligibleCents, now, code) : percent;
   const meetsMinimum = !(blackFriday || newsletter) || percentage > 0;
   const discountCents = couponDiscountCents(eligibleCents,percentage);
   return {eligibleCents,excludedCents,discountCents,percentage,meetsMinimum,hasExclusions:excludedCents>0};

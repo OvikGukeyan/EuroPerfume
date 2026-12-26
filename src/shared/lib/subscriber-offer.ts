@@ -11,7 +11,27 @@ export const SUBSCRIBER_OFFER = {
 // The approved email can go out tonight; checkout eligibility keeps its own start.
 export const subscriberOfferSendOpen = (now: number) =>
   now >= Date.parse('2026-12-08T18:00:00+01:00') && now < Date.parse(SUBSCRIBER_OFFER.endsAt);
-export const isSubscriberOfferCode = (code?: string) => /^EPDEC10-/i.test(code?.trim() ?? '');
+// The December 9–11 offer remains immutable. Christmas is a separate campaign.
+export const CHRISTMAS_OFFER = {
+  startsAt: '2026-12-26T13:51:16+01:00',
+  endsAt: '2027-01-01T00:00:00+01:00',
+  minCents: 0,
+  percentage: 11,
+} as const;
+export const isChristmasOfferCode = (code?: string) => /^EPXMAS11-/i.test(code?.trim() ?? '');
+export const isSubscriberOfferCode = (code?: string) => /^EPDEC10-/i.test(code?.trim() ?? '') || isChristmasOfferCode(code);
+export const subscriberOfferConfig = (code?: string) => isChristmasOfferCode(code) ? CHRISTMAS_OFFER : SUBSCRIBER_OFFER;
+export const christmasOfferOpen = (now: number) =>
+  now >= Date.parse(CHRISTMAS_OFFER.startsAt) && now < Date.parse(CHRISTMAS_OFFER.endsAt);
+// Older orders intentionally retain their original eligibility rules.
+// New holiday coupons require explicit evidence of a true decant.
+export const newsletterLineEligible = (categoryId: number | undefined, productId: number, boxed: boolean,
+  code: string | undefined, decant: boolean) =>
+  newsletterPerfume(categoryId, productId, boxed) && (!isChristmasOfferCode(code) || decant === true);
+export function subscriberPolicyAccountMatches(policy: {kind:string;globalLimit:number|null;perUserLimit:number},userId:number|null){
+  return userId!==null && policy.kind===`SUBSCRIBER:${userId}` && policy.globalLimit===1 && policy.perUserLimit===1;
+}
+
 export const subscriberOfferOpen = (now: number) =>
   now >= Date.parse(SUBSCRIBER_OFFER.startsAt) && now < Date.parse(SUBSCRIBER_OFFER.endsAt);
 /** The caller supplies only product lines, never shipping. A false or missing eligibility flag fails closed. */
@@ -19,6 +39,8 @@ export type SubscriberOfferLine = { grossCents: number; excluded: boolean; newsl
 export function subscriberEligible(line: SubscriberOfferLine) {
   return !line.excluded && line.newsletterPerfume === true;
 }
-export function subscriberOfferPercent(eligibleCents: number, now: number) {
-  return subscriberOfferOpen(now) && eligibleCents >= SUBSCRIBER_OFFER.minCents ? SUBSCRIBER_OFFER.percentage : 0;
+export function subscriberOfferPercent(eligibleCents: number, now: number, code?: string) {
+  const offer = subscriberOfferConfig(code);
+  const open = isChristmasOfferCode(code) ? christmasOfferOpen(now) : subscriberOfferOpen(now);
+  return open && eligibleCents > 0 && eligibleCents >= offer.minCents ? offer.percentage : 0;
 }

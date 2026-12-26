@@ -7,7 +7,7 @@ import {qualifiesForMontaleGift} from "@/src/shared/lib/montale-gift";
 import {isJardinCode} from "@/src/shared/lib/jardin-coupon";
 import {pointRedemptionQuote} from "@/src/shared/lib/loyalty-arithmetic";
 import { BLACK_FRIDAY, blackFridayActive, blackFridayMinimumMessage, isBlackFridayCode } from "@/src/shared/lib/black-friday";
-import { isSubscriberOfferCode, newsletterPerfume, SUBSCRIBER_OFFER } from "@/src/shared/lib/subscriber-offer";
+import { isSubscriberOfferCode, newsletterLineEligible, SUBSCRIBER_OFFER, CHRISTMAS_OFFER, isChristmasOfferCode } from "@/src/shared/lib/subscriber-offer";
 import { couponQuote, giftPromotionProductIds } from "@/src/shared/lib/coupon-eligibility";
 import { useDayOfferClock } from "@/src/shared/hooks/use-day-offer";
 import { useForm, FormProvider } from "react-hook-form";
@@ -96,7 +96,7 @@ export default function Checkout() {
 
   const [appliedCode, setAppliedCode] = useState("");
   const enteredCode = (form.watch("promocode") || "").trim();
-  const promoNow = useDayOfferClock([{dayOfferStartsAt:BLACK_FRIDAY.startsAt,dayOfferEndsAt:BLACK_FRIDAY.endsAt},{dayOfferStartsAt:SUBSCRIBER_OFFER.startsAt,dayOfferEndsAt:SUBSCRIBER_OFFER.endsAt}]);
+  const promoNow = useDayOfferClock([{dayOfferStartsAt:BLACK_FRIDAY.startsAt,dayOfferEndsAt:BLACK_FRIDAY.endsAt},{dayOfferStartsAt:SUBSCRIBER_OFFER.startsAt,dayOfferEndsAt:SUBSCRIBER_OFFER.endsAt},{dayOfferStartsAt:CHRISTMAS_OFFER.startsAt,dayOfferEndsAt:CHRISTMAS_OFFER.endsAt}]);
   const blackFriday = isBlackFridayCode(appliedCode);
   const configuredDiscount = form.watch("discount") || 0;
   const currentCode = appliedCode === enteredCode ? appliedCode : "";
@@ -106,7 +106,7 @@ export default function Checkout() {
   const coupon = couponQuote(items.map(item=>({
     productId:item.productId,grossCents:Math.round(item.price*100),
     excluded:Boolean(item.promotionExcluded||item.discounted||item.dayOffer||blockedGiftIds.has(item.productId)||(subscriber&&activeIds.has(item.productId))),
-    newsletterPerfume:newsletterPerfume(item.categoryId,item.productId,item.aromaBox)
+    newsletterPerfume:newsletterLineEligible(item.categoryId,item.productId,Boolean(item.aromaBox),currentCode,item.newsletterDecant===true)
   })),currentCode ? configuredDiscount : 0,currentCode,promoNow);
   const eligibleAfterCouponCents=Math.max(0,coupon.eligibleCents-coupon.discountCents);
   const loyaltyQuote=pointRedemptionQuote({balancePoints:walletBalance,eligibleAfterCouponCents});
@@ -116,13 +116,13 @@ export default function Checkout() {
   const totalAmountWithDelivery=(Math.round(totals.totalAmountWithDelivery*100)-coupon.discountCents-redeemPoints)/100;
   const deliveryPrice=totals.deliveryPrice;
   const giftEligibleSubtotalCents=items.filter(item=>!item.promotionExcluded).reduce((sum,item)=>sum+Math.round(item.price*100),0);
-  const montaleAmountEligible=!isJardinCode(currentCode)&&qualifiesForMontaleGift(giftEligibleSubtotalCents,coupon.discountCents,redeemPoints);
+  const montaleAmountEligible=!isJardinCode(currentCode)&&!isChristmasOfferCode(currentCode)&&qualifiesForMontaleGift(giftEligibleSubtotalCents,coupon.discountCents,redeemPoints);
   const quotedMontale=!montaleUnavailable&&montaleAmountEligible&&(montaleSeen||montaleState==="eligible");
   useEffect(()=>{
     if(!montaleAmountEligible || montaleUnavailable || montaleState==="claimed")setMontaleSeen(false);
     else if(montaleState==="eligible")setMontaleSeen(true);
   },[montaleAmountEligible,montaleUnavailable,montaleState]);
-  const quotedPersianGold=!quotedMontale&&persianGoldState==="eligible"&&!persianGoldUnavailable&&qualifiesForPersianGold(giftEligibleSubtotalCents,coupon.discountCents,redeemPoints);
+  const quotedPersianGold=!isChristmasOfferCode(currentCode)&&!quotedMontale&&persianGoldState==="eligible"&&!persianGoldUnavailable&&qualifiesForPersianGold(giftEligibleSubtotalCents,coupon.discountCents,redeemPoints);
   useEffect(() => {
     // A removed product or expired offer can make an applied coupon worth zero.
     if (currentCode && coupon.discountCents===0) {
