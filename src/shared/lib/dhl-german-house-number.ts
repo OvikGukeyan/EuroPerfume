@@ -1,5 +1,7 @@
 const housePart = String.raw`[0-9]{1,6}(?:[ ]?[A-Za-z])?`;
-const housePattern = `${housePart}(?: *[-/–] *${housePart})?`;
+// Bavarian fractional house numbers are distinct from compact slash numbers. Preserve the separator.
+const halfHouse = String.raw`[0-9]{1,6} 1/2`;
+const housePattern = `(?:${housePart}(?: *[-/–] *${housePart})?|${halfHouse})`;
 const numberOnly = new RegExp(`^${housePattern}$`);
 const streetAndNumber = new RegExp(`^(.+?)[,\\s]+(${housePattern})$`);
 

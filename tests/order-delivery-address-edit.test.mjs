@@ -39,6 +39,8 @@ test('private delivery correction and label attempt serialize safely',async()=>{
  const action=load('src/app/delivery-address-actions.ts',{...coreDeps,'@/src/shared/server-lib/get-user-session':{getUserSession:async()=>who},'@/src/shared/server-lib/shipping-order-guard':guard,'@/src/shared/lib/delivery-address-edit':validation,'@/src/shared/lib/dhl-german-house-number':helper}).editOrderDeliveryAddress;
  const initial='2026-12-22T12:00:00.000Z',updated='2026-12-22T12:00:01.000Z';
  const version=new Date(initial),body={orderId:1,updatedAt:initial,street:'Neue Straße',house:'23a',zip:'88471',city:'Testort',reason:'Kundekorrektur'};
+ assert.equal(validation.deliveryAddressEditSchema.safeParse({...body,house:'5 1/2'}).success,true);
+ assert.equal(validation.deliveryAddressEditSchema.safeParse({...body,house:'Andere Str. 5 1/2'}).success,false);
  const row=async()=> (await db.query('SELECT * FROM public."Order" WHERE id=1')).rows[0];
  process.env.ORDER_DELIVERY_ADDRESS_EDIT_ENABLED='no';assert.deepEqual(await action(body),{ok:false,error:'UNAVAILABLE'});
  process.env.ORDER_DELIVERY_ADDRESS_EDIT_ENABLED='yes';who={id:'5',role:'USER'};
