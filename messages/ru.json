@@ -39,8 +39,9 @@
     "continueShopping": "Продолжить покупки",
     "total": "Итого",
     "checkout": "Оформить заказ",
-    "freeShipping": "Бесплатная доставка",
-    "freeShippingRemaining": "До бесплатной доставки осталось {amount} €",
+    "freeShipping": "Бесплатная доставка по Германии",
+    "freeShippingRemaining": "До бесплатной доставки по Германии осталось {amount} €",
+    "freeShippingGermanyOnly": "Бесплатная доставка действует только по Германии.",
     "minOrder": "Минимальный заказ — {amount} € по обычным ценам товаров, без учёта скидок и доставки."
   },
   "Checkout": {

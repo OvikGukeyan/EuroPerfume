@@ -1,13 +1,11 @@
 "use client";
 
 import {PersianGoldGiftLine,usePersianGoldOffer} from "@/src/shared/components/shared/persian-gold-gift-line";
-import {qualifiesForPersianGold} from "@/src/shared/lib/persian-gold-gift";
 import {MontaleGiftLine,useMontaleOffer} from "@/src/shared/components/shared/montale-gift-line";
-import {qualifiesForMontaleGift} from "@/src/shared/lib/montale-gift";
-import {isJardinCode} from "@/src/shared/lib/jardin-coupon";
+import {checkoutThresholdGiftQuote} from "@/src/shared/lib/checkout-threshold-gifts";
 import {pointRedemptionQuote} from "@/src/shared/lib/loyalty-arithmetic";
 import { BLACK_FRIDAY, blackFridayActive, blackFridayMinimumMessage, isBlackFridayCode } from "@/src/shared/lib/black-friday";
-import { isSubscriberOfferCode, newsletterLineEligible, SUBSCRIBER_OFFER, CHRISTMAS_OFFER, isChristmasOfferCode } from "@/src/shared/lib/subscriber-offer";
+import { isSubscriberOfferCode, newsletterLineEligible, SUBSCRIBER_OFFER, CHRISTMAS_OFFER } from "@/src/shared/lib/subscriber-offer";
 import { couponQuote, giftPromotionProductIds } from "@/src/shared/lib/coupon-eligibility";
 import { useDayOfferClock } from "@/src/shared/hooks/use-day-offer";
 import { useForm, FormProvider } from "react-hook-form";
@@ -116,13 +114,14 @@ export default function Checkout() {
   const totalAmountWithDelivery=(Math.round(totals.totalAmountWithDelivery*100)-coupon.discountCents-redeemPoints)/100;
   const deliveryPrice=totals.deliveryPrice;
   const giftEligibleSubtotalCents=items.filter(item=>!item.promotionExcluded).reduce((sum,item)=>sum+Math.round(item.price*100),0);
-  const montaleAmountEligible=!isJardinCode(currentCode)&&!isChristmasOfferCode(currentCode)&&qualifiesForMontaleGift(giftEligibleSubtotalCents,coupon.discountCents,redeemPoints);
-  const quotedMontale=!montaleUnavailable&&montaleAmountEligible&&(montaleSeen||montaleState==="eligible");
+  const {thresholdGiftsAllowed,montaleAmountEligible,quotedMontale,quotedPersianGold}=checkoutThresholdGiftQuote({
+    code:currentCode,goodsCents:giftEligibleSubtotalCents,couponCents:coupon.discountCents,pointsCents:redeemPoints,
+    montaleState,montaleSeen,montaleUnavailable,persianGoldState,persianGoldUnavailable,
+  });
   useEffect(()=>{
     if(!montaleAmountEligible || montaleUnavailable || montaleState==="claimed")setMontaleSeen(false);
     else if(montaleState==="eligible")setMontaleSeen(true);
   },[montaleAmountEligible,montaleUnavailable,montaleState]);
-  const quotedPersianGold=!isChristmasOfferCode(currentCode)&&!quotedMontale&&persianGoldState==="eligible"&&!persianGoldUnavailable&&qualifiesForPersianGold(giftEligibleSubtotalCents,coupon.discountCents,redeemPoints);
   useEffect(() => {
     // A removed product or expired offer can make an applied coupon worth zero.
     if (currentCode && coupon.discountCents===0) {
@@ -334,6 +333,7 @@ export default function Checkout() {
                 items={items}
                 promotions={promotions}
                 totalAmount={totalAmount}
+                deliveryCountry={deliveryCountry}
                 removeCartItem={removeCartItem}
                 onClickCountButton={onClickCountButton}
               />}
@@ -345,9 +345,9 @@ export default function Checkout() {
             </div>
 
             <div className="w-full lg:sticky lg:top-5">
-              {montaleUnavailable?<p role="status" className="mb-3 text-sm">{locale==="ru"?"Подарок Montale Mukhallat для этой заявки недоступен.":"Das Montale-Mukhallat-Geschenk ist für diese Anfrage nicht verfügbar."}</p>
-                : !isJardinCode(currentCode) && (montaleState==="eligible"||quotedMontale) ? <MontaleGiftLine state={montaleState} expected={quotedMontale} goodsCents={giftEligibleSubtotalCents} couponCents={coupon.discountCents} pointsCents={redeemPoints} ru={locale==="ru"}/>
-                : persianGoldUnavailable?<p role="status" className="mb-3 text-sm">{locale==="ru"?"Подарок для этой заявки недоступен.":"Für diese Anfrage ist kein Geschenk verfügbar."}</p>:<PersianGoldGiftLine state={persianGoldState} goodsCents={Math.round(totalAmount*100)} couponCents={coupon.discountCents} pointsCents={redeemPoints} ru={locale==="ru"}/>}
+              {thresholdGiftsAllowed && (montaleUnavailable?<p role="status" className="mb-3 text-sm">{locale==="ru"?"Подарок Montale Mukhallat для этой заявки недоступен.":"Das Montale-Mukhallat-Geschenk ist für diese Anfrage nicht verfügbar."}</p>
+                : (montaleState==="eligible"||quotedMontale) ? <MontaleGiftLine state={montaleState} expected={quotedMontale} goodsCents={giftEligibleSubtotalCents} couponCents={coupon.discountCents} pointsCents={redeemPoints} ru={locale==="ru"}/>
+                : persianGoldUnavailable?<p role="status" className="mb-3 text-sm">{locale==="ru"?"Подарок для этой заявки недоступен.":"Für diese Anfrage ist kein Geschenk verfügbar."}</p>:<PersianGoldGiftLine state={persianGoldState} goodsCents={giftEligibleSubtotalCents} couponCents={coupon.discountCents} pointsCents={redeemPoints} ru={locale==="ru"}/>)}
               <CheckoutSidebar
                 itemLoading={itemLoading}
                 loading={loading || submitting}

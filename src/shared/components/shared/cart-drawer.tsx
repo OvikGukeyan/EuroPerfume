@@ -67,6 +67,7 @@ export const CartDrawer: FC<React.PropsWithChildren> = ({ children }) => {
 
   const claimedIds=new Set(promotions.flatMap(p=>p.productIds));
   const regularItems=items.filter(item=>!claimedIds.has(item.productId));
+  const giftEligibleSubtotalCents=items.filter(item=>!item.promotionExcluded).reduce((sum,item)=>sum+Math.round(item.price*100),0);
   const ru=useLocale()==="ru";
   const t = useTranslations("Cart");
   return (
@@ -110,7 +111,7 @@ export const CartDrawer: FC<React.PropsWithChildren> = ({ children }) => {
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3">
               <div className="mb-4 rounded-md border border-[#e1e9e5] bg-[#f4f9f7] px-4 py-2"><FreeShippingProgress totalAmount={totalAmount}/></div>
               <AromaBoxSummary items={items} />
-              {montaleState==="eligible" ? <MontaleGiftLine state={montaleState} goodsCents={items.filter(item=>!item.promotionExcluded).reduce((sum,item)=>sum+Math.round(item.price*100),0)} ru={ru} cart/> : <PersianGoldGiftLine state={persianGoldState} goodsCents={Math.round(totalAmount*100)} ru={ru} cart/>}
+              {montaleState==="eligible" ? <MontaleGiftLine state={montaleState} goodsCents={giftEligibleSubtotalCents} ru={ru} cart/> : <PersianGoldGiftLine state={persianGoldState} goodsCents={giftEligibleSubtotalCents} ru={ru} cart/>}
               {promotions.map(p=><PromotionCartGroup key={p.id} promotion={p} items={items} onRemove={removeCartItem} renderItem={item=>(
                                   <CartDrawerItem
                     id={item.id}
