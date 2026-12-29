@@ -9,21 +9,24 @@ const fn=source.slice(source.indexOf("export async function dhlCreateOrder("),so
 const js=ts.transpileModule(fn,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const ShippingMethods={BILLING_ADDRESS:"BILLING_ADDRESS",DIFFERENT_ADDRESS:"DIFFERENT_ADDRESS",POST_OFFICE:"POST_OFFICE",PACKSTATION:"PACKSTATION"};
 function build(saved, admin={id:1,role:"ADMIN"},provider={status:400}){
- let calls=[],released=0,unconfirmed=0;
+ let calls=[],notifications=[],events=[],released=0,unconfirmed=0;
+ let current={...saved};
  const mod={exports:{}};
  const deps={
   getUserSession: async()=>admin,
   canCreateDhlShipment: user=>user?.role==="ADMIN",
-  prisma:{order:{findUnique:async({where,select})=>{assert.equal(where.id,123);assert(select.deliveryHouseNumber&&select.deliveryCountry&&select.shippingMethod);return saved;}},$transaction:async f=>f({})},
+  prisma:{order:{findUnique:async({where,select})=>{assert.equal(where.id,123);assert(select.deliveryHouseNumber&&select.deliveryCountry&&select.shippingMethod);return current;}},$transaction:async f=>{const result=await f({shipment:{create:async({data})=>{events.push("shipment");current={...current,shipments:[{id:7}]};return {...data,id:7,createdAt:new Date()};}},order:{update:async({data})=>{events.push("tracking");assert.equal(data.trackingCode,"FIXTURE-TRACK");}}});events.push("committed");return result;}},
   reserveDhlLabel:async()=>({ok:true,token:"fixture"}),releaseDhlLabel:async()=>{released++},markDhlUnconfirmed:async()=>{unconfirmed++},
   normalizeDhlGermanHouseNumber,
+  decodeDhlLabel:()=>null, canPrintDhlLabel:()=>false, dhlLabelHref:()=>"fixture",
+  notifyDhlPreparedShipment:async(input)=>{events.push("notify");notifications.push(input);if(provider.mailFailed) throw new Error("fixture mail failure");},
   ShippingMethods,
   euCountriesAlpha3:["AUT"],
   dhlClient:{post:async(path,payload)=>{calls.push({path,payload});if(provider.reply)return provider.reply; if(provider.error)throw new Error("transport"); throw {response:provider};}},
   console:{warn:()=>{}},
  };
  new Function("module","exports",...Object.keys(deps),js)(mod,mod.exports,...Object.values(deps));
- return {execute:mod.exports.dhlCreateOrder,calls,counts:()=>({released,unconfirmed})};
+ return {execute:mod.exports.dhlCreateOrder,calls,notifications,events,counts:()=>({released,unconfirmed})};
 }
 const base={id:123,updatedAt:new Date(),email:"",items:[],shipments:[],deliveryFullNmae:"Fixture Buyer",deliveryAddress:"Muster-Ries-Straße",deliveryHouseNumber:"muster-ries-str. 23",deliveryZip:"12345",deliveryCity:"Teststadt",deliveryCountry:"DEU",shippingMethod:"BILLING_ADDRESS",postOffice:null,packstationNumber:null,postNumber:null,totalAmount:25};
 const forged={orderId:123,country:"AUT",addressStreet:"Different Street",addressHouse:"99",shippingMethod:"PACKSTATION"};
@@ -66,4 +69,22 @@ test("DHL payload preserves the integral part and fractional suffix of a domesti
   assert.equal(shipment.consignee.addressStreet,base.deliveryAddress);
   assert.equal(shipment.product,"V62KP");
  }
+});
+
+const acceptedLabel={reply:{status:200,data:{items:[{shipmentNo:"FIXTURE-TRACK"}]}}};
+test("successful DHL label commits before immediate tracking notification; duplicate label blocked",async()=>{
+ for(const userId of [null,5]){
+  const qa=build({...base,userId,email:"customer@example.test",items:[{name:"Fixture scent",quantity:1}]},undefined,acceptedLabel);
+  assert.equal((await qa.execute({...forged,email:"forged@example.test"},0.1,true)).ok,true);
+  assert.deepEqual(qa.events,["shipment","tracking","committed","notify"]);
+  assert.deepEqual(qa.notifications,[{shipmentId:7,orderId:123,trackingNumber:"FIXTURE-TRACK",items:[{name:"Fixture scent",quantity:1}]}]);
+  assert.equal((await qa.execute(forged,0.1,true)).error,"DHL_ALREADY_CREATED");
+  assert.equal(qa.calls.length,1);assert.equal(qa.notifications.length,1);
+ }
+});
+test("failed label never notifies; failed mail does not turn a saved label into a failed booking",async()=>{
+ const bad=build(base,undefined,{status:400});assert.equal((await bad.execute(forged,0.1,true)).ok,false);assert.equal(bad.notifications.length,0);
+ const qa=build(base,undefined,{...acceptedLabel,mailFailed:true});
+ assert.equal((await qa.execute(forged,0.1,true)).ok,true);assert.equal(qa.notifications.length,1);
+ assert.equal((await qa.execute(forged,0.1,true)).error,"DHL_ALREADY_CREATED");assert.equal(qa.calls.length,1);
 });

@@ -48,12 +48,11 @@ import {
   sendTelegramMessage,
 } from "../shared/lib";
 import { sendEmail } from "../shared/lib/send-email";
-import { automaticDeliveryEnabled } from "@/src/shared/server-lib/dhl-delivery-worker";
+import { notifyDhlPreparedShipment } from "@/src/shared/server-lib/dhl-prepared-notification";
 import { sendOrderTelegramAlert } from "../shared/lib/order-telegram-alert";
 import {
   OrderSuccessTemplate,
   PasswordResetTemplate,
-  TrackingNotificationTemplate,
   UserVerificationTemplate,
 } from "../shared/components";
 import { CartItemDTO } from "../shared/services/dto/cart.dto";
@@ -267,22 +266,18 @@ export async function dhlCreateOrder(
       return shipment;
     });
 
-    if (email && !(await automaticDeliveryEnabled(shipment.createdAt).catch(() => false))) {
-      try {
-        await sendEmail(
-          email,
-          "EURO PERFUME — Informationen zu deiner Sendung",
-          TrackingNotificationTemplate({
-            orderId: shipment.orderId,
-            trackingNumber: shipmentNo,
-            stage: "prepared",
-            items: order.items,
-          }),
-        );
-      } catch {
-        // The label already exists; a notification failure must not invite a second booking.
-        console.warn("[dhl-label] Notification not sent");
-      }
+    // Send the tracking number as soon as the real shipment and tracking code
+    // have been saved, independently of the carrier-status scheduler.
+    try {
+      await notifyDhlPreparedShipment({
+        shipmentId: shipment.id,
+        orderId: shipment.orderId,
+        trackingNumber: shipmentNo,
+        items: order.items,
+      });
+    } catch {
+      // A mail or ledger failure must never invite a second DHL booking.
+      console.warn("[dhl-label] Prepared notification requires reconciliation", { shipmentId: shipment.id });
     }
 
     return {

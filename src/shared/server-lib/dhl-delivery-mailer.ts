@@ -4,9 +4,12 @@ import { TrackingNotificationTemplate } from "@/src/shared/components/shared/ema
 import type { DeliveryEmailStage } from "@/src/shared/lib/dhl-delivery-email";
 
 export async function sendDhlDeliveryMail(input: {
-  shipmentId: number; orderId: number; trackingNumber: string; email: string; stage: DeliveryEmailStage;
+  shipmentId: number; orderId: number; trackingNumber: string; email: string; stage: DeliveryEmailStage | "prepared";
+  items?: readonly { name: string; quantity: number }[];
 }) {
-  const subject = input.stage === "delivered" ? "EURO PERFUME — Sendung zugestellt" : "EURO PERFUME — Ihre Bestellung ist unterwegs";
+  const subject = input.stage === "prepared"
+    ? "EURO PERFUME — Ihre Versandinformationen"
+    : input.stage === "delivered" ? "EURO PERFUME — Sendung zugestellt" : "EURO PERFUME — Ihre Bestellung ist unterwegs";
   const html = await render(TrackingNotificationTemplate(input));
   const body = JSON.stringify({
     from: "Euro Perfume <info@euro-perfume.com>", to: [input.email], subject, html,
