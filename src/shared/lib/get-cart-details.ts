@@ -1,18 +1,19 @@
 import { bottlePhotoSrc } from "./full-bottle";
 import { secretBoxDirectionFor, type SecretBoxDirection } from "./secret-box";
-import { dayOfferActive, offerPrices } from "./day-offer";
+import { dayOfferActive, hasPreVatPriceHistory, offerPrices } from "./day-offer";
 import { TAX_SETTINGS } from "../../config/tax";
 import { minimumOrderGoodsCents } from "./minimum-order";
 import { cartPackMl } from "./decant-pack";
 import { roundMoney } from "./money";
-import { Brand, ProductGroup } from "@prisma/client";
-import { CartDTO, CartPromotionSummary } from "../services/dto/cart.dto";
+import type { Brand, ProductGroup } from "@prisma/client";
+import type { CartDTO, CartPromotionSummary } from "../services/dto/cart.dto";
 import { calcCartItemTotalPrice } from "./calc-cart-item-total-price";
 
 export type CartStateItem = {
   allowBackorder?: boolean;
   promotionExcluded?: boolean;
   dayOffer?: boolean;
+  showDayOfferComparison?: boolean;
   discounted?: boolean;
   offerBoundary?: string | null;
   aromaBox?: boolean;
@@ -41,40 +42,48 @@ interface ReturnProps {
   minimumOrderCents: number;
   offerRefreshAt: number | null;
 }
-export const getCartDetails = (data: CartDTO): ReturnProps => {
-  const now = Date.now();
-  const items = data.items.map((item) => ({
-    allowBackorder: item.product.allowBackorder === true,
-    promotionExcluded: item.product.promotionExcluded === true,
-    dayOffer: dayOfferActive(item.product, now),
-    discounted: offerPrices(item.product, item.quantity, Boolean(item.product.productGroup?.onTap), now, true, item.packMl).discounted,
-    offerBoundary: item.product.dayOfferEndsAt ? String(item.product.dayOfferEndsAt) : null,
-    id: item.id,
-    productId:item.productId,
-    categoryId:item.product.categoryId,
-    newsletterDecant:item.product.bottleParentId===null && item.product.productGroup?.onTap===true,
-    aromaBox: item.aromaBox,
-    secretBoxDirection: secretBoxDirectionFor(item.productId, item.secretBoxDirection),
-    quantity: item.quantity,
-    packMl: item.product.productGroup?.onTap ? cartPackMl(item.quantity, item.packMl) : null,
-    invalidPack: Boolean(item.product.productGroup?.onTap) && !cartPackMl(item.quantity, item.packMl),
-    variationId: item.variationId,
-    name: item.product.name,
-    brand: item.product.brand,
-    imageUrl: (item.product.bottleParentId != null || item.product.productGroup?.labelDe==="Originalflakons")
-      ? bottlePhotoSrc(item.productId, item.product.imageUrl[0] || item.variation?.imageUrl) : item.product.imageUrl[0] || item.variation?.imageUrl,
-    variationName: item.variation?.name || "",
-    productGroup: item.product?.productGroup,
-    price: calcCartItemTotalPrice(
-      item.product.price,
-      item.quantity,
-      Boolean(item.product.productGroup?.onTap),
-      item.product.discountPrice || undefined,
-      item.product,
-      now, true, item.packMl
-    ),
-    disabled: false,
-  })) as CartStateItem[];
+export function cartItemDisplayName(item: Pick<CartStateItem, "name" | "showDayOfferComparison">, ru: boolean, now = Date.now()): string {
+  return item.name + (item.showDayOfferComparison && !hasPreVatPriceHistory(now) ? (ru ? " · Товар дня −10%" : " · Tagesangebot −10%") : "");
+}
+
+export const getCartDetails = (data: CartDTO, now = Date.now()): ReturnProps => {
+  const items = data.items.map((item) => {
+    const prices = offerPrices(item.product, item.quantity, Boolean(item.product.productGroup?.onTap), now, true, item.packMl);
+    return {
+      allowBackorder: item.product.allowBackorder === true,
+      promotionExcluded: item.product.promotionExcluded === true,
+      dayOffer: dayOfferActive(item.product, now),
+      // The existing active flag is used by coupon eligibility; display is independent.
+      showDayOfferComparison: prices.dayOffer && prices.discounted && !hasPreVatPriceHistory(now),
+      discounted: prices.discounted,
+      offerBoundary: item.product.dayOfferEndsAt ? String(item.product.dayOfferEndsAt) : null,
+      id: item.id,
+      productId:item.productId,
+      categoryId:item.product.categoryId,
+      newsletterDecant:item.product.bottleParentId===null && item.product.productGroup?.onTap===true,
+      aromaBox: item.aromaBox,
+      secretBoxDirection: secretBoxDirectionFor(item.productId, item.secretBoxDirection),
+      quantity: item.quantity,
+      packMl: item.product.productGroup?.onTap ? cartPackMl(item.quantity, item.packMl) : null,
+      invalidPack: Boolean(item.product.productGroup?.onTap) && !cartPackMl(item.quantity, item.packMl),
+      variationId: item.variationId,
+      name: item.product.name,
+      brand: item.product.brand,
+      imageUrl: (item.product.bottleParentId != null || item.product.productGroup?.labelDe==="Originalflakons")
+        ? bottlePhotoSrc(item.productId, item.product.imageUrl[0] || item.variation?.imageUrl) : item.product.imageUrl[0] || item.variation?.imageUrl,
+      variationName: item.variation?.name || "",
+      productGroup: item.product?.productGroup,
+      price: calcCartItemTotalPrice(
+        item.product.price,
+        item.quantity,
+        Boolean(item.product.productGroup?.onTap),
+        item.product.discountPrice || undefined,
+        item.product,
+        now, true, item.packMl
+      ),
+      disabled: false,
+    };
+  }) as CartStateItem[];
   const boundaries = [...data.items.flatMap(i => [i.product.dayOfferStartsAt, i.product.dayOfferEndsAt]), TAX_SETTINGS.VAT_START_AT]
     .filter(Boolean).map(d => new Date(d!).getTime()).filter(t => t > now);
   return {
