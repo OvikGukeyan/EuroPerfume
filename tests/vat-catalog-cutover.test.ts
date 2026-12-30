@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { cartItemDisplayName, getCartDetails } from "../src/shared/lib/get-cart-details";
+import type { CartDTO } from "../src/shared/services/dto/cart.dto";
 import { capturePricing, invoiceTax, readPricing, reviseOrderPricing } from "../src/shared/lib/tax";
 import { meetsMinimumOrder, minimumOrderGoodsCents } from "../src/shared/lib/minimum-order";
 
@@ -62,5 +64,47 @@ test("existing enquiry edits preserve the quote's era and decant-volume packagin
       assert.equal(edited.capturedAt, priced.capturedAt);
       assert.deepEqual(readPricing(edited), edited);
     }
+  }
+});
+
+const siwa = (options: { sale?: number; promotionExcluded?: boolean } = {}) => ({
+  items: [{
+    id: 1, productId: 248, quantity: 5, packMl: 5, variationId: null,
+    product: {
+      id: 248, name: "Siwa", price: 2.8, discountPrice: options.sale ?? null,
+      promotionExcluded: options.promotionExcluded ?? false,
+      dayOfferStartsAt: "2026-12-28T13:21:54.670Z",
+      dayOfferEndsAt: "2027-01-03T23:00:00.000Z",
+      bottleParentId: null, productGroup: { onTap: true },
+      imageUrl: [], brand: { name: "Memo Paris" },
+    },
+  }],
+  promotions: [],
+}) as unknown as CartDTO;
+
+test("Siwa cart and checkout comparisons disappear at VAT cutover without changing payable price or coupon flag", () => {
+  const dec = getCartDetails(siwa(), before.getTime());
+  const jan = getCartDetails(siwa(), after.getTime());
+  assert.equal(dec.items[0].price, 13.5);
+  assert.equal(jan.items[0].price, 16.07);
+  assert.equal(dec.minimumOrderCents, 1500);
+  assert.equal(jan.minimumOrderCents, 1785);
+  assert.equal(dec.items[0].dayOffer, true);
+  assert.equal(jan.items[0].dayOffer, true);
+  assert.equal(dec.items[0].discounted, true);
+  assert.equal(jan.items[0].discounted, true);
+  for (const ru of [false, true]) {
+    assert.match(cartItemDisplayName(dec.items[0], ru, before.getTime()), /−10%/);
+    assert.equal(cartItemDisplayName(jan.items[0], ru, after.getTime()), "Siwa");
+    assert.equal(cartItemDisplayName(dec.items[0], ru, after.getTime()), "Siwa");
+  }
+  assert.equal(dec.offerRefreshAt, after.getTime());
+});
+test("daily offer date alone cannot advertise a reduction that loses to a different sale or is excluded", () => {
+  for (const options of [{ sale: 1.8 }, { promotionExcluded: true }]) {
+    const item = getCartDetails(siwa(options), before.getTime()).items[0];
+    assert.equal(item.dayOffer, true); // Preserve established coupon policy.
+    assert.equal(item.showDayOfferComparison, false);
+    for (const ru of [false, true]) assert.equal(cartItemDisplayName(item, ru, before.getTime()), "Siwa");
   }
 });
