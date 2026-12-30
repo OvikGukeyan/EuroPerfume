@@ -26,6 +26,7 @@ import { CartDrawerItem, FreeShippingProgress, Title } from ".";
 import { useCart } from "@/src/shared/hooks";
 import { useLocale, useTranslations } from "use-intl";
 import { Link } from "@/src/i18n/navigation";
+import { cartItemDisplayName } from "@/src/shared/lib/get-cart-details";
 import { meetsMinimumOrder } from "@/src/shared/lib/minimum-order";
 import { SHOP_SETTINGS } from "@/src/config/shop";
 
@@ -116,7 +117,7 @@ export const CartDrawer: FC<React.PropsWithChildren> = ({ children }) => {
                                   <CartDrawerItem
                     id={item.id}
                     imageUrl={item.imageUrl as string}
-                    name={item.name + (item.dayOffer ? (ru ? " · Товар дня −10%" : " · Tagesangebot −10%") : "")}
+                    name={cartItemDisplayName(item, ru)}
                     brand={item.brand}
                     price={item.price}
                     quantity={item.quantity}
@@ -139,7 +140,7 @@ export const CartDrawer: FC<React.PropsWithChildren> = ({ children }) => {
                                   <CartDrawerItem
                     id={item.id}
                     imageUrl={item.imageUrl as string}
-                    name={item.name + (item.dayOffer ? (ru ? " · Товар дня −10%" : " · Tagesangebot −10%") : "")}
+                    name={cartItemDisplayName(item, ru)}
                     brand={item.brand}
                     price={item.price}
                     quantity={item.quantity}
