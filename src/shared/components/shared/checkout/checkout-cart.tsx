@@ -6,7 +6,7 @@ import { PromotionCartGroup } from "../promotion-cart-group";
 import { AromaBoxSummary } from "../aroma-box-summary";
 import { CheckoutItem,CheckoutItemSkeleton,FreeShippingProgress,WhiteBlock } from "..";
 import type { CartPromotionSummary } from "@/src/shared/services/dto/cart.dto";
-import type { CartStateItem } from "@/src/shared/lib/get-cart-details";
+import { cartItemDisplayName, type CartStateItem } from "@/src/shared/lib/get-cart-details";
 import { useLocale } from "next-intl";
 import { useTranslations } from "use-intl";
 interface Props {
@@ -22,7 +22,7 @@ export const CheckoutCart:FC<Props>=({className,items,promotions=[],totalAmount,
   const regularItems=items.filter(item=>!claimedIds.has(item.productId));
   const renderItem=(item:CartStateItem)=><CheckoutItem
     key={item.id} id={item.id} imageUrl={item.imageUrl as string}
-    name={item.name+(item.dayOffer?(ru?" · Товар дня −10%":" · Tagesangebot −10%"):"")}
+    name={cartItemDisplayName(item, ru)}
     brand={item.brand} price={item.price} onTap={Boolean(item.productGroup?.onTap)}
     packMl={item.packMl} lockedCount={item.aromaBox || item.invalidPack} options={<DecantPackOptions item={item}/>}
     quantity={item.quantity} disabled={item.disabled} variation={item.secretBoxDirection ? secretBoxDirectionLabel(item.secretBoxDirection, ru ? "ru" : "de") : item.variationName}
