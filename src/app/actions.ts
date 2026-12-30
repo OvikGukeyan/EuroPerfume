@@ -16,6 +16,7 @@ import {linkMontaleGift,montaleGiftSnapshot,reserveMontaleGift} from "@/src/shar
 import {pointRedemptionQuote} from "@/src/shared/lib/loyalty-arithmetic";
 import { findCouponPolicy,checkCouponPolicy } from "@/src/shared/server-lib/coupon-policies";
 import {randomBytes} from "node:crypto";
+import {completePasswordReset, requestPasswordReset} from "@/src/shared/server-lib/password-reset-service";
 import {registrationSchema} from "@/src/shared/lib/registration-consent";
 import {legalConsentData} from "@/src/shared/server-lib/registration-consent";
 import { BLACK_FRIDAY, blackFridayActive, blackFridayPercent, isBlackFridayCode } from "../shared/lib/black-friday";
@@ -800,46 +801,7 @@ export async function registerUser(input: import("@/src/shared/lib/registration-
 }
 
 export async function resetPassword(code: string, password: string) {
-  try {
-    const verificationCode = await prisma.verificationCode.findFirst({
-      where: {
-        code,
-      },
-    });
-
-    if (!verificationCode || verificationCode.expiresAt < new Date()) {
-      throw new Error("Verification code not found or expired");
-    }
-
-    const user = await prisma.user.findFirst({
-      where: {
-        id: verificationCode.userId,
-      },
-    });
-
-    if (!user) {
-      throw new Error("User not found");
-    }
-
-    await prisma.user.update({
-      where: {
-        id: user.id,
-      },
-      data: {
-        password: hashSync(password, 10),
-        verified: new Date(),
-      },
-    });
-
-    await prisma.verificationCode.delete({
-      where: {
-        id: verificationCode.id,
-      },
-    });
-  } catch (error) {
-    console.error("Error [RESET_PASSWORD]", error);
-    throw error;
-  }
+  if (!await completePasswordReset(prisma, code, password)) throw new Error("Invalid or expired reset request");
 }
 
 export async function updateUser(id: number, data: Prisma.UserUpdateInput) {
@@ -862,38 +824,12 @@ export async function updateUser(id: number, data: Prisma.UserUpdateInput) {
 
 export async function getRecoveringEmail(email: string) {
   try {
-    const user = await prisma.user.findFirst({
-      where: {
-        email,
-      },
-    });
-
-    if (!user) {
-      throw new Error("User not found");
-    }
-
-    const code = Math.floor(
-      Math.random() * (9999 - 1000 + 1) + 1000,
-    ).toString();
-
-    await prisma.verificationCode.create({
-      data: {
-        code,
-        userId: user.id,
-        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
-      },
-    });
-
-    await sendEmail(
-      user.email,
-      "EURO PERFUME — Passwort zurücksetzen",
-      PasswordResetTemplate({
-        code,
-      }),
-    );
-  } catch (error) {
-    console.error("Error [RECOVER_PASSWORD]", error);
-    throw error;
+    await requestPasswordReset(prisma, email, (recipient, code) => sendEmail(
+      recipient, "EURO PERFUME — Passwort zurücksetzen", PasswordResetTemplate({ code })
+    ));
+  } catch {
+    // Do not leak credentials, recipient addresses or account existence.
+    console.error("[RECOVER_PASSWORD] Password reset request failed");
   }
 }
 

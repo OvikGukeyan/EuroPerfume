@@ -1,9 +1,11 @@
 "use client";
 import Script from "next/script";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CookieConsent, consentEvent, readCookieConsent } from "@/src/shared/lib/cookie-consent";
 
 export function OptionalAnalytics() {
+  const pathname = usePathname();
   const [consent, setConsent] = useState<CookieConsent | null>(null);
   useEffect(() => {
     let previous = readCookieConsent();
@@ -17,6 +19,8 @@ export function OptionalAnalytics() {
     window.addEventListener(consentEvent, update); window.addEventListener("storage", storage);
     return () => { window.removeEventListener(consentEvent, update); window.removeEventListener("storage", storage); };
   }, []);
+  // Reset links contain a one-time credential; never load analytics or marketing scripts there.
+  if (/^\/(?:[a-z]{2}\/)?reset(?:\/|$)/.test(pathname ?? "")) return null;
   return <>
     {consent?.analytics && <>
       <Script src="https://www.googletagmanager.com/gtag/js?id=G-YWQF5HZNPJ" strategy="afterInteractive" />
