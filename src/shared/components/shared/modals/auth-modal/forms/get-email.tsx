@@ -1,5 +1,6 @@
 "use client";
-import React, { FC, useState } from "react";
+import React, { FC } from "react";
+import {useLocale} from "next-intl";
 import { FormProvider, useForm } from "react-hook-form";
 import { emailSchema, formLoginSchema, getEmailSchema, TFormGetEmailValues, TFormLoginValues } from "./schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -15,6 +16,7 @@ interface Props {
   className?: string;
 }
 export const GetEmail: FC<Props> = ({ className, onClose }) => {
+  const ru=useLocale()==="ru";
   const form = useForm<TFormGetEmailValues>({
     resolver: zodResolver(getEmailSchema),
     defaultValues: {
@@ -29,7 +31,7 @@ export const GetEmail: FC<Props> = ({ className, onClose }) => {
 
      
 
-      toast.success("We sent you an email. Check your inbox", { icon: "✅" });
+      toast.success(ru ? "Если аккаунт подтверждён, проверьте почту. Для неподтверждённого аккаунта запросите письмо подтверждения." : "Wenn dein Konto bestätigt ist, prüfe dein Postfach. Andernfalls fordere die Bestätigungs-E-Mail erneut an.", { icon: "✅" });
 
       onClose?.();
     } catch (error) {

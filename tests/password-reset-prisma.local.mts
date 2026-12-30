@@ -1,0 +1,30 @@
+import {PGlite} from '@electric-sql/pglite';
+import {PGLiteSocketServer} from '@electric-sql/pglite-socket';
+import {PrismaClient} from '@prisma/client';
+import {PrismaPg} from '@prisma/adapter-pg';
+import {hashSync,compareSync} from 'bcrypt';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {requestPasswordReset,completePasswordReset} from '../src/shared/server-lib/password-reset-service';
+import {isUsablePasswordReset} from '../src/shared/server-lib/password-reset-store';
+const db=await PGlite.create();
+const server=new PGLiteSocketServer({db,port:15439,host:'127.0.0.1'});
+let prisma:PrismaClient|undefined;
+try {
+ await db.exec(`CREATE SCHEMA europerfume_internal; CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE TABLE public."User"(id integer PRIMARY KEY,email text UNIQUE,password text,"updatedAt" timestamp,verified timestamp); CREATE TABLE public."VerificationCode"("userId" integer PRIMARY KEY,code text); INSERT INTO public."VerificationCode" VALUES(1,'signup_token');`);
+ await db.query('INSERT INTO public."User" VALUES(1,$1,$2,now(),now())',['test@example.test',hashSync('old-passphrase',4)]);
+ await db.exec(readFileSync('supabase/migrations/20261230213000_private_password_reset.sql','utf8'));
+ await server.start();
+ prisma=new PrismaClient({adapter:new PrismaPg({connectionString:'postgresql://postgres:synthetic@127.0.0.1:15439/postgres',max:1,connectionTimeoutMillis:5000,ssl:false})});
+ let token:string|undefined;let mails=0;
+ await requestPasswordReset(prisma,'test@example.test',async(_email,code)=>{token=code;mails++;});
+ assert.ok(token);assert.equal(mails,1);
+ assert.equal(await isUsablePasswordReset(prisma,token),true);
+ assert.equal(await completePasswordReset(prisma,token,'new-passphrase'),true);
+ assert.equal(await completePasswordReset(prisma,token,'another-passphrase'),false);
+ const u=await prisma.$queryRaw<{password:string}[]>`SELECT password FROM public."User" WHERE id=1`;
+ assert.equal(compareSync('new-passphrase',u[0].password),true);
+ const legacy=await prisma.$queryRaw<{code:string}[]>`SELECT code FROM public."VerificationCode" WHERE "userId"=1`;
+ assert.equal(legacy[0].code,'signup_token');
+ console.log('PASS real Prisma adapter, isolated PostgreSQL protocol, synthetic mail capture, one use, preserved signup token');
+} finally { await prisma?.$disconnect();await server.stop();await db.close(); }
