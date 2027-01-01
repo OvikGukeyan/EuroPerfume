@@ -104,7 +104,7 @@ function WeekEditor({slot,products,entry,otherId,week}:{
     <WeeklyLuxuryArtwork
      preview ru name={selected?.name||"Выбери аромат"}
      brand={selected?.brand||"EURO PERFUME"} image={selected?.image||""} productId={selected?.id||0}
-     salePrice={selected?.sale||0} regularPrice={selected?.regular||0} volume={5}/>
+     salePrice={selected?.sale||0} regularPrice={selected?.regular||0} volume={5} exactTen={Boolean(selected && Math.round(selected.regular*100)*9===Math.round(selected.sale*100)*10)}/>
   </aside>
  </section>;
 }
@@ -114,8 +114,8 @@ export function DayOfferAdmin({products,current,next,currentWeek,nextWeek}:{
  return <main className="mx-auto max-w-6xl space-y-6 px-4 py-7 md:px-8">
   <header>
    <p className="text-xs font-semibold uppercase tracking-[.2em] text-[#9d8a7b]">EURO PERFUME · ADMIN</p>
-   <h1 className="mt-2 font-serif text-3xl text-[#282622] md:text-4xl">Аромат недели −10%</h1>
-   <p className="mt-2 max-w-3xl text-sm leading-relaxed text-stone-600">Назначай аромат на эту и следующую неделю. С наступлением понедельника в 00:00 по Германии скидка предыдущего аромата выключится, а запланированный аромат появится на главной и получит −10% в карточке и корзине. Новые баннеры загружать не нужно.</p>
+   <h1 className="mt-2 font-serif text-3xl text-[#282622] md:text-4xl">Аромат недели</h1>
+   <p className="mt-2 max-w-3xl text-sm leading-relaxed text-stone-600">Назначай аромат на эту и следующую неделю. С наступлением понедельника в 00:00 по Германии скидка предыдущего аромата выключится, а запланированный аромат появится на главной и получит скидку 10% до округления цены с НДС в карточке и корзине. Новые баннеры загружать не нужно.</p>
   </header>
   <WeekEditor slot="current" products={products} entry={current} otherId={next?.id} week={currentWeek}/>
   <WeekEditor slot="next" products={products} entry={next} otherId={current?.id} week={nextWeek}/>

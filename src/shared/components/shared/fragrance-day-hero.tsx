@@ -3,7 +3,7 @@
 import {useLocale} from "next-intl";
 import {Link} from "@/src/i18n/navigation";
 import {useDayOfferClock} from "@/src/shared/hooks/use-day-offer";
-import {catalogGrossPrice, dayOfferActive, hasPreVatPriceHistory} from "@/src/shared/lib/day-offer";
+import {catalogGrossPrice, dayOfferActive, hasPreVatPriceHistory, catalogRoundingActive, isExactTenPercent} from "@/src/shared/lib/day-offer";
 import type {FeaturedDayFragrance} from "@/src/shared/server-lib/get-active-day-fragrance";
 import {WeeklyLuxuryArtwork} from "./weekly-luxury-artwork";
 
@@ -19,14 +19,15 @@ export function FragranceDayHero({offer}:{offer:FeaturedDayFragrance}){
 export function WeeklyOfferPresentation({offer,now,ru,openNewTab=false}:{
  offer:FeaturedDayFragrance;now:number;ru:boolean;openNewTab?:boolean
 }){
- const showPriceComparison=!hasPreVatPriceHistory(now);
+ const showPriceComparison=!hasPreVatPriceHistory(now) && catalogGrossPrice(offer.salePriceBasis,now)<catalogGrossPrice(offer.regularPriceBasis,now);
+ const exactTen=!catalogRoundingActive(now) || isExactTenPercent(catalogGrossPrice(offer.regularPriceBasis,now),catalogGrossPrice(offer.salePriceBasis,now));
  const until=new Intl.DateTimeFormat(ru?"ru-RU":"de-DE",{day:"numeric",month:"long",timeZone:"Europe/Berlin"}).format(new Date(new Date(offer.endsAt).getTime()-1000));
  return <section aria-label={ru?"Аромат недели":"Duft der Woche"} className="weekly-luxury-hero w-full overflow-hidden rounded-[22px] md:rounded-[32px]">
-  <Link href={offer.href} target={openNewTab?"_blank":undefined} rel={openNewTab?"noopener noreferrer":undefined} className="weekly-luxury-link block w-full" aria-label={`${offer.brand} ${offer.name}${showPriceComparison ? ` — ${ru?"скидка":"Rabatt"} 10%` : ""}`}>
+  <Link href={offer.href} target={openNewTab?"_blank":undefined} rel={openNewTab?"noopener noreferrer":undefined} className="weekly-luxury-link block w-full" aria-label={`${offer.brand} ${offer.name}${showPriceComparison && exactTen ? ` — ${ru?"скидка":"Rabatt"} 10%` : ""}`}>
    <WeeklyLuxuryArtwork
     name={offer.name} brand={offer.brand} image={offer.image} productId={offer.id}
     salePrice={catalogGrossPrice(offer.salePriceBasis,now)} regularPrice={catalogGrossPrice(offer.regularPriceBasis,now)} volume={offer.volume}
-    showPriceComparison={showPriceComparison}
+    showPriceComparison={showPriceComparison} exactTen={exactTen}
     ru={ru} until={until} artwork={offer.artwork}/>
   </Link>
  </section>;

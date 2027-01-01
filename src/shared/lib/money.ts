@@ -14,6 +14,12 @@ export function formatMoney(value: number): string {
   return euroNumber.format(roundMoney(value));
 }
 
+/** Clean consumer-facing prices; non-zero cents retain normal two-digit notation. */
+export function formatRetailPrice(value: number): string {
+  const rounded = roundMoney(value);
+  return Number.isInteger(rounded) ? String(rounded) : formatMoney(rounded);
+}
+
 export function sumMoney(values: number[]): number {
   return values.reduce((total, value) => total + Math.round((value + Number.EPSILON) * 100), 0) / 100;
 }

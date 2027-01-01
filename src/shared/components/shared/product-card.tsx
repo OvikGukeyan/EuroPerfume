@@ -8,7 +8,7 @@ import "./compact-product-card.css";
 import { BottleOption, isNormalizedBottlePhoto, unitPricePerLitre } from "../../lib/full-bottle";
 import { FragranceFormatPicker } from "./fragrance-format-picker";
 
-import { formatMoney, formatUnitPrice } from "@/src/shared/lib/money";
+import { formatRetailPrice, formatUnitPrice } from "@/src/shared/lib/money";
 import Image from "next/image";
 import { cataloguePackshotScale } from "../../lib/catalogue-packshot-scale";
 import React, { useState } from "react";
@@ -151,7 +151,7 @@ export const ProductCard: React.FC<Props> = ({
       <div className="compact-product-meta">
         <p className="home-product-price">
           {!bottle && productGroup.onTap && volume === volumes[0] && <small className="compact-product-from">{locale === "ru" ? "от" : "ab"}</small>}
-          {showPriceComparison && priced.discounted ? <><del>{formatMoney(finalPrice)} €</del><strong>{formatMoney(finalDiscountPrice ?? finalPrice)} €</strong></> : <strong>{formatMoney(finalDiscountPrice ?? finalPrice)} €</strong>}
+          {showPriceComparison && priced.discounted ? <><del>{formatRetailPrice(finalPrice)} €</del><strong>{formatRetailPrice(finalDiscountPrice ?? finalPrice)} €</strong></> : <strong>{formatRetailPrice(finalDiscountPrice ?? finalPrice)} €</strong>}
         </p>
         {productGroup.onTap && <span className="compact-product-size">{bottle?.ml ?? volume} ml</span>}
       </div>

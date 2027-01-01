@@ -5,6 +5,7 @@ import { MenuDrawerChevron } from "./menu-drawer-chevron";
 import { Category, ProductGroup } from "@prisma/client";
 import { Link } from "@/src/i18n/navigation";
 import { useDayOfferClock } from "@/src/shared/hooks/use-day-offer";
+import { formatRetailPrice } from "@/src/shared/lib/money";
 import { catalogGrossPrice } from "@/src/shared/lib/day-offer";
 type Featured={id:number;name:string;brand:string;image:string;price:number;priceBasis?:number};
 type Props={category:Category & {productGroups:ProductGroup[]};setOpen:(v:boolean)=>void;locale:"ru"|"de";className?:string;featured?:Featured[];showFeatured?:boolean};
@@ -34,7 +35,7 @@ export const MenuDrawerItem:React.FC<Props>=({category,setOpen,locale,featured=[
        </div>
        <p className="mt-2 line-clamp-2 text-[10px] uppercase leading-tight tracking-[.035em] text-[#777]">{p.brand}</p>
        <p className="mt-1 line-clamp-2 text-[13px] font-medium leading-snug text-[#222]">{p.name}</p>
-       <p className="mt-1 text-[12px] text-[#555]">{locale==="ru"?"от":"ab"} {(p.priceBasis === undefined ? p.price : catalogGrossPrice(p.priceBasis, now)).toFixed(2).replace(".",",")} €</p>
+       <p className="mt-1 text-[12px] text-[#555]">{locale==="ru"?"от":"ab"} {formatRetailPrice(p.priceBasis === undefined ? p.price : catalogGrossPrice(p.priceBasis, now)).replace(".",",")} €</p>
       </Link>)}
     </div>
    </div>}
