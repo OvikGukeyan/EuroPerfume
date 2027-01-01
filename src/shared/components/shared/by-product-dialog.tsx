@@ -8,7 +8,7 @@ import { FragranceFormatPicker } from "./fragrance-format-picker";
 import { BottleOption, unitPricePerLitre } from "../../lib/full-bottle";
 import { TaxPriceNotice } from "./tax-price-notice";
 import { Link } from "@/src/i18n/navigation";
-import { formatMoney, formatUnitPrice } from "@/src/shared/lib/money";
+import { formatRetailPrice, formatUnitPrice } from "@/src/shared/lib/money";
 import { FC, useState } from "react";
 import { Button, ChooseVariation, Dialog, Title, VolumeSelection } from "..";
 import {
@@ -137,12 +137,12 @@ export const ByProductDialog: FC<Props> = ({
               {showPriceComparison && priced.discounted ? (
                 <>
                   <span className="line-through text-base mr-2">
-                    {formatMoney(finalPrice)} €
+                    {formatRetailPrice(finalPrice)} €
                   </span>
-                  <b className="text-red-500">{formatMoney(finalDiscountPrice ?? finalPrice)} €</b>
+                  <b className="text-red-500">{formatRetailPrice(finalDiscountPrice ?? finalPrice)} €</b>
                 </>
               ) : (
-                <b>{formatMoney(finalDiscountPrice ?? finalPrice)} €</b>
+                <b>{formatRetailPrice(finalDiscountPrice ?? finalPrice)} €</b>
               )}
             </p>
           </div>
@@ -170,7 +170,7 @@ export const ByProductDialog: FC<Props> = ({
           />
         )}
         {(bottle || productGroup.onTap) && <p className="my-3 text-xs text-neutral-600">({formatUnitPrice(unitPricePerLitre(finalDiscountPrice ?? finalPrice,bottle?.ml ?? volume) ?? 0)} € / 1 l)</p>}
-        {showPriceComparison && priced.dayOffer && <p className="mt-1 text-[10px] text-neutral-500">{ru ? "Низшая цена за 30 дней: " : "Niedrigster Preis der letzten 30 Tage: "}{formatMoney(finalPrice)} €</p>}
+        {showPriceComparison && priced.dayOffer && <p className="mt-1 text-[10px] text-neutral-500">{ru ? "Низшая цена за 30 дней: " : "Niedrigster Preis der letzten 30 Tage: "}{formatRetailPrice(finalPrice)} €</p>}
         <TaxPriceNotice gross={finalDiscountPrice ?? finalPrice}/>
         <p className="mb-4 text-xs text-neutral-600"><Link href="/delivery-and-payment" className="underline">{ru?"Дополнительно доставка":"Zzgl. Versand"}</Link></p>
         <DialogFooter>

@@ -1,7 +1,7 @@
 import { prisma } from "@/prisma/prisma-client";
 import { getUserSession } from "@/src/shared/server-lib/get-user-session";
 import { notFound } from "next/navigation";
-import { linePrice } from "@/src/shared/lib/day-offer";
+import { linePrice, catalogGrossPrice } from "@/src/shared/lib/day-offer";
 import { offerWeekSlots } from "@/src/shared/lib/day-offer-week";
 import { DayOfferAdmin } from "@/src/shared/components/shared/day-offer-admin";
 
@@ -26,7 +26,7 @@ export default async function DayOfferPage(){
  const options=products.map(p=>{
    const regular=linePrice(Number(p.price),5,true);
    const existing=p.discountPrice!==null&&Number(p.discountPrice)>0&&Number(p.discountPrice)<Number(p.price);
-   return {id:p.id,name:p.name.trim(),brand:p.brand.name,image:p.imageUrl[0]||"",regular,sale:Math.round(regular*90)/100,allowed:!existing};
+   return {id:p.id,name:p.name.trim(),brand:p.brand.name,image:p.imageUrl[0]||"",regular:catalogGrossPrice(regular,now.getTime()),sale:catalogGrossPrice(Math.round(regular*90)/100,now.getTime()),allowed:!existing};
  });
  const label=(slot:{start:Date;end:Date})=>({startLabel:day(slot.start),endLabel:day(new Date(slot.end.getTime()-1000))});
  return <DayOfferAdmin products={options} current={describe(current)} next={describe(next)} currentWeek={label(weeks.current)} nextWeek={label(weeks.next)}/>;

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { dayOfferActive, offerPrices, berlinOfferTime, linePrice, catalogGrossPrice, hasPreVatPriceHistory } from "../src/shared/lib/day-offer.ts";
+import { dayOfferActive, offerPrices, berlinOfferTime, linePrice, catalogGrossPrice, hasPreVatPriceHistory, CATALOG_VAT_HISTORY_END_MS } from "../src/shared/lib/day-offer.ts";
 const start=Date.parse("2026-11-16T09:00:00Z"),end=start+86400000;
 const offer={dayOfferStartsAt:new Date(start),dayOfferEndsAt:new Date(end)};
 assert.equal(dayOfferActive(offer,start-1),false);
@@ -37,5 +37,6 @@ assert.equal(offerPrices(acrossVat,1,false,vatCutover-1).effective,90);
 assert.equal(offerPrices(acrossVat,1,false,vatCutover).effective,107.1);
 assert.equal(hasPreVatPriceHistory(vatCutover-1),false);
 assert.equal(hasPreVatPriceHistory(vatCutover),true);
-assert.equal(hasPreVatPriceHistory(vatCutover+30*86400000),false);
+assert.equal(hasPreVatPriceHistory(CATALOG_VAT_HISTORY_END_MS-1),true);
+assert.equal(hasPreVatPriceHistory(CATALOG_VAT_HISTORY_END_MS),false);
 console.log("Catalog VAT cutover tests passed: exact Berlin boundary, original bottles, decants, sale, day offer and historical opt-out.");

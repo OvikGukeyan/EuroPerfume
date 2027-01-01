@@ -3,14 +3,14 @@
 import {DEFAULT_WEEK_SCENE,type WeekArtwork} from "@/src/shared/lib/week-artwork";
 import {ArrowUpRight} from "lucide-react";
 
-const money=(value:number)=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(value);
+const money=(value:number)=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR",minimumFractionDigits:Number.isInteger(value)?0:2,maximumFractionDigits:2}).format(value);
 
 type WeekArtworkProps={
  name:string;brand:string;image:string;productId:number;salePrice:number;regularPrice:number;
- volume:number;ru:boolean;until?:string;preview?:boolean;showPriceComparison?:boolean;artwork?:WeekArtwork
+ volume:number;ru:boolean;until?:string;preview?:boolean;showPriceComparison?:boolean;exactTen?:boolean;artwork?:WeekArtwork
 };
 
-function WeeklyEditorial({artwork,name,brand,image,productId,salePrice,regularPrice,volume,ru,until,preview,showPriceComparison}:WeekArtworkProps&{artwork:WeekArtwork}){
+function WeeklyEditorial({artwork,name,brand,image,productId,salePrice,regularPrice,volume,ru,until,preview,showPriceComparison,exactTen=true}:WeekArtworkProps&{artwork:WeekArtwork}){
  return <div className={`weekly-editorial-artwork ${preview?"weekly-editorial-preview":""}`}>
   <picture className="weekly-editorial-background" aria-hidden="true">
    <source media="(max-width:767px)" srcSet={artwork.mobile}/>
@@ -30,7 +30,7 @@ function WeeklyEditorial({artwork,name,brand,image,productId,salePrice,regularPr
    <div className="weekly-editorial-offer">
     <div className="weekly-editorial-price">
      <strong>{money(salePrice)}</strong>{showPriceComparison&&<del>{money(regularPrice)}</del>}<span>{volume} ml</span>
-     {showPriceComparison&&<span className="weekly-editorial-savings">−10%</span>}
+     {showPriceComparison&&<span className="weekly-editorial-savings">{exactTen ? "−10%" : (ru?"АКЦИЯ":"ANGEBOT")}</span>}
     </div>
     <span className="weekly-editorial-action">{ru?"Открыть аромат":"Duft entdecken"} <ArrowUpRight aria-hidden="true" size={16}/></span>
     {until&&<p className="weekly-editorial-until">{ru?"Акция до":"Angebot bis"} {until}</p>}
@@ -45,7 +45,7 @@ function WeeklyEditorial({artwork,name,brand,image,productId,salePrice,regularPr
  * Dynamic bottle images are composited as multiply to eliminate ordinary white packshot backgrounds.
  */
 export function WeeklyLuxuryArtwork(props:WeekArtworkProps){
- const {name,brand,image,productId,salePrice,regularPrice,volume,ru,until,preview=false,showPriceComparison=true,artwork}=props;
+ const {name,brand,image,productId,salePrice,regularPrice,volume,ru,until,preview=false,showPriceComparison=true,exactTen=true,artwork}=props;
  if(artwork)return <WeeklyEditorial {...props} artwork={artwork} showPriceComparison={showPriceComparison}/>;
  return <div className={`weekly-luxury-artwork storefront-desktop-hero relative isolate w-full overflow-hidden text-[#fff5e9] ${preview?"weekly-luxury-preview":""}`}>
   <img src={DEFAULT_WEEK_SCENE} alt="" aria-hidden="true"
@@ -56,7 +56,7 @@ export function WeeklyLuxuryArtwork(props:WeekArtworkProps){
    <h2 className="weekly-luxury-title font-serif" title={name}>{name}</h2>
    <p className="weekly-luxury-brand">{brand}</p>
    <div className="weekly-luxury-price">
-    {showPriceComparison&&<p className="weekly-luxury-discount font-serif">−10%</p>}
+    {showPriceComparison&&<p className="weekly-luxury-discount font-serif">{exactTen ? "−10%" : (ru?"АКЦИЯ":"ANGEBOT")}</p>}
     <div className="weekly-luxury-amount">
      <strong>{money(salePrice)}</strong>{showPriceComparison&&<del>{money(regularPrice)}</del>}<span>{volume} ml</span>
     </div>

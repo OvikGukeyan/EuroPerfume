@@ -1,3 +1,4 @@
+import { catalogRoundingActive, isExactTenPercent } from "../lib/day-offer";
 import { formatPackQuantity } from "@/src/shared/lib/decant-pack";
 import type { Order } from "@prisma/client";
 import type { PricingSnapshot, invoiceTax } from "../lib/tax";
@@ -120,7 +121,7 @@ Leistungsdatum: ${displayDate(tax.supplyDate)}`,
     ...pricing.lines.map(line => ({
       title: line.title,
       detail: line.dayOfferPercent
-        ? `Tagesangebot (−${line.dayOfferPercent} %): ${line.regularGrossCents == null ? "" : `${euros(line.regularGrossCents)} → `}${euros(line.grossCents)}`
+        ? `Tagesangebot${catalogRoundingActive(Date.parse(pricing.capturedAt)) && !isExactTenPercent((line.regularGrossCents ?? 0)/100,line.grossCents/100) ? "" : ` (−${line.dayOfferPercent} %)`}: ${line.regularGrossCents == null ? "" : `${euros(line.regularGrossCents)} → `}${euros(line.grossCents)}`
         : "",
       quantity: formatPackQuantity(line.quantity, line.onTap, line.packMl),
       price: euros(line.grossCents),

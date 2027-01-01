@@ -3,11 +3,11 @@ import { secretBoxCopy } from "../../lib/secret-box-copy";
 import { SecretBoxDirectionPicker } from "./secret-box-direction-picker";
 import { isSecretBox, type SecretBoxDirection } from "../../lib/secret-box";
 import { DecantQuantityPicker } from "./decant-quantity-picker";
-import { hasPreVatPriceHistory, offerPrices } from "../../lib/day-offer";
+import { hasPreVatPriceHistory, offerPrices, catalogRoundingActive, isExactTenPercent } from "../../lib/day-offer";
 import { useDayOfferClock } from "../../hooks/use-day-offer";
 import { ProductIngredients } from "./product-ingredients";
 import { FragranceAccordion } from "./fragrance-accordion";
-import { formatMoney, formatUnitPrice } from "@/src/shared/lib/money";
+import { formatRetailPrice, formatUnitPrice } from "@/src/shared/lib/money";
 import { BottleOption, selectedIngredientSource, unitPricePerLitre } from "@/src/shared/lib/full-bottle";
 import { bottleInquiry } from "@/src/shared/lib/bottle-inquiry";
 import "./fragrance-detail.css";
@@ -193,7 +193,7 @@ export const ChooseProductForm: FC<Props> = ({ product, className, bottles=[], i
           <p className="fragrance-disclosure">{ru?"Артикул: ":"Artikelnummer: "}EP-{bottle?.id ?? product.id}</p>
           {shopifyReviewHref && <a href={shopifyReviewHref} target="_blank" rel="noopener noreferrer" className="text-sm underline underline-offset-4">{ru ? "Читать или оставить отзыв на europerfume.eu" : "Bewertung auf europerfume.eu lesen oder schreiben"}</a>}
           {bottle && <p className="fragrance-disclosure" role="status">{(bottle.stock ?? 0)>0 ? (ru?"В наличии":"Auf Lager") : (ru?"По запросу":"Auf Anfrage")}</p>}
-          <div aria-live="polite">{showPriceComparison && priced.dayOffer && <p className="mb-2 text-sm font-medium">{ru ? "Товар дня −10%" : "Tagesangebot −10%"}</p>}<p className="fragrance-price">{formatMoney(finalDiscountPrice ?? finalPrice)} €</p>{showPriceComparison && finalDiscountPrice!=null && <del aria-label={ru ? "Низшая цена за 30 дней" : "Niedrigster Preis der letzten 30 Tage"} className="text-sm text-neutral-500">{formatMoney(finalPrice)} €</del>}{unitPrice!==null && <p className="fragrance-unit">({formatUnitPrice(unitPrice)} € / 1 l)</p>}{showPriceComparison && priced.dayOffer && <p className="mt-1 text-[10px] text-neutral-500">{ru ? "Низшая цена за 30 дней: " : "Niedrigster Preis der letzten 30 Tage: "}{formatMoney(finalPrice)} €</p>}<TaxPriceNotice gross={finalDiscountPrice ?? finalPrice}/><p className="fragrance-disclosure"><Link href="/delivery-and-payment">{ru?"Дополнительно доставка — условия и стоимость":"Zzgl. Versand — Kosten und Lieferbedingungen"}</Link></p></div>
+          <div aria-live="polite">{showPriceComparison && priced.dayOffer && <p className="mb-2 text-sm font-medium">{!catalogRoundingActive(offerNow) || isExactTenPercent(priced.regular, priced.effective) ? (ru ? "Товар дня −10%" : "Tagesangebot −10%") : (ru ? "Аромат недели" : "Duft der Woche")}</p>}<p className="fragrance-price">{formatRetailPrice(finalDiscountPrice ?? finalPrice)} €</p>{showPriceComparison && finalDiscountPrice!=null && <del aria-label={ru ? "Низшая цена за 30 дней" : "Niedrigster Preis der letzten 30 Tage"} className="text-sm text-neutral-500">{formatRetailPrice(finalPrice)} €</del>}{unitPrice!==null && <p className="fragrance-unit">({formatUnitPrice(unitPrice)} € / 1 l)</p>}{showPriceComparison && priced.dayOffer && <p className="mt-1 text-[10px] text-neutral-500">{ru ? "Низшая цена за 30 дней: " : "Niedrigster Preis der letzten 30 Tage: "}{formatRetailPrice(finalPrice)} €</p>}<TaxPriceNotice gross={finalDiscountPrice ?? finalPrice}/><p className="fragrance-disclosure"><Link href="/delivery-and-payment">{ru?"Дополнительно доставка — условия и стоимость":"Zzgl. Versand — Kosten und Lieferbedingungen"}</Link></p></div>
           {inquiryHref ? <div className="space-y-3">
             <p className="fragrance-disclosure">{ru?"Наличие уточняется. Срок подтверждается после заявки.":"Verfügbarkeit auf Anfrage. Lieferzeit wird nach Ihrer Anfrage bestätigt."}</p>
             <a href={inquiryHref} className="fragrance-buy flex items-center justify-center text-center">{ru?"Запросить наличие по email":"Verfügbarkeit per E-Mail anfragen"}</a>

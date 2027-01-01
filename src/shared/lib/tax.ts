@@ -4,7 +4,7 @@ import { isJardinCode } from "./jardin-coupon";
 import { couponQuote } from "./coupon-eligibility";
 import { couponDiscountCents } from "./black-friday";
 import { pointRedemptionQuote } from "./loyalty-arithmetic";
-import { offerPrices, type DayOfferWindow } from "./day-offer";
+import { offerPrices, catalogRoundingActive, type DayOfferWindow } from "./day-offer";
 import { z } from "zod";
 import { TAX_SETTINGS } from "@/src/config/tax";
 import { calcTotlalAmountWithDelivery, euCountriesAlpha3 } from "./calc-total-amount-with-delivery";
@@ -65,7 +65,7 @@ export function capturePricing(
     const activeDayOffer = Boolean(item.product.dayOfferStartsAt && item.product.dayOfferEndsAt &&
       at.getTime() >= new Date(item.product.dayOfferStartsAt).getTime() &&
       at.getTime() < new Date(item.product.dayOfferEndsAt).getTime());
-    const couponExcluded = Boolean(item.product.promotionExcluded) || price.discounted || activeDayOffer || giftProductIds.has(item.productId);
+    const couponExcluded = Boolean(item.product.promotionExcluded) || (price.discountRule ?? price.discounted) || activeDayOffer || giftProductIds.has(item.productId);
     const direction = secretBoxDirectionFor(item.productId, item.secretBoxDirection);
     const productName = isAromaBoxItem(item.name) && !isAromaBoxItem(item.product.name)
       ? BOX_PREFIX + item.product.name : item.product.name;
@@ -151,7 +151,7 @@ export function reviseOrderPricing(items: PriceableItem[], country: string, disc
     const old = findPricingLine(previous, line, isAromaBoxTitle(line.title));
     if (!old) return previous.subscriberOffer?{...line,newsletterPerfume:false}:previous.jardinOffer?{...line,couponExcluded:true}:line;
     if (old.quantity === line.quantity) return old;
-    if (old.packMl && line.quantity % old.packMl === 0) {
+    if ((old.packMl && line.quantity % old.packMl === 0) || (!old.onTap && catalogRoundingActive(quotedAt.getTime()))) {
       const scale = (c: number) => Math.round(c * line.quantity / old.quantity);
       return {...old, quantity:line.quantity, grossCents:scale(old.grossCents),
         ...(old.regularGrossCents !== undefined ? {regularGrossCents:scale(old.regularGrossCents)} : {})};

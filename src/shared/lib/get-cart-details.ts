@@ -1,6 +1,6 @@
 import { bottlePhotoSrc } from "./full-bottle";
 import { secretBoxDirectionFor, type SecretBoxDirection } from "./secret-box";
-import { dayOfferActive, hasPreVatPriceHistory, offerPrices } from "./day-offer";
+import { dayOfferActive, hasPreVatPriceHistory, offerPrices, CATALOG_ROUNDING_START_MS, catalogRoundingActive, isExactTenPercent } from "./day-offer";
 import { TAX_SETTINGS } from "../../config/tax";
 import { minimumOrderGoodsCents } from "./minimum-order";
 import { cartPackMl } from "./decant-pack";
@@ -54,8 +54,8 @@ export const getCartDetails = (data: CartDTO, now = Date.now()): ReturnProps => 
       promotionExcluded: item.product.promotionExcluded === true,
       dayOffer: dayOfferActive(item.product, now),
       // The existing active flag is used by coupon eligibility; display is independent.
-      showDayOfferComparison: prices.dayOffer && prices.discounted && !hasPreVatPriceHistory(now),
-      discounted: prices.discounted,
+      showDayOfferComparison: prices.dayOffer && prices.discounted && !hasPreVatPriceHistory(now) && (!catalogRoundingActive(now) || isExactTenPercent(prices.regular, prices.effective)),
+      discounted: prices.discountRule ?? prices.discounted,
       offerBoundary: item.product.dayOfferEndsAt ? String(item.product.dayOfferEndsAt) : null,
       id: item.id,
       productId:item.productId,
@@ -84,7 +84,7 @@ export const getCartDetails = (data: CartDTO, now = Date.now()): ReturnProps => 
       disabled: false,
     };
   }) as CartStateItem[];
-  const boundaries = [...data.items.flatMap(i => [i.product.dayOfferStartsAt, i.product.dayOfferEndsAt]), TAX_SETTINGS.VAT_START_AT]
+  const boundaries = [...data.items.flatMap(i => [i.product.dayOfferStartsAt, i.product.dayOfferEndsAt]), TAX_SETTINGS.VAT_START_AT, CATALOG_ROUNDING_START_MS]
     .filter(Boolean).map(d => new Date(d!).getTime()).filter(t => t > now);
   return {
     minimumOrderCents: minimumOrderGoodsCents(data.items, now),

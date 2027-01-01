@@ -4,7 +4,7 @@ import { useDayOfferClock } from "../../hooks/use-day-offer";
 import "./compact-product-card.css";
 import type { BottleOption } from "../../lib/full-bottle";
 
-import { formatMoney, formatUnitPrice } from "@/src/shared/lib/money";
+import { formatRetailPrice, formatUnitPrice } from "@/src/shared/lib/money";
 import Image from "next/image";
 import { cataloguePackshotScale } from "../../lib/catalogue-packshot-scale";
 import { secretBoxMerchandisingCover } from "../../lib/secret-box-cover";
@@ -113,7 +113,7 @@ export const ProductSelectionItem: React.FC<Props> = ({
       <div className="compact-product-meta">
         <p className="home-product-price">
           <small className="compact-product-from">{!displayBottle && productGroup.onTap ? (locale === "ru" ? "Отливант от" : "Abfüllung ab") : bottles.length ? (locale === "ru" ? "Флакон от" : "Originalflakon ab") : ""}</small>
-          {showPriceComparison && priced.discounted ? <><del>{formatMoney(finalPrice)} €</del><strong>{formatMoney(finalDiscountPrice ?? finalPrice)} €</strong></> : <strong>{formatMoney(finalDiscountPrice ?? finalPrice)} €</strong>}
+          {showPriceComparison && priced.discounted ? <><del>{formatRetailPrice(finalPrice)} €</del><strong>{formatRetailPrice(finalDiscountPrice ?? finalPrice)} €</strong></> : <strong>{formatRetailPrice(finalDiscountPrice ?? finalPrice)} €</strong>}
         </p>
         {priced.volumeMl && <span className="compact-product-size">{priced.volumeMl} {locale === "ru" ? "мл" : "ml"}</span>}
       </div>

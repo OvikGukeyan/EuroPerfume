@@ -1,3 +1,4 @@
+import { catalogRoundingActive, isExactTenPercent } from "@/src/shared/lib/day-offer";
 import { formatPackQuantity } from "@/src/shared/lib/decant-pack";
 import { calcCartItemTotalPrice } from "@/src/shared/lib";
 import { CartItemDTO } from "@/src/shared/services/dto/cart.dto";
@@ -84,7 +85,7 @@ export const OrderSuccessTemplate: React.FC<Props> = ({
     {campaignGifts.length > 0 && <section><h3>Aktion · Gratisgeschenke</h3><ul>{campaignGifts.map((gift,index)=><li key={index}>{gift}</li>)}</ul></section>}
     <h3>Bestellübersicht:</h3>
     <ul>
-      {pricing ? pricing.lines.map((line, index) => <li key={index}>{line.title}{line.dayOfferPercent ? " · Tagesangebot −10%" : ""} · {formatPackQuantity(line.quantity, line.onTap, line.packMl)} = <strong>{(line.grossCents / 100).toFixed(2)} €</strong></li>) : items.map((item) => (
+      {pricing ? pricing.lines.map((line, index) => <li key={index}>{line.title}{line.dayOfferPercent ? (catalogRoundingActive(Date.parse(pricing.capturedAt)) && !isExactTenPercent((line.regularGrossCents ?? 0)/100,line.grossCents/100) ? " · Tagesangebot" : " · Tagesangebot −10%") : ""} · {formatPackQuantity(line.quantity, line.onTap, line.packMl)} = <strong>{(line.grossCents / 100).toFixed(2)} €</strong></li>) : items.map((item) => (
         <li key={item.id}>
           {item.product.name} | {item.variation?.name} × {item.quantity} ={" "}
           <strong>

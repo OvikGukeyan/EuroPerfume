@@ -2,7 +2,7 @@
 import { offerPrices } from "../../lib/day-offer";
 import { useDayOfferClock } from "../../hooks/use-day-offer";
 import { useLocale } from "next-intl";
-import { formatMoney, formatUnitPrice } from "../../lib/money";
+import { formatRetailPrice, formatUnitPrice } from "../../lib/money";
 import { BottleOption, unitPricePerLitre } from "../../lib/full-bottle";
 import "./fragrance-detail.css";
 
@@ -25,7 +25,7 @@ export function FragranceFormatPicker({ bottles, selected, onSelect, decantAvail
     {selected!==null && <div className="fragrance-bottle-options">{bottles.map(b=><button type="button" key={b.id} aria-pressed={selected===b.id} onClick={()=>onSelect(b.id)}>
       <strong className="fragrance-bottle-ml">{b.ml}<small> ml</small></strong>
       <span><strong>{ru?"Оригинальный флакон":"Originalflakon"}</strong><small>{(b.stock ?? 0)>0?(ru?"В наличии":"Auf Lager"):(ru?"По запросу":"Auf Anfrage")}</small></span>
-      <span className="fragrance-bottle-price"><strong>{formatMoney(offerPrices({ ...b, price:b.regularPrice ?? b.price },1,false,now).effective)} €</strong><small>({formatUnitPrice(unitPricePerLitre(offerPrices({ ...b, price:b.regularPrice ?? b.price },1,false,now).effective,b.ml) ?? 0)} € / 1 l)</small></span>
+      <span className="fragrance-bottle-price"><strong>{formatRetailPrice(offerPrices({ ...b, price:b.regularPrice ?? b.price },1,false,now).effective)} €</strong><small>({formatUnitPrice(unitPricePerLitre(offerPrices({ ...b, price:b.regularPrice ?? b.price },1,false,now).effective,b.ml) ?? 0)} € / 1 l)</small></span>
     </button>)}</div>}
   </div>;
 }
