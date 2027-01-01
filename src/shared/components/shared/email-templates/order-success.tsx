@@ -93,7 +93,7 @@ export const OrderSuccessTemplate: React.FC<Props> = ({
               item.product.price,
               item.quantity,
               Boolean(item.product.productGroup?.onTap),
-              item.product.discountPrice || undefined
+              item.product.discountPrice || undefined, {id:item.productId}
             )}{" "}
             €
           </strong>

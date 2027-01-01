@@ -120,7 +120,7 @@ export const ProductCard: React.FC<Props> = ({
   const offerNow = useDayOfferClock([dayOffer, ...bottles]);
   const priced = bottle
     ? offerPrices({ ...bottle, price: bottle.regularPrice ?? bottle.price, discountPrice: bottle.discountPrice }, 1, false, offerNow)
-    : offerPrices({ price, discountPrice, ...dayOffer }, productGroup.onTap ? volume : 1, Boolean(productGroup.onTap), offerNow);
+    : offerPrices({ id, price, discountPrice, ...dayOffer }, productGroup.onTap ? volume : 1, Boolean(productGroup.onTap), offerNow);
   const showPriceComparison = !hasPreVatPriceHistory(offerNow);
   const finalPrice = priced.regular;
   const finalDiscountPrice = priced.discounted ? priced.effective : undefined;

@@ -86,7 +86,7 @@ export const ProductSelectionItem: React.FC<Props> = ({
   const labelLocale = locale === "ru" ? "labelRu" : "labelDe";
 
   const offerNow = useDayOfferClock([dayOffer, ...bottles]);
-  const priced=cataloguePrice({price,discountPrice,...dayOffer,available,productGroup,bottles},preferBottle,offerNow);
+  const priced=cataloguePrice({id,price,discountPrice,...dayOffer,available,productGroup,bottles},preferBottle,offerNow);
   const displayBottle=priced.bottle;
   const productHref = `/product/${id}${displayBottle ? `?bottle=${displayBottle.id}` : ""}`;
   const displayImage = secretBoxMerchandisingCover(id, displayBottle ? displayBottle.image || undefined : imageUrl || variations?.[0]?.imageUrl);
