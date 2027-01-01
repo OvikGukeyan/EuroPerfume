@@ -16,7 +16,7 @@ function selection(item: ManualInvoiceCatalogItem, variationId: string, packMl: 
   const details = [variation, packMl ? packMl + " ml" : ""].filter(Boolean).join(" · ");
   const suffix = details ? " · " + details : "";
   const description = item.title.slice(0, Math.max(0, 100 - suffix.length)).trimEnd() + suffix.slice(0, 100);
-  const quote = item.variations.length && !variation ? null : { price: item.price, onTap: item.onTap, packMl };
+  const quote = item.variations.length && !variation ? null : { id:item.id, price: item.price, onTap: item.onTap, packMl };
   return { description, quote };
 }
 

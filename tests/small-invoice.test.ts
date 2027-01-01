@@ -49,5 +49,8 @@ test("suggests the whole bottle and per-atomizer total, without treating a trans
   assert.equal(quote({price:0.80,onTap:true,packMl:5},"2","2026-12-11"),"10.00");
   assert.equal(quote({price:0.80,onTap:true,packMl:null},"1","2026-12-11"),"");
   assert.equal(quote({price:0.80,onTap:true,packMl:99},"1","2026-12-11"),"");
-  assert.equal(quote({price:190,onTap:false,packMl:null},"1","2027-01-01"),"226.10");
+  assert.equal(quote({price:190,onTap:false,packMl:null},"1","2027-01-01",Date.parse("2027-01-01T12:00:00Z")),"226.10");
+  const {CATALOG_REBASE_START_MS:cut}=await import("../src/shared/lib/day-offer");
+  assert.equal(quote({id:1,price:190,onTap:false,packMl:null},"1","2027-01-01",cut),"203.00");
+  assert.equal(quote({id:251,price:65,onTap:false,packMl:null},"1","2027-01-01",cut),"77.00");
 });

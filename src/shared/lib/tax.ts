@@ -61,7 +61,7 @@ export function capturePricing(
   if (!Number.isInteger(discount) || discount < 0 || discount > 100) throw new Error("Invalid discount");
   const lines = items.map(item => {
     const onTap = Boolean(item.product.productGroup?.onTap);
-    const price = offerPrices(item.product,item.quantity,onTap,at.getTime(),true,item.packMl);
+    const price = offerPrices({...item.product,id:item.productId},item.quantity,onTap,at.getTime(),true,item.packMl);
     const activeDayOffer = Boolean(item.product.dayOfferStartsAt && item.product.dayOfferEndsAt &&
       at.getTime() >= new Date(item.product.dayOfferStartsAt).getTime() &&
       at.getTime() < new Date(item.product.dayOfferEndsAt).getTime());

@@ -52,3 +52,58 @@ test("rounded cart, threshold, shipping, coupons and invoice use one posted gros
  const newEdited=reviseOrderPricing([item(99,3),item(99,6,true,2,2)],"DEU",0,after,newq);
  assert.deepEqual(newEdited.lines.map(l=>l.grossCents),[1800,3000]);
 });
+
+test("confirmed January retail adjustment is 90% of untaxed basis plus 19% VAT, then whole euro; Secret Box excluded by identity", async()=>{
+ const {CATALOG_REBASE_START_MS:cut,hasPreVatPriceHistory,catalogQuoteTime}=await import("../src/shared/lib/day-offer");
+ assert.equal(catalogGrossPrice(100,cut-1),119);
+ assert.equal(catalogGrossPrice(100,cut),107);
+ assert.equal(catalogGrossPrice(8.8,cut),9);
+ assert.equal(catalogGrossPrice(302.52,cut),324);
+ assert.equal(catalogGrossPrice(302.52,cut,586),360);
+ assert.equal(catalogGrossPrice(65,cut,251),77);
+ assert.equal(catalogGrossPrice(65,cut,252),70);
+ assert.equal(catalogGrossPrice(0,cut),0);
+ assert.equal(catalogGrossPrice(.1,cut),1);
+ assert.equal(catalogQuoteTime("2027-01-01",cut),cut);
+ assert.equal(catalogQuoteTime("2026-12-31",cut),Date.parse("2026-12-31T12:00:00Z"));
+ assert.equal(hasPreVatPriceHistory(cut+30*86400000-1),true);
+ assert.equal(hasPreVatPriceHistory(cut+30*86400000),false);
+ for (const ml of [2,3,5,10,20,30]) {
+  const product={id:709,price:3.9};
+  const basis=offerPrices(product,ml,true,cut,false,ml).effective;
+  const one=offerPrices(product,ml,true,cut,true,ml).effective;
+  assert.equal(one,Math.max(1,Math.round(basis*.9*1.19)));
+  assert.equal(offerPrices(product,ml*3,true,cut,true,ml).effective,one*3);
+ }
+ assert.equal(offerPrices({id:251,price:65},3,false,cut).effective,231);
+ const siwa={id:248,price:2.8,dayOfferStartsAt:new Date(cut-86400000),dayOfferEndsAt:new Date(cut+86400000)};
+ assert.deepEqual(offerPrices(siwa,5,true,cut,true,5),{regular:16,effective:14,discounted:true,discountRule:true,dayOffer:true});
+});
+
+test("rebased items, protected box, ordinary coupon, minimum and invoice agree, previously captured quotes do not change",async()=>{
+ const {CATALOG_REBASE_START_MS:cut}=await import("../src/shared/lib/day-offer");
+ const {getCartDetails}=await import("../src/shared/lib/get-cart-details");
+ const {calcCartItemTotalPrice}=await import("../src/shared/lib/calc-cart-item-total-price");
+ const {cataloguePrice}=await import("../src/shared/lib/catalogue-price");
+ const entries=[item(65,1,false,undefined,251),item(100,1,false,undefined,7),item(3.9,4,true,2,709)];
+ const captured=capturePricing(entries,"DEU",0,new Date(cut));
+ assert.deepEqual(captured.lines.map(l=>l.grossCents),[7700,10700,1800]);
+ assert.equal(minimumOrderGoodsCents(entries,cut),20200);
+ assert.equal(captured.shippingGrossCents,0);
+ const tax=invoiceTax(captured,new Date(cut));
+ assert.equal(tax.rateBasisPoints,1900);
+ assert.equal(tax.netCents+tax.vatCents,20200);
+ assert.equal(capturePricing([item(16)],"DEU",0,new Date(cut)).shippingGrossCents,495);
+ assert.equal(meetsMinimumOrder(minimumOrderGoodsCents([item(3.9,4,true,2)],cut)),false);
+ assert.equal(calcCartItemTotalPrice(65,2,false,undefined,{id:251},cut),154);
+ assert.equal(cataloguePrice({id:251,price:65,available:true,productGroup:{onTap:false}},false,cut).effective,77);
+ const cart={items:entries.map((entry,i)=>({...entry,id:i+1,product:{...entry.product,id:entry.productId,brand:{name:"Fixture"},imageUrl:[]}})),promotions:[]} as unknown as Parameters<typeof getCartDetails>[0];
+ const details=getCartDetails(cart,cut);
+ assert.deepEqual(details.items.map(l=>Math.round(l.price*100)),captured.lines.map(l=>l.grossCents));
+ assert.equal(details.minimumOrderCents,20200);
+ assert.equal(getCartDetails(cart,cut-1).offerRefreshAt,cut);
+ const old=capturePricing(entries,"DEU",0,new Date(cut-1));
+ assert.equal(old.lines[1].grossCents,11900);
+ assert.deepEqual(reviseOrderPricing(entries,"DEU",0,new Date(cut),old).lines,old.lines);
+ assert.equal(capturePricing([item(100)],"DEU",10,new Date(cut)).discountGrossCents,1070);
+});

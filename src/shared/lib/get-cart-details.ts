@@ -1,6 +1,6 @@
 import { bottlePhotoSrc } from "./full-bottle";
 import { secretBoxDirectionFor, type SecretBoxDirection } from "./secret-box";
-import { dayOfferActive, hasPreVatPriceHistory, offerPrices, CATALOG_ROUNDING_START_MS, catalogRoundingActive, isExactTenPercent } from "./day-offer";
+import { dayOfferActive, hasPreVatPriceHistory, offerPrices, CATALOG_ROUNDING_START_MS, CATALOG_REBASE_START_MS, catalogRoundingActive, isExactTenPercent } from "./day-offer";
 import { TAX_SETTINGS } from "../../config/tax";
 import { minimumOrderGoodsCents } from "./minimum-order";
 import { cartPackMl } from "./decant-pack";
@@ -48,7 +48,7 @@ export function cartItemDisplayName(item: Pick<CartStateItem, "name" | "showDayO
 
 export const getCartDetails = (data: CartDTO, now = Date.now()): ReturnProps => {
   const items = data.items.map((item) => {
-    const prices = offerPrices(item.product, item.quantity, Boolean(item.product.productGroup?.onTap), now, true, item.packMl);
+    const prices = offerPrices({...item.product,id:item.productId}, item.quantity, Boolean(item.product.productGroup?.onTap), now, true, item.packMl);
     return {
       allowBackorder: item.product.allowBackorder === true,
       promotionExcluded: item.product.promotionExcluded === true,
@@ -78,13 +78,13 @@ export const getCartDetails = (data: CartDTO, now = Date.now()): ReturnProps => 
         item.quantity,
         Boolean(item.product.productGroup?.onTap),
         item.product.discountPrice || undefined,
-        item.product,
+        {...item.product,id:item.productId},
         now, true, item.packMl
       ),
       disabled: false,
     };
   }) as CartStateItem[];
-  const boundaries = [...data.items.flatMap(i => [i.product.dayOfferStartsAt, i.product.dayOfferEndsAt]), TAX_SETTINGS.VAT_START_AT, CATALOG_ROUNDING_START_MS]
+  const boundaries = [...data.items.flatMap(i => [i.product.dayOfferStartsAt, i.product.dayOfferEndsAt]), TAX_SETTINGS.VAT_START_AT, CATALOG_ROUNDING_START_MS, CATALOG_REBASE_START_MS]
     .filter(Boolean).map(d => new Date(d!).getTime()).filter(t => t > now);
   return {
     minimumOrderCents: minimumOrderGoodsCents(data.items, now),

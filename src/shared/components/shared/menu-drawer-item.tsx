@@ -35,7 +35,7 @@ export const MenuDrawerItem:React.FC<Props>=({category,setOpen,locale,featured=[
        </div>
        <p className="mt-2 line-clamp-2 text-[10px] uppercase leading-tight tracking-[.035em] text-[#777]">{p.brand}</p>
        <p className="mt-1 line-clamp-2 text-[13px] font-medium leading-snug text-[#222]">{p.name}</p>
-       <p className="mt-1 text-[12px] text-[#555]">{locale==="ru"?"от":"ab"} {formatRetailPrice(p.priceBasis === undefined ? p.price : catalogGrossPrice(p.priceBasis, now)).replace(".",",")} €</p>
+       <p className="mt-1 text-[12px] text-[#555]">{locale==="ru"?"от":"ab"} {formatRetailPrice(p.priceBasis === undefined ? p.price : catalogGrossPrice(p.priceBasis, now, p.id)).replace(".",",")} €</p>
       </Link>)}
     </div>
    </div>}

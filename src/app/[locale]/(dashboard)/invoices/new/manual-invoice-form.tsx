@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { FlaskConical, Search } from "lucide-react";
 import { Link } from "@/src/i18n/navigation";
-import { offerPrices } from "@/src/shared/lib/day-offer";
+import { offerPrices, catalogQuoteTime } from "@/src/shared/lib/day-offer";
 import { euCountriesAlpha3 } from "@/src/shared/lib/calc-total-amount-with-delivery";
 import { euroInputToCents, manualInvoiceInput, type ManualInvoiceCatalogItem, type ManualInvoiceInput } from "@/src/shared/lib/manual-invoice";
 import { createManualRechnung, searchInvoiceCatalog } from "../actions";
@@ -14,7 +14,7 @@ const field = "w-full rounded-md border border-neutral-300 bg-white p-2.5 text-s
 const button = "rounded-md bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50";
 function price(item: ManualInvoiceCatalogItem, quantity: string, date: string) {
   const value = Number(quantity);
-  return Number.isInteger(value) && value > 0 && value <= 500 ? offerPrices({ price: item.price }, value, item.onTap, Date.parse(date + "T12:00:00Z")).regular.toFixed(2) : "";
+  return Number.isInteger(value) && value > 0 && value <= 500 ? offerPrices({ id:item.id, price: item.price }, value, item.onTap, catalogQuoteTime(date)).regular.toFixed(2) : "";
 }
 
 export default function ManualInvoiceForm({ ru, today }: { ru: boolean; today: string }) {
