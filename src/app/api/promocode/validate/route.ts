@@ -1,6 +1,6 @@
 import {isJardinCode} from "@/src/shared/lib/jardin-coupon";
 import {aromaBoxItems} from "@/src/shared/lib/aroma-box";
-import {isSubscriberOfferCode,newsletterLineEligible,subscriberOfferConfig,isChristmasOfferCode} from "@/src/shared/lib/subscriber-offer";
+import {isSubscriberOfferCode,newsletterLineEligible,subscriberOfferConfig,isChristmasOfferCode,isNewyearOfferCode} from "@/src/shared/lib/subscriber-offer";
 import { BLACK_FRIDAY, blackFridayActive, isBlackFridayCode } from "@/src/shared/lib/black-friday";
 import { couponQuote } from "@/src/shared/lib/coupon-eligibility";
 import { offerPrices } from "@/src/shared/lib/day-offer";
@@ -50,7 +50,7 @@ export async function POST(req: Request) {
     const availableGiftIds=new Set(gifts.map(g=>g.id));
     const blocked=new Set(candidatePromotions.filter(link=>link.promotion.giftProductId!==null &&
       availableGiftIds.has(link.promotion.giftProductId)).flatMap(link=>link.promotion.productIds));
-    if((jardin||isChristmasOfferCode(code))&&availableGiftIds.size)return NextResponse.json({valid:false,reason:"NO_ELIGIBLE_ITEMS"},{status:422});
+    if((jardin||isChristmasOfferCode(code)||isNewyearOfferCode(code))&&availableGiftIds.size)return NextResponse.json({valid:false,reason:"NO_ELIGIBLE_ITEMS"},{status:422});
     const boxIds=new Set(aromaBoxItems(jar.get("discoveryBoxIds")?.value,lines).map(i=>i.id));
     const activeIds=new Set((cart?.promotions||[]).filter(link=>promotionLive(link.promotion,now)).flatMap(link=>link.promotion.productIds));
     const quote=couponQuote(lines.map(item=>{

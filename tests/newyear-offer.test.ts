@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {NEWYEAR_OFFER,CHRISTMAS_OFFER,SUBSCRIBER_OFFER,newsletterLineEligible,subscriberOfferConfig,isSubscriberOfferCode,subscriberPolicyAccountMatches} from "../src/shared/lib/subscriber-offer";
+import {couponQuote} from "../src/shared/lib/coupon-eligibility";
+import {capturePricing,readPricing,reviseOrderPricing,invoiceTax} from "../src/shared/lib/tax";
+import {checkoutThresholdGiftQuote} from "../src/shared/lib/checkout-threshold-gifts";
+import {couponPolicyFailure} from "../src/shared/lib/europerfume-club";
+import {renderNewyearNewsletter,newyearAttachments} from "../src/shared/lib/newyear-newsletter-template";
+import {meetsMinimumOrder,minimumOrderGoodsCents} from "../src/shared/lib/minimum-order";
+const code="EPNEW15-0123456789ABCDEF0123", start=Date.parse(NEWYEAR_OFFER.startsAt), end=Date.parse(NEWYEAR_OFFER.endsAt);
+const line=(grossCents:number,excluded=false,newsletterPerfume=true)=>({productId:710,grossCents,excluded,newsletterPerfume});
+test("15 percent, time boundaries, existing campaigns unchanged",()=>{
+ assert.equal(couponQuote([line(2100)],15,code,start).discountCents,315);
+ assert.equal(couponQuote([line(2100),line(5000,true),line(10000,false,false)],15,code,start).discountCents,315);
+ assert.equal(couponQuote([line(5000,true),line(10000,false,false)],15,code,start).discountCents,0);
+ assert.equal(couponQuote([line(2100)],15,code,start-1).discountCents,0);
+ assert.equal(couponQuote([line(2100)],15,code,end-1).discountCents,315);
+ assert.equal(couponQuote([line(2100)],15,code,end).discountCents,0);
+ assert.equal(subscriberOfferConfig("EPXMAS11-FIXTURE"),CHRISTMAS_OFFER);
+ assert.equal(subscriberOfferConfig("EPDEC10-FIXTURE"),SUBSCRIBER_OFFER);
+ assert.equal(isSubscriberOfferCode(code),true);
+});
+test("only decants, excluding secret box, discovery set and other categories",()=>{
+ assert.equal(newsletterLineEligible(1,710,false,code,true),true);
+ assert.equal(newsletterLineEligible(1,710,false,code,false),false);
+ assert.equal(newsletterLineEligible(1,251,false,code,true),false);
+ assert.equal(newsletterLineEligible(1,710,true,code,true),false);
+ assert.equal(newsletterLineEligible(5,710,false,code,true),false);
+});
+test("one verified account, one redemption, outside dates refused",()=>{
+ const policy={kind:"SUBSCRIBER:12",active:true,startsAt:new Date(start),endsAt:new Date(end),validDaysAfterVerification:null,perUserLimit:1,globalLimit:1,usedCount:0,epoch:1};
+ const ctxt={now:new Date(start),userId:12,verifiedAt:new Date(start-2000),priorUses:0,accountOrderCount:0};
+ assert.equal(subscriberPolicyAccountMatches(policy,12),true);
+ assert.equal(subscriberPolicyAccountMatches(policy,13),false);
+ assert.equal(subscriberPolicyAccountMatches(policy,null),false);
+ assert.equal(couponPolicyFailure(policy,ctxt),null);
+ assert.equal(couponPolicyFailure(policy,{...ctxt,verifiedAt:null}),"EMAIL_UNVERIFIED");
+ assert.equal(couponPolicyFailure({...policy,usedCount:1},ctxt),"LIMIT_REACHED");
+ assert.equal(couponPolicyFailure(policy,{...ctxt,priorUses:1}),"USED");
+ assert.equal(couponPolicyFailure(policy,{...ctxt,now:new Date(end)}),"EXPIRED");
+});
+const item=(id:number,base:number,onTap:boolean,bottleParentId:number|null=null,discountPrice:number|null=null,categoryId=1)=>({productId:id,variationId:null,quantity:1,product:{name:"Fixture",price:base,discountPrice,categoryId,bottleParentId,productGroup:{onTap}}});
+test("gross post-rebase minimum, checkout and historical invoice snapshots",()=>{
+ const regular=item(710,20,true), small=item(709,16,true);
+ const subtotal=minimumOrderGoodsCents([regular],start);
+ assert(meetsMinimumOrder(subtotal));
+ assert(!meetsMinimumOrder(minimumOrderGoodsCents([small],start)));
+ const items=[regular,item(998,100,false,710),item(999,100,false),item(1,30,true,null,20),item(2,50,true,null,null,5),item(251,65,false)];
+ const p=capturePricing(items,"DEU",15,new Date(start),undefined,false,new Set(),code);
+ assert.equal(p.discountGrossCents,Math.round(p.lines[0].grossCents*.15));
+ assert.equal(readPricing(p)?.newyearOffer,true);
+ const expiry=new Date(end);
+ assert.equal(reviseOrderPricing(items,"DEU",15,expiry,readPricing(p)).discountGrossCents,p.discountGrossCents);
+ const tax=invoiceTax(p,new Date(start));
+ assert.equal(tax.rateBasisPoints,1900);
+ assert.equal(tax.grossCents,tax.netCents+tax.vatCents);
+ assert.equal(p.totalGrossCents,p.subtotalGrossCents+p.shippingGrossCents-p.discountGrossCents);
+});
+test("gift combo blocked",()=>{
+ assert.deepEqual(checkoutThresholdGiftQuote({code,goodsCents:12000,couponCents:1800,pointsCents:0,montaleState:"eligible",montaleSeen:true,montaleUnavailable:false,persianGoldState:"eligible",persianGoldUnavailable:false}),{thresholdGiftsAllowed:false,montaleAmountEligible:false,quotedMontale:false,quotedPersianGold:false});
+});
+test("same tested inline images, exact dark-mode opt-out, personal name and code, no real recipient data",()=>{
+ const html=renderNewyearNewsletter(code,"token_example","Anna Müller");
+ assert.match(html,/Hallo Anna,/);assert.match(html,/content="light only"/);assert.match(html,/03\.01\.2027 · 23:59 Uhr \(MEZ\)/);
+ assert.match(html,/Mindestbestellwert von 20 €/);assert.match(html,/newsletter\/leave\?token=token_example/);
+ assert.match(html,/EPNEW15-0123456789ABCDEF0123/);assert.match(html,/cid:ep-hero/);assert.match(html,/cid:ep-cta/);
+ assert.doesNotMatch(html,/BEISPIELCODE|data:image|Vitalii|Anna Müller/);assert.equal(newyearAttachments.length,3);
+ assert.throws(()=>renderNewyearNewsletter("EPNEW15-EXAMPLE","token_example","Anna Müller"));
+ assert.match(renderNewyearNewsletter(code,"token_example","bad-123"),/Hallo![\s\S]*Wir wünschen/);
+});

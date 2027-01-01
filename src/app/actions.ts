@@ -5,7 +5,7 @@ import { normalizeSlideLink } from "@/src/shared/lib/admin-slide-link";
 import { isJardinCode } from "@/src/shared/lib/jardin-coupon";
 import { jardinGuestCookie } from "@/src/shared/server-lib/jardin-guest-hold";
 import { saveJardinSignupIntent } from "@/src/shared/server-lib/jardin-campaign";
-import { isSubscriberOfferCode, isChristmasOfferCode, subscriberOfferConfig } from "@/src/shared/lib/subscriber-offer";
+import { isSubscriberOfferCode, isChristmasOfferCode, isNewyearOfferCode, subscriberOfferConfig } from "@/src/shared/lib/subscriber-offer";
 import { cartPackMl } from "@/src/shared/lib/decant-pack";
 import { canOrderQuantity } from "@/src/shared/lib/orderability";
 
@@ -521,7 +521,7 @@ export async function createOrder(data: CheckoutFormValues) {
         ? await findCouponPolicy(tx,promo.code) : null;
       const subscriber=isSubscriberOfferCode(submittedCode);
       const jardin=isJardinCode(submittedCode);
-      const christmas=isChristmasOfferCode(submittedCode);
+      const christmas=isChristmasOfferCode(submittedCode)||isNewyearOfferCode(submittedCode);
       if(jardin&&(!couponPolicy||validPromotions.length>0||data.persianGoldGiftExpected||data.montaleGiftExpected))throw new Error("PROMOCODE_INVALID");
       if(christmas&&(!couponPolicy||validPromotions.length>0||data.persianGoldGiftExpected||data.montaleGiftExpected))throw new Error("PROMOCODE_INVALID");
       if(subscriber&&(!couponPolicy||promo?.discount!==subscriberOfferConfig(submittedCode).percentage||!promotionTablesReady))throw new Error("PROMOCODE_INVALID");

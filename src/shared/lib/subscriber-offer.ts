@@ -18,16 +18,25 @@ export const CHRISTMAS_OFFER = {
   minCents: 0,
   percentage: 11,
 } as const;
+export const NEWYEAR_OFFER = {
+  startsAt: '2027-01-01T16:10:47+01:00',
+  endsAt: '2027-01-04T00:00:00+01:00',
+  minCents: 0,
+  percentage: 15,
+} as const;
+export const isNewyearOfferCode = (code?: string) => /^EPNEW15-/i.test(code?.trim() ?? '');
+export const newyearOfferOpen = (now: number) =>
+  now >= Date.parse(NEWYEAR_OFFER.startsAt) && now < Date.parse(NEWYEAR_OFFER.endsAt);
 export const isChristmasOfferCode = (code?: string) => /^EPXMAS11-/i.test(code?.trim() ?? '');
-export const isSubscriberOfferCode = (code?: string) => /^EPDEC10-/i.test(code?.trim() ?? '') || isChristmasOfferCode(code);
-export const subscriberOfferConfig = (code?: string) => isChristmasOfferCode(code) ? CHRISTMAS_OFFER : SUBSCRIBER_OFFER;
+export const isSubscriberOfferCode = (code?: string) => /^EPDEC10-/i.test(code?.trim() ?? '') || isChristmasOfferCode(code) || isNewyearOfferCode(code);
+export const subscriberOfferConfig = (code?: string) => isNewyearOfferCode(code) ? NEWYEAR_OFFER : isChristmasOfferCode(code) ? CHRISTMAS_OFFER : SUBSCRIBER_OFFER;
 export const christmasOfferOpen = (now: number) =>
   now >= Date.parse(CHRISTMAS_OFFER.startsAt) && now < Date.parse(CHRISTMAS_OFFER.endsAt);
 // Older orders intentionally retain their original eligibility rules.
 // New holiday coupons require explicit evidence of a true decant.
 export const newsletterLineEligible = (categoryId: number | undefined, productId: number, boxed: boolean,
   code: string | undefined, decant: boolean) =>
-  newsletterPerfume(categoryId, productId, boxed) && (!isChristmasOfferCode(code) || decant === true);
+  newsletterPerfume(categoryId, productId, boxed) && (!(isChristmasOfferCode(code) || isNewyearOfferCode(code)) || decant === true);
 export function subscriberPolicyAccountMatches(policy: {kind:string;globalLimit:number|null;perUserLimit:number},userId:number|null){
   return userId!==null && policy.kind===`SUBSCRIBER:${userId}` && policy.globalLimit===1 && policy.perUserLimit===1;
 }
@@ -41,6 +50,6 @@ export function subscriberEligible(line: SubscriberOfferLine) {
 }
 export function subscriberOfferPercent(eligibleCents: number, now: number, code?: string) {
   const offer = subscriberOfferConfig(code);
-  const open = isChristmasOfferCode(code) ? christmasOfferOpen(now) : subscriberOfferOpen(now);
+  const open = isNewyearOfferCode(code) ? newyearOfferOpen(now) : isChristmasOfferCode(code) ? christmasOfferOpen(now) : subscriberOfferOpen(now);
   return open && eligibleCents > 0 && eligibleCents >= offer.minCents ? offer.percentage : 0;
 }

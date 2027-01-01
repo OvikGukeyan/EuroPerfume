@@ -1,5 +1,5 @@
 import { isJardinCode } from "./jardin-coupon";
-import { isChristmasOfferCode } from "./subscriber-offer";
+import { isChristmasOfferCode, isNewyearOfferCode } from "./subscriber-offer";
 import { qualifiesForMontaleGift, type MontaleGiftState } from "./montale-gift";
 import { qualifiesForPersianGold, type PersianGoldGiftState } from "./persian-gold-gift";
 
@@ -18,7 +18,7 @@ export function checkoutThresholdGiftQuote({
   persianGoldState: PersianGoldGiftState;
   persianGoldUnavailable: boolean;
 }) {
-  const thresholdGiftsAllowed = !isJardinCode(code) && !isChristmasOfferCode(code);
+  const thresholdGiftsAllowed = !isJardinCode(code) && !isChristmasOfferCode(code) && !isNewyearOfferCode(code);
   const montaleAmountEligible = thresholdGiftsAllowed && qualifiesForMontaleGift(goodsCents, couponCents, pointsCents);
   const quotedMontale = !montaleUnavailable && montaleAmountEligible && (montaleSeen || montaleState === "eligible");
   const quotedPersianGold = thresholdGiftsAllowed && !quotedMontale && persianGoldState === "eligible"
