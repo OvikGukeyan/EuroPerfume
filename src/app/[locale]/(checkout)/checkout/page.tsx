@@ -5,7 +5,7 @@ import {MontaleGiftLine,useMontaleOffer} from "@/src/shared/components/shared/mo
 import {checkoutThresholdGiftQuote} from "@/src/shared/lib/checkout-threshold-gifts";
 import {pointRedemptionQuote} from "@/src/shared/lib/loyalty-arithmetic";
 import { BLACK_FRIDAY, blackFridayActive, blackFridayMinimumMessage, isBlackFridayCode } from "@/src/shared/lib/black-friday";
-import { isSubscriberOfferCode, newsletterLineEligible, SUBSCRIBER_OFFER, CHRISTMAS_OFFER } from "@/src/shared/lib/subscriber-offer";
+import { isSubscriberOfferCode, newsletterLineEligible, SUBSCRIBER_OFFER, CHRISTMAS_OFFER, NEWYEAR_OFFER } from "@/src/shared/lib/subscriber-offer";
 import { couponQuote, giftPromotionProductIds } from "@/src/shared/lib/coupon-eligibility";
 import { useDayOfferClock } from "@/src/shared/hooks/use-day-offer";
 import { useForm, FormProvider } from "react-hook-form";
@@ -94,7 +94,7 @@ export default function Checkout() {
 
   const [appliedCode, setAppliedCode] = useState("");
   const enteredCode = (form.watch("promocode") || "").trim();
-  const promoNow = useDayOfferClock([{dayOfferStartsAt:BLACK_FRIDAY.startsAt,dayOfferEndsAt:BLACK_FRIDAY.endsAt},{dayOfferStartsAt:SUBSCRIBER_OFFER.startsAt,dayOfferEndsAt:SUBSCRIBER_OFFER.endsAt},{dayOfferStartsAt:CHRISTMAS_OFFER.startsAt,dayOfferEndsAt:CHRISTMAS_OFFER.endsAt}]);
+  const promoNow = useDayOfferClock([{dayOfferStartsAt:BLACK_FRIDAY.startsAt,dayOfferEndsAt:BLACK_FRIDAY.endsAt},{dayOfferStartsAt:SUBSCRIBER_OFFER.startsAt,dayOfferEndsAt:SUBSCRIBER_OFFER.endsAt},{dayOfferStartsAt:CHRISTMAS_OFFER.startsAt,dayOfferEndsAt:CHRISTMAS_OFFER.endsAt},{dayOfferStartsAt:NEWYEAR_OFFER.startsAt,dayOfferEndsAt:NEWYEAR_OFFER.endsAt}]);
   const blackFriday = isBlackFridayCode(appliedCode);
   const configuredDiscount = form.watch("discount") || 0;
   const currentCode = appliedCode === enteredCode ? appliedCode : "";
