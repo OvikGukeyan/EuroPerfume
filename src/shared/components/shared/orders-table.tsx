@@ -17,6 +17,7 @@ import { useOrders } from "@/src/shared/hooks";
 import { useRouter } from "@/src/i18n/navigation";
 import { useLocale } from "use-intl";
 import { convertDate } from "../../lib";
+import { phoneMatchesSearch } from "../../lib/contact-phone";
 
 type Props = {
   className?: string;
@@ -41,6 +42,8 @@ export const OrdersTable: FC<Props> = ({ className }) => {
         <input
           className="rounded-md outline-none w-full bg-gray-100 pl-11"
           type="text"
+          aria-label={ru ? "Поиск заказов" : "Bestellungen suchen"}
+          placeholder={ru ? "Имя, заказ, email или телефон (+49)" : "Name, Bestellung, E-Mail oder Telefon (+49)"}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
@@ -59,7 +62,7 @@ export const OrdersTable: FC<Props> = ({ className }) => {
         </TableHeader>
         <TableBody>
           {orders
-            .filter((order) => [order.id.toString(), order.fullName, order.comment || "", order.email, ...(order.promotions||[]).map(p=>p.slug)].some(value => value.toLowerCase().includes(searchQuery.toLowerCase())))
+            .filter((order) => /^\s*(\+|00)\d/.test(searchQuery) ? phoneMatchesSearch(order.phone, searchQuery) : [order.id.toString(), order.fullName, order.comment || "", order.email, ...(order.promotions||[]).map(p=>p.slug)].some(value => value.toLowerCase().includes(searchQuery.toLowerCase())) || phoneMatchesSearch(order.phone, searchQuery))
             .map((order) => (
               <TableRow
                 onClick={() => router.push(`/order/${order.id}`)}

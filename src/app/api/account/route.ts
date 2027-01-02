@@ -4,9 +4,10 @@ import {compare,hash} from 'bcrypt';
 import {z} from 'zod';
 import {sendNewsletterConfirmation} from '@/src/shared/server-lib/registration-consent';
 import {euCountriesAlpha3} from '@/src/shared/lib/calc-total-amount-with-delivery';
+import {normalizeContactPhone} from '@/src/shared/lib/contact-phone';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
-const addressSchema=z.object({fullName:z.string().trim().min(2).max(120),street:z.string().trim().min(2).max(150),houseNumber:z.string().trim().min(1).max(20),city:z.string().trim().min(2).max(100),postalCode:z.string().trim().min(2).max(15),country:z.string().refine(c=>euCountriesAlpha3.includes(c)),phone:z.string().trim().max(40).default('')}).strict();
+const addressSchema=z.object({fullName:z.string().trim().min(2).max(120),street:z.string().trim().min(2).max(150),houseNumber:z.string().trim().min(1).max(20),city:z.string().trim().min(2).max(100),postalCode:z.string().trim().min(2).max(15),country:z.string().refine(c=>euCountriesAlpha3.includes(c)),phone:z.string().trim().max(64).default('').refine(v=>!v||normalizeContactPhone(v)!==null).transform(v=>v?normalizeContactPhone(v)!:'')}).strict();
 export async function POST(request:Request) {
  // Cookie sessions must never authorize cross-origin mutations.
  if(request.headers.get('origin')!==new URL(request.url).origin) return Response.json({error:'Forbidden'},{status:403});
