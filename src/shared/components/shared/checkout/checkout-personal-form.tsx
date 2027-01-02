@@ -10,13 +10,18 @@ import { cn } from "@/src/shared/lib/utils";
 import { contactForms } from "@/../../prisma/constants";
 import { useLocale, useTranslations } from "next-intl";
 import { AddressInput } from "../address-input";
+import { useController } from "react-hook-form";
+import { ContactPhoneFields } from "../contact-phone-fields";
 interface Props {
   totalAmount: number;
   className?: string;
 }
 export const CheckoutPersonalForm: FC<Props> = ({ className, totalAmount }) => {
   const t = useTranslations("Checkout.personal");
-  const ru = useLocale()==="ru";
+  const locale = useLocale();
+  const ru = locale==="ru";
+  const { field: phone, fieldState } = useController({ name: "phone" });
+  const { field: phoneCountry } = useController({ name: "phoneCountry" });
   return (
     <WhiteBlock
       title={t("stepTitle")}
@@ -44,11 +49,9 @@ export const CheckoutPersonalForm: FC<Props> = ({ className, totalAmount }) => {
           className="text-base"
           placeholder={t("email")}
         />
-        <FormInput
-          name="phone"
-          className="text-base"
-          placeholder={t("phone")}
-        />
+        <ContactPhoneFields locale={locale} country={phoneCountry.value || ""} phone={phone.value || ""}
+          onCountryChange={phoneCountry.onChange} onPhoneChange={phone.onChange} onBlur={phone.onBlur} inputRef={phone.ref}
+          error={fieldState.error ? (ru ? "Проверьте код страны и номер телефона." : "Bitte prüfe Ländervorwahl und Telefonnummer.") : undefined} />
         <AddressInput className="md:col-span-2" name="address" />
         
         <div>

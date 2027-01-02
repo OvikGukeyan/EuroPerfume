@@ -156,7 +156,7 @@ export default async function Order({
           </span>}
         </li>
         <li className="break-inside-avoid flex justify-between px-2 py-1 even:bg-gray-100 odd:bg-white">
-          Телефон: <span className="font-bold mr-2 w-1/2">{order?.phone}</span>
+          {ru ? "Телефон:" : "Telefon:"} <span className="font-bold mr-2 w-1/2 break-words">{order?.phone}{order?.phone && !/^\s*(\+|00)/.test(order.phone) && <small className="block font-normal text-gray-600">{ru ? "Код страны не указан" : "Ländervorwahl fehlt"}</small>}</span>
         </li>
         <li className="break-inside-avoid flex justify-between px-2 py-1 even:bg-gray-100 odd:bg-white">
           Электронная почта:

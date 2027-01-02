@@ -32,6 +32,7 @@ import { useCartStore } from "@/src/shared/store/cart";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter, Link } from "@/src/i18n/navigation";
 import { ArrowLeft, MessageCircle, ShoppingBag, Truck } from "lucide-react";
+import { DEFAULT_PHONE_COUNTRY, phoneInputFromSaved } from "@/src/shared/lib/contact-phone";
 
 export default function Checkout() {
   const locale=useLocale();
@@ -71,6 +72,7 @@ export default function Checkout() {
       lastName: "",
       deliveryLastName: "",
       phone: "",
+      phoneCountry: DEFAULT_PHONE_COUNTRY,
       address: "",
       houseNumber: "",
       deliveryAddress: "",
@@ -169,6 +171,11 @@ export default function Checkout() {
     try {
       setSubmitting(true);
       const result=await createOrder({ ...data, redeemPoints, promocode: coupon.discountCents>0 ? appliedCode : "", quotedTotal: totalAmountWithDelivery, persianGoldGiftExpected:quotedPersianGold, montaleGiftExpected:quotedMontale });
+      if(result?.code==="PHONE_INVALID") {
+        form.setError("phone", {message: "Ungültige Telefonnummer."});
+        toast.error(locale==="ru"?"Проверьте код страны и номер телефона.":"Bitte prüfe Ländervorwahl und Telefonnummer.");
+        return;
+      }
       if(result?.code==="MINIMUM_ORDER") {
         await useCartStore.getState().fetchCartItems();
         toast.error(sidebarText("minOrder", {amount:SHOP_SETTINGS.MIN_ORDER_EUR}));
@@ -338,7 +345,7 @@ export default function Checkout() {
                 onClickCountButton={onClickCountButton}
               />}
 
-              {savedAddresses.length>0&&<label className="block rounded-lg border border-gray-200 bg-white p-5 mb-5 text-sm">{locale==="ru"?"Сохранённый адрес":"Gespeicherte Adresse"}<select defaultValue="" className="mt-3 w-full min-h-12 border rounded-md p-3 bg-white" onChange={e=>{const a=savedAddresses.find(a=>a.id===e.target.value);if(!a)return;const [firstName,...last]=a.fullName.split(" ");form.setValue("firstName",firstName);form.setValue("lastName",last.join(" "));form.setValue("address",a.street);form.setValue("houseNumber",a.houseNumber);form.setValue("city",a.city);form.setValue("zip",a.postalCode);form.setValue("country",a.country);form.setValue("phone",a.phone);form.setValue("shippingMethod",ShippingMethods.BILLING_ADDRESS);}}><option value="">{locale==="ru"?"Выбрать адрес":"Adresse auswählen"}</option>{savedAddresses.map(a=><option key={a.id} value={a.id}>{a.fullName} · {a.street} {a.houseNumber} · {a.city}</option>)}</select></label>}
+              {savedAddresses.length>0&&<label className="block rounded-lg border border-gray-200 bg-white p-5 mb-5 text-sm">{locale==="ru"?"Сохранённый адрес":"Gespeicherte Adresse"}<select defaultValue="" className="mt-3 w-full min-h-12 border rounded-md p-3 bg-white" onChange={e=>{const a=savedAddresses.find(a=>a.id===e.target.value);if(!a)return;const [firstName,...last]=a.fullName.split(" ");form.setValue("firstName",firstName);form.setValue("lastName",last.join(" "));form.setValue("address",a.street);form.setValue("houseNumber",a.houseNumber);form.setValue("city",a.city);form.setValue("zip",a.postalCode);form.setValue("country",a.country);const contact=phoneInputFromSaved(a.phone);form.setValue("phoneCountry",contact.country);form.setValue("phone",contact.phone);form.setValue("shippingMethod",ShippingMethods.BILLING_ADDRESS);}}><option value="">{locale==="ru"?"Выбрать адрес":"Adresse auswählen"}</option>{savedAddresses.map(a=><option key={a.id} value={a.id}>{a.fullName} · {a.street} {a.houseNumber} · {a.city}</option>)}</select></label>}
               <CheckoutPersonalForm totalAmount={totalAmount} />
 
               <CheckoutDeliveryForm totalAmount={totalAmount} />

@@ -1,4 +1,4 @@
-import { tr } from 'date-fns/locale';
+import { normalizeContactPhone } from "../lib/contact-phone";
 import { ContactForms, ShippingMethods } from "@prisma/client";
 import { z } from "zod";
 
@@ -24,7 +24,8 @@ export const checkoutFormSchema = z
       }),
 
     email: z.string().trim().email({ message: "Ungültige E-Mail-Adresse." }),
-    phone: z.string().min(10, { message: "Ungültige Telefonnummer." }),
+    phone: z.string().max(64),
+    phoneCountry: z.string().optional(),
     address: z.string().min(5, { message: "Ungültige Adresse." }),
     houseNumber: z.string().min(1, { message: "Ungültige Hausnummer." }),
     city: z.string().min(2, { message: "Ungültige Stadt." }),
@@ -64,6 +65,9 @@ export const checkoutFormSchema = z
   })
   .superRefine((data, ctx) => {
     const { shippingMethod } = data;
+    if (!normalizeContactPhone(data.phone, data.phoneCountry)) {
+      ctx.addIssue({ code: "custom", path: ["phone"], message: "Ungültige Telefonnummer." });
+    }
 
     if (shippingMethod === ShippingMethods.DIFFERENT_ADDRESS) {
       if (!data.deliveryFirstName?.trim()) {

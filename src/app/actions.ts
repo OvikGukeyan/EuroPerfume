@@ -65,6 +65,7 @@ import {reserveDhlLabel,releaseDhlLabel,markDhlUnconfirmed} from "@/src/shared/s
 import { MetaValues } from "../shared/store";
 import { DhlCredantials } from "../shared/components/shared/dhl-button";
 import { euCountriesAlpha3 } from "../shared/lib/calc-total-amount-with-delivery";
+import { normalizeContactPhone } from "../shared/lib/contact-phone";
 import { createProtectedInvoice } from "../shared/server-lib/create-protected-invoice";
 import prisma from "@/prisma/prisma-client";
 import { meetsMinimumOrder, minimumOrderGoodsCents } from "../shared/lib/minimum-order";
@@ -417,6 +418,8 @@ export async function createSupply(body: CreateSupplyInput) {
   }
 }
 export async function createOrder(data: CheckoutFormValues) {
+  const contactPhone = normalizeContactPhone(data.phone, data.phoneCountry);
+  if (!contactPhone) return { code: "PHONE_INVALID" } as const;
   try {
     const cookieStore = cookies();
     const cartToken = (await cookieStore).get("cartToken")?.value;
@@ -591,7 +594,7 @@ export async function createOrder(data: CheckoutFormValues) {
           fullName: fullName,
           deliveryFullNmae: deliveryFullNmae,
           email: data.email,
-          phone: data.phone,
+          phone: contactPhone,
           city: data.city,
           country: data.country,
           deliveryCountry,
